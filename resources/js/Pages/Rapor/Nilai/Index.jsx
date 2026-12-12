@@ -1,6 +1,7 @@
 // resources/js/Pages/Rapor/Nilai/Index.jsx
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
+import RaporExcelToolbar from '../../../Components/RaporExcelToolbar';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -305,6 +306,15 @@ export default function LegerNilaiIndex({
                             </div>
                         )}
                     </section>
+
+                    {activeMapel && (
+                        <RaporExcelToolbar
+                            title="Excel Leger Nilai Mapel Ini"
+                            templateUrl={`/rapor/nilai/${activeMapel.id}/template`}
+                            importUrl={`/rapor/nilai/${activeMapel.id}/import`}
+                            canEdit={canEditMapel}
+                        />
+                    )}
 
                     {!activeMapel || entries.length === 0 ? (
                         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-[#1F2937] dark:bg-[#111827] dark:text-gray-400">

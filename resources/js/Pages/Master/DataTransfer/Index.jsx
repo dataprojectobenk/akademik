@@ -13,6 +13,8 @@ import { appUrl } from '../../../lib/url';
 export default function DataTransferIndex({
     kelasOptions = [],
     stats = {},
+    isSuperAdmin = false,
+    dbSummary = null,
     periodeAktif = null,
 }) {
     const { auth } = usePage().props;
@@ -118,6 +120,16 @@ export default function DataTransferIndex({
 
     const nilaiImportForm = useForm({
         file: null,
+    });
+
+    const nonAkademikImportForm = useForm({
+        kelas_id: kelasOptions[0]?.id ? String(kelasOptions[0].id) : '',
+        file: null,
+    });
+
+    const dbImportForm = useForm({
+        file: null,
+        confirmation: '',
     });
 
     const importFieldIds = {
@@ -574,52 +586,225 @@ export default function DataTransferIndex({
                         )}
                     </section>
 
-                    {/* Panel Impor Rekap Nilai Akademik (.xlsx) */}
-                    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div>
-                            <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                E-Rapor · Multi-Sheet Excel
-                            </span>
-                            <h2 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
-                                Impor Leger Nilai Akademik (.xlsx)
-                            </h2>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
-                                Mengimpor nilai PTS, UH 1–4, dan PAS dari workbook multi-sheet (Kelas 7–12 Ikhwan &amp; Akhwat) ke periode semester aktif sekaligus menghitung ulang peringkat kelas.
-                            </p>
-                        </div>
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                nilaiImportForm.post(appUrl('/impor-ekspor/nilai/import'), {
-                                    forceFormData: true,
-                                    onSuccess: () => nilaiImportForm.reset('file'),
-                                });
-                            }}
-                            className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
-                        >
-                            <div className="flex-1">
-                                <label htmlFor="dt-import-nilai-file" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                                    Berkas Rekap Nilai (.xlsx) <span className="text-rose-600">*</span>
-                                </label>
-                                <input
-                                    id="dt-import-nilai-file"
-                                    type="file"
-                                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                    required
-                                    onChange={(e) => nilaiImportForm.setData('file', e.target.files?.[0] ?? null)}
-                                    className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white dark:text-gray-300 dark:file:bg-emerald-500 dark:file:text-slate-950"
-                                />
-                                <FieldError message={nilaiImportForm.errors.file} />
+                    {/* Panel Impor Rekap Nilai Akademik (.xlsx) & Non-Akademik E-Rapor */}
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                        E-Rapor · Leger Nilai Akademik
+                                    </span>
+                                    <h2 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                                        Impor Rekap Nilai Multi-Sheet (.xlsx)
+                                    </h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                                        Mengimpor PTS, UH 1–4, dan PAS dari workbook multi-sheet (Kelas 7–12 Ikhwan &amp; Akhwat) ke periode semester aktif dan menghitung ulang peringkat.
+                                    </p>
+                                </div>
+                                <a
+                                    href={appUrl('/impor-ekspor/nilai/template')}
+                                    className="inline-flex h-8 shrink-0 items-center rounded-lg border border-emerald-600 bg-emerald-50/70 px-3 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                >
+                                    Unduh Contoh Format (.xlsx)
+                                </a>
                             </div>
-                            <button
-                                type="submit"
-                                disabled={nilaiImportForm.processing}
-                                className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-[#0B1713] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#162C24] disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    nilaiImportForm.post(appUrl('/impor-ekspor/nilai/import'), {
+                                        forceFormData: true,
+                                        onSuccess: () => nilaiImportForm.reset('file'),
+                                    });
+                                }}
+                                className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
                             >
-                                {nilaiImportForm.processing ? 'Mengimpor Nilai...' : 'Impor Nilai Excel'}
-                            </button>
-                        </form>
-                    </section>
+                                <div className="flex-1">
+                                    <label htmlFor="dt-import-nilai-file" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                        Berkas Rekap Nilai (.xlsx) <span className="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        id="dt-import-nilai-file"
+                                        type="file"
+                                        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                        required
+                                        onChange={(e) => nilaiImportForm.setData('file', e.target.files?.[0] ?? null)}
+                                        className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white dark:text-gray-300 dark:file:bg-emerald-500 dark:file:text-slate-950"
+                                    />
+                                    <FieldError message={nilaiImportForm.errors.file} />
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={nilaiImportForm.processing}
+                                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-[#0B1713] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#162C24] disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                                >
+                                    {nilaiImportForm.processing ? 'Mengimpor...' : 'Impor Nilai Excel'}
+                                </button>
+                            </form>
+                        </section>
+
+                        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <span className="inline-block rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                                        E-Rapor · Sikap, Ekskul, Absensi &amp; Catatan
+                                    </span>
+                                    <h2 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                                        Template &amp; Impor Non-Akademik Kelas (.xlsx)
+                                    </h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                                        Unduh workbook 5 sheet (Absensi &amp; Catatan, 22 Sikap/Perilaku, Ekstrakurikuler, Prestasi, dan Contoh &amp; Panduan) per kelas.
+                                    </p>
+                                </div>
+                                {nonAkademikImportForm.data.kelas_id && (
+                                    <a
+                                        href={appUrl(`/impor-ekspor/non-akademik/template?kelas_id=${nonAkademikImportForm.data.kelas_id}`)}
+                                        className="inline-flex h-8 shrink-0 items-center rounded-lg border border-sky-600 bg-sky-50/70 px-3 text-[11px] font-semibold text-sky-800 hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+                                    >
+                                        Unduh Template Contoh (.xlsx)
+                                    </a>
+                                )}
+                            </div>
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    nonAkademikImportForm.post(appUrl('/impor-ekspor/non-akademik/import'), {
+                                        forceFormData: true,
+                                        onSuccess: () => nonAkademikImportForm.reset('file'),
+                                    });
+                                }}
+                                className="mt-4 space-y-3"
+                            >
+                                <div>
+                                    <label htmlFor="dt-na-kelas" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                        Pilih Kelas Tujuan <span className="text-rose-600">*</span>
+                                    </label>
+                                    <select
+                                        id="dt-na-kelas"
+                                        required
+                                        value={nonAkademikImportForm.data.kelas_id}
+                                        onChange={(e) => nonAkademikImportForm.setData('kelas_id', e.target.value)}
+                                        className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    >
+                                        <option value="">-- Pilih Kelas --</option>
+                                        {kelasOptions.map((k) => (
+                                            <option key={k.id} value={String(k.id)}>
+                                                {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <FieldError message={nonAkademikImportForm.errors.kelas_id} />
+                                </div>
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                                    <div className="flex-1">
+                                        <label htmlFor="dt-na-file" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                            Berkas Non-Akademik (.xlsx) <span className="text-rose-600">*</span>
+                                        </label>
+                                        <input
+                                            id="dt-na-file"
+                                            type="file"
+                                            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                            required
+                                            onChange={(e) => nonAkademikImportForm.setData('file', e.target.files?.[0] ?? null)}
+                                            className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white dark:text-gray-300 dark:file:bg-emerald-500 dark:file:text-slate-950"
+                                        />
+                                        <FieldError message={nonAkademikImportForm.errors.file} />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={nonAkademikImportForm.processing || !nonAkademikImportForm.data.kelas_id}
+                                        className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-[#0B1713] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#162C24] disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                                    >
+                                        {nonAkademikImportForm.processing ? 'Mengimpor...' : 'Impor Non-Akademik'}
+                                    </button>
+                                </div>
+                            </form>
+                        </section>
+                    </div>
+
+                    {/* Panel Cadangan & Pemulihan Database (Khusus Super Admin) */}
+                    {isSuperAdmin && (
+                        <section className="rounded-xl border border-rose-200 bg-white p-5 dark:border-rose-900/50 dark:bg-[#111827]">
+                            <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+                                <div>
+                                    <span className="inline-block rounded bg-rose-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+                                        Khusus Super Admin · Cadangan Database
+                                    </span>
+                                    <h2 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                                        Ekspor &amp; Impor Database Lengkap (.sql / .json)
+                                    </h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                                        {dbSummary
+                                            ? `Database aktif: ${dbSummary.database} (${dbSummary.driver}) · ${dbSummary.tables_count} tabel inti · ${dbSummary.total_rows} total baris.`
+                                            : 'Cadangkan seluruh data master dan transaksi E-Rapor atau pulihkan dari berkas cadangan.'}
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <a
+                                        href={appUrl('/impor-ekspor/database/export?format=sql')}
+                                        className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3.5 text-xs font-semibold text-white hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950"
+                                    >
+                                        Ekspor Database (.sql)
+                                    </a>
+                                    <a
+                                        href={appUrl('/impor-ekspor/database/export?format=json')}
+                                        className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-gray-200"
+                                    >
+                                        Ekspor Snapshot (.json)
+                                    </a>
+                                </div>
+                            </div>
+
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    dbImportForm.post(appUrl('/impor-ekspor/database/import'), {
+                                        forceFormData: true,
+                                        onSuccess: () => dbImportForm.reset(),
+                                    });
+                                }}
+                                className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
+                            >
+                                <div className="sm:col-span-6">
+                                    <label htmlFor="dt-db-file" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                        Berkas Cadangan Database (.sql atau .json) <span className="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        id="dt-db-file"
+                                        type="file"
+                                        accept=".sql,.json,application/sql,application/json,text/plain"
+                                        required
+                                        onChange={(e) => dbImportForm.setData('file', e.target.files?.[0] ?? null)}
+                                        className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white dark:text-gray-300 dark:file:bg-emerald-500 dark:file:text-slate-950"
+                                    />
+                                    <FieldError message={dbImportForm.errors.file} />
+                                </div>
+                                <div className="sm:col-span-3">
+                                    <label htmlFor="dt-db-confirm" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                        Ketik <span className="font-mono font-bold text-rose-600">PULIHKAN</span> <span className="text-rose-600">*</span>
+                                    </label>
+                                    <input
+                                        id="dt-db-confirm"
+                                        type="text"
+                                        required
+                                        placeholder="PULIHKAN"
+                                        value={dbImportForm.data.confirmation}
+                                        onChange={(e) => dbImportForm.setData('confirmation', e.target.value)}
+                                        className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs uppercase dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    />
+                                    <FieldError message={dbImportForm.errors.confirmation} />
+                                </div>
+                                <div className="sm:col-span-3">
+                                    <button
+                                        type="submit"
+                                        disabled={dbImportForm.processing || dbImportForm.data.confirmation !== 'PULIHKAN' || !dbImportForm.data.file}
+                                        className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+                                    >
+                                        {dbImportForm.processing ? 'Memulihkan...' : 'Impor & Pulihkan DB'}
+                                    </button>
+                                </div>
+                            </form>
+                        </section>
+                    )}
                 </div>
             </ZenithShell>
         </>

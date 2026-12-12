@@ -12,6 +12,7 @@ use App\Http\Controllers\Rapor\CatatanAsatidzController;
 use App\Http\Controllers\Rapor\CetakRaportController;
 use App\Http\Controllers\Rapor\LegerNilaiController;
 use App\Http\Controllers\Rapor\MinatEkskulController;
+use App\Http\Controllers\Rapor\NonAkademikTransferController;
 use App\Http\Controllers\Rapor\SikapPerilakuController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
@@ -68,7 +69,16 @@ Route::middleware('auth:web')->group(function () {
         Route::get('/impor-ekspor/asatidz/export', [DataTransferController::class, 'exportAsatidz'])->name('data-transfer.asatidz.export');
         Route::get('/impor-ekspor/kantin/preview', [DataTransferController::class, 'previewKantin'])->name('data-transfer.kantin.preview');
         Route::post('/impor-ekspor/kantin/import', [DataTransferController::class, 'importKantin'])->name('data-transfer.kantin.import');
+        Route::get('/impor-ekspor/nilai/template', [DataTransferController::class, 'downloadNilaiMultiTemplate'])->name('data-transfer.nilai.template');
         Route::post('/impor-ekspor/nilai/import', [DataTransferController::class, 'importNilai'])->name('data-transfer.nilai.import');
+        Route::get('/impor-ekspor/non-akademik/template', [DataTransferController::class, 'downloadNonAkademikTemplate'])->name('data-transfer.non-akademik.template');
+        Route::post('/impor-ekspor/non-akademik/import', [DataTransferController::class, 'importNonAkademik'])->name('data-transfer.non-akademik.import');
+    });
+
+    // Cadangan & Pemulihan Database (Khusus Super Admin)
+    Route::middleware('role:super_admin')->group(function () {
+        Route::get('/impor-ekspor/database/export', [DataTransferController::class, 'exportDatabase'])->name('data-transfer.database.export');
+        Route::post('/impor-ekspor/database/import', [DataTransferController::class, 'importDatabase'])->name('data-transfer.database.import');
     });
 
     // Tahap 3A — Master Pengguna & Asatidz
@@ -120,6 +130,13 @@ Route::middleware('auth:web')->group(function () {
         Route::get('/rapor/nilai', [LegerNilaiController::class, 'index'])->name('rapor.nilai.index');
         Route::put('/rapor/nilai/{kelasMataPelajaran}', [LegerNilaiController::class, 'bulkSave'])->name('rapor.nilai.save');
         Route::patch('/rapor/nilai/{kelasMataPelajaran}/status', [LegerNilaiController::class, 'updateStatus'])->name('rapor.nilai.status');
+        Route::get('/rapor/nilai/{kelasMataPelajaran}/template', [LegerNilaiController::class, 'downloadTemplate'])->name('rapor.nilai.template');
+        Route::post('/rapor/nilai/{kelasMataPelajaran}/import', [LegerNilaiController::class, 'importExcel'])->name('rapor.nilai.import');
+    });
+
+    Route::middleware('permission:rapor.sikap,rapor.absensi,rapor.catatan,rapor.minat,rapor.cetak')->group(function () {
+        Route::get('/rapor/kelas/{kelas}/non-akademik/template', [NonAkademikTransferController::class, 'downloadTemplate'])->name('rapor.non-akademik.template');
+        Route::post('/rapor/kelas/{kelas}/non-akademik/import', [NonAkademikTransferController::class, 'importExcel'])->name('rapor.non-akademik.import');
     });
 
     Route::middleware('permission:rapor.minat')->group(function () {

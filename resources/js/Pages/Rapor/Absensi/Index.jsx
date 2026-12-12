@@ -2,6 +2,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ModalDialog from '../../../Components/ModalDialog';
+import RaporExcelToolbar from '../../../Components/RaporExcelToolbar';
 import RaporPeriodKelasBar from '../../../Components/RaporPeriodKelasBar';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
@@ -111,6 +112,16 @@ export default function AbsensiPrestasiIndex({
                         kelasOptions={kelasOptions}
                         activeKelasId={activeKelasId}
                     />
+
+                    {activeKelasId && (
+                        <RaporExcelToolbar
+                            title="Excel Non-Akademik (Absensi, Prestasi, Sikap, Ekskul, Catatan)"
+                            templateUrl={`/rapor/kelas/${activeKelasId}/non-akademik/template?semester_id=${selectedSemester?.id ?? ''}`}
+                            importUrl={`/rapor/kelas/${activeKelasId}/non-akademik/import`}
+                            semesterId={selectedSemester?.id}
+                            canEdit={canEdit}
+                        />
+                    )}
 
                     {entries.length === 0 ? (
                         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-[#1F2937] dark:bg-[#111827] dark:text-gray-400">

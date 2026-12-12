@@ -7,16 +7,20 @@ use App\Models\Kelas;
 use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\User;
+use App\Services\Database\DatabaseBackupService;
 use App\Services\Kantin\KasaAppsImportService;
 use App\Services\Raport\RaportExcelImportService;
+use App\Services\Raport\RaportSpreadsheetService;
 use App\Services\Spreadsheet\SantriSpreadsheetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataTransferController extends Controller
 {
@@ -24,10 +28,14 @@ class DataTransferController extends Controller
         private readonly SantriSpreadsheetService $spreadsheet,
         private readonly KasaAppsImportService $kantinImporter,
         private readonly RaportExcelImportService $raportImporter,
+        private readonly RaportSpreadsheetService $raportSpreadsheet,
+        private readonly DatabaseBackupService $databaseBackup,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $user = $request->user();
+        $isSuperAdmin = $user?->role === 'super_admin';
         $semesterAktif = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
 
         $kelasQuery = Kelas::query()->orderBy('tingkat_kelas')->orderBy('nama_kelas');
@@ -42,7 +50,10 @@ class DataTransferController extends Controller
                 'santri_aktif' => Santri::query()->where('status_santri', 'aktif')->count(),
                 'total_asatidz' => User::query()->count(),
             ],
+            'isSuperAdmin' => $isSuperAdmin,
+            'dbSummary' => $isSuperAdmin ? $this->databaseBackup->summary() : null,
             'periodeAktif' => $semesterAktif ? [
+                'id' => $semesterAktif->id,
                 'tahun_ajaran' => $semesterAktif->tahunAjaran?->nama ?? '-',
                 'semester' => $semesterAktif->nama,
             ] : null,
@@ -174,5 +185,128 @@ class DataTransferController extends Controller
         }
 
         return back()->with('success', $msg);
+    }
+
+    public function downloadNilaiMultiTemplate(Request $request): BinaryFileResponse
+    {
+        $semester = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
+        $kelas = $request->filled('kelas_id')
+            ? Kelas::query()->find($request->integer('kelas_id'))
+            : ($semester ? Kelas::query()->where('tahun_ajaran_id', $semester->tahun_ajaran_id)->orderBy('tingkat_kelas')->first() : null);
+
+        $path = $this->raportSpreadsheet->generateMultiSheetNilaiExampleTemplate($kelas, $semester);
+
+        return response()
+            ->download($path, 'template-rekap-nilai-akademik-mafatih.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
+    }
+
+    public function downloadNonAkademikTemplate(Request $request): BinaryFileResponse
+    {
+        $validated = $request->validate([
+            'kelas_id' => ['required', 'integer', 'exists:kelas,id'],
+        ]);
+
+        $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        $semester = Semester::query()->where('is_active', true)->firstOrFail();
+
+        $path = $this->raportSpreadsheet->generateNonAkademikTemplate($kelas, $semester, $request->user()?->id);
+        $slug = Str::slug($kelas->nama_kelas);
+
+        return response()
+            ->download($path, "template-non-akademik-{$slug}.xlsx", [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
+    }
+
+    public function importNonAkademik(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+            'kelas_id' => ['required', 'integer', 'exists:kelas,id'],
+        ]);
+
+        $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        $semester = Semester::query()->where('is_active', true)->first();
+
+        if (! $semester) {
+            return back()->with('error', 'Periode semester aktif belum ditemukan.');
+        }
+
+        if ($semester->is_locked) {
+            return back()->with('error', 'Semester aktif sudah dikunci.');
+        }
+
+        $result = $this->raportSpreadsheet->importNonAkademik(
+            file: $request->file('file'),
+            kelas: $kelas,
+            semester: $semester,
+            actingUserId: (int) $request->user()?->id,
+        );
+
+        if ($result['error'] !== null) {
+            return back()->with('error', $result['error']);
+        }
+
+        return back()->with(
+            'success',
+            "Impor Non-Akademik {$kelas->nama_kelas} selesai: {$result['absensi_updated']} absensi/catatan, {$result['sikap_saved']} sikap/perilaku, {$result['ekskul_saved']} ekskul, {$result['prestasi_added']} prestasi."
+        );
+    }
+
+    public function exportDatabase(Request $request): StreamedResponse
+    {
+        $format = $request->input('format') === 'json' ? 'json' : 'sql';
+        $timestamp = date('Ymd-His');
+
+        if ($format === 'json') {
+            $content = $this->databaseBackup->generateJsonDump();
+            $filename = "backup-db-akademik-mafatih-{$timestamp}.json";
+            $contentType = 'application/json; charset=UTF-8';
+        } else {
+            $content = $this->databaseBackup->generateSqlDump();
+            $filename = "backup-db-akademik-mafatih-{$timestamp}.sql";
+            $contentType = 'application/sql; charset=UTF-8';
+        }
+
+        return response()->streamDownload(function () use ($content): void {
+            echo $content;
+        }, $filename, [
+            'Content-Type' => $contentType,
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        ]);
+    }
+
+    public function importDatabase(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'file' => [
+                'required',
+                'file',
+                'max:20480',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (! in_array($ext, ['sql', 'json'], true)) {
+                        $fail('Berkas cadangan harus berekstensi .sql atau .json.');
+                    }
+                },
+            ],
+            'confirmation' => ['required', 'string', Rule::in(['PULIHKAN'])],
+        ], [
+            'confirmation.in' => 'Ketik persis kata PULIHKAN untuk mengonfirmasi pemulihan database.',
+        ]);
+
+        $result = $this->databaseBackup->restore($request->file('file'));
+        if ($result['error'] !== null) {
+            return back()->with('error', $result['error']);
+        }
+
+        return back()->with(
+            'success',
+            "Database berhasil dipulihkan dari berkas {$result['format']} ({$result['tables_restored']} tabel, {$result['rows_restored']} operasi/baris)."
+        );
     }
 }

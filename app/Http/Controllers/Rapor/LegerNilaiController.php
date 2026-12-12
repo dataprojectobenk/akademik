@@ -8,19 +8,23 @@ use App\Models\KelasMataPelajaran;
 use App\Models\Raport;
 use App\Models\RaportNilai;
 use App\Services\Raport\RaportNilaiCalculator;
+use App\Services\Raport\RaportSpreadsheetService;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class LegerNilaiController extends Controller
 {
     public function __construct(
         private readonly RaportWorkspaceService $workspace,
         private readonly RaportNilaiCalculator $calculator,
+        private readonly RaportSpreadsheetService $spreadsheet,
     ) {}
 
     public function index(Request $request): Response
@@ -243,6 +247,52 @@ class LegerNilaiController extends Controller
         ]);
 
         return back()->with('success', "Status input nilai diperbarui menjadi {$nextStatus}.");
+    }
+
+    public function downloadTemplate(Request $request, KelasMataPelajaran $kelasMataPelajaran): BinaryFileResponse
+    {
+        $user = $request->user();
+        $this->workspace->authorizeMapelEditor($user, $kelasMataPelajaran);
+
+        $kelasMataPelajaran->loadMissing(['kelas', 'mataPelajaran']);
+        $path = $this->spreadsheet->generateNilaiMapelTemplate($kelasMataPelajaran, $user->id);
+        $slug = Str::slug(($kelasMataPelajaran->kelas?->nama_kelas ?? 'kelas').'-'.($kelasMataPelajaran->mataPelajaran?->nama ?? 'mapel'));
+
+        return response()
+            ->download($path, "template-nilai-{$slug}.xlsx", [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend(true);
+    }
+
+    public function importExcel(Request $request, KelasMataPelajaran $kelasMataPelajaran): RedirectResponse
+    {
+        $user = $request->user();
+        $this->workspace->authorizeMapelEditor($user, $kelasMataPelajaran);
+
+        if ($kelasMataPelajaran->semester?->is_locked) {
+            return back()->with('error', 'Semester sudah dikunci sehingga nilai tidak dapat diimpor.');
+        }
+
+        if ($kelasMataPelajaran->status_input === 'terkunci') {
+            return back()->with('error', 'Input nilai untuk mata pelajaran ini sudah dikunci.');
+        }
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+        ]);
+
+        $result = $this->spreadsheet->importNilaiMapel($request->file('file'), $kelasMataPelajaran, $user->id);
+        if ($result['error'] !== null) {
+            return back()->with('error', $result['error']);
+        }
+
+        $msg = "Impor nilai Excel berhasil: {$result['saved']} santri diperbarui.";
+        if ($result['skipped'] !== []) {
+            $msg .= ' Dilewati: '.implode('; ', array_slice($result['skipped'], 0, 5));
+        }
+
+        return back()->with('success', $msg);
     }
 
     private function floatOrNull(mixed $value): ?float

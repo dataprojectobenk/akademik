@@ -120,8 +120,11 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 - Jika seluruh nilai PTS, UH, PAS, dan Remedial pada mapel tersebut sudah lengkap dan final, klik tombol **Tandai Selesai** di kanan atas halaman.
 - *(Khusus Admin/TU)* Klik **Kunci Mapel** jika nilai mapel tersebut tidak boleh diubah lagi oleh pengajar.
 
-> **Alternatif Impor Nilai Massal dari Excel:**  
-> Jika nilai sudah direkap di file Excel multi-sheet (`Kelas 7`–`12` dan `Akhwat`), Admin/TU bisa membukanya di **Master & Kurikulum → Impor & Ekspor Data** lalu mengunggah berkas di panel **Impor Leger Nilai Akademik (.xlsx)**. Semua nilai PTS, UH 1–4, PAS, NA, serta peringkat akan terisi otomatis.
+> **Alternatif Impor Nilai & E-Rapor via Template Excel:**  
+> 1. **Per Mata Pelajaran (langsung di Leger Nilai Akademik):** Klik **Unduh Template Contoh (.xlsx)** pada panel di atas tabel nilai untuk memperoleh file berisi daftar santri kelas + sheet **Contoh & Panduan**, isi nilai di Excel, lalu unggah kembali via tombol **Impor Excel**.
+> 2. **Non-Akademik Wali Kelas (Absensi, 22 Sikap/Perilaku, Ekstrakurikuler, Prestasi, Catatan):** Pada halaman **Sikap & Perilaku**, **Absensi & Prestasi**, **Catatan Asatidz**, **Minat & Ekskul**, atau **Impor & Ekspor Data**, klik **Unduh Template Contoh (.xlsx)** untuk mengunduh workbook 5 sheet yang sudah memuat contoh pengisian, lalu unggah kembali untuk memperbarui keempat modul sekaligus.
+> 3. **Rekap Nilai Multi-Sheet:** Pada menu **Impor & Ekspor Data**, tersedia **Unduh Contoh Format (.xlsx)** dan formulir **Impor Rekap Nilai Multi-Sheet (.xlsx)**.
+> 4. **Cadangan & Pemulihan Database (Khusus Super Admin):** Pada menu **Impor & Ekspor Data**, Super Admin dapat mengunduh cadangan penuh database (`.sql` atau `.json`) serta memulihkannya kembali dengan mengetik kata konfirmasi `PULIHKAN`.
 
 ---
 

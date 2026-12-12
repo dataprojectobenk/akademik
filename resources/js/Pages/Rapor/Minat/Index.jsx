@@ -1,6 +1,7 @@
 // resources/js/Pages/Rapor/Minat/Index.jsx
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import RaporExcelToolbar from '../../../Components/RaporExcelToolbar';
 import RaporPeriodKelasBar from '../../../Components/RaporPeriodKelasBar';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
@@ -160,6 +161,16 @@ export default function MinatEkskulIndex({
                             )
                         }
                     />
+
+                    {activeKelasId && canEditEkskul && (
+                        <RaporExcelToolbar
+                            title="Excel Ekstrakurikuler & Non-Akademik"
+                            templateUrl={`/rapor/kelas/${activeKelasId}/non-akademik/template?semester_id=${selectedSemester?.id ?? ''}`}
+                            importUrl={`/rapor/kelas/${activeKelasId}/non-akademik/import`}
+                            semesterId={selectedSemester?.id}
+                            canEdit={canEditEkskul}
+                        />
+                    )}
 
                     {/* Tabs */}
                     <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-[#1F2937]">

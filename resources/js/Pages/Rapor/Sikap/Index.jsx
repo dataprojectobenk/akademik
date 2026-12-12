@@ -1,6 +1,7 @@
 // resources/js/Pages/Rapor/Sikap/Index.jsx
 import { Head, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import RaporExcelToolbar from '../../../Components/RaporExcelToolbar';
 import RaporPeriodKelasBar from '../../../Components/RaporPeriodKelasBar';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
@@ -144,6 +145,16 @@ export default function SikapPerilakuIndex({
                             </div>
                         }
                     />
+
+                    {activeKelasId && (
+                        <RaporExcelToolbar
+                            title="Excel Sikap, Ekskul, Absensi & Catatan"
+                            templateUrl={`/rapor/kelas/${activeKelasId}/non-akademik/template?semester_id=${selectedSemester?.id ?? ''}`}
+                            importUrl={`/rapor/kelas/${activeKelasId}/non-akademik/import`}
+                            semesterId={selectedSemester?.id}
+                            canEdit={canEdit}
+                        />
+                    )}
 
                     {!activeSantri ? (
                         <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-[#1F2937] dark:bg-[#111827] dark:text-gray-400">

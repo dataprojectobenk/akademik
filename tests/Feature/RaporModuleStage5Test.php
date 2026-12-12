@@ -432,4 +432,224 @@ class RaporModuleStage5Test extends TestCase
         $this->assertSame(1, RaportNilai::where('raport_id', $raportPutri->id)->count());
         $this->assertDatabaseHas('mata_pelajarans', ['nama' => 'Aqidah', 'kategori' => 'pokok']);
     }
+
+    public function test_rapor_per_mapel_and_non_akademik_excel_templates_and_importers(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $ustadzLain = User::factory()->create([
+            'username' => 'ustadz_c',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $kelas = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+        $km = KelasMataPelajaran::where('kelas_id', $kelas->id)->where('semester_id', $semester->id)->firstOrFail();
+        $ekskul = Ekstrakurikuler::firstOrFail();
+
+        $santri = Santri::create([
+            'nis' => '261201',
+            'nisn' => '0081200001',
+            'nama_lengkap' => 'Santri Template Uji',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        KelasSantri::create(['kelas_id' => $kelas->id, 'santri_id' => $santri->id, 'status' => 'aktif']);
+
+        // Ustadz bukan pengampu ditolak mengunduh / impor template mapel
+        $this->actingAs($ustadzLain, 'web')->get("/rapor/nilai/{$km->id}/template")->assertForbidden();
+
+        // 1. Unduh template per-mapel & verifikasi sheet Contoh & Panduan
+        $tplResp = $this->actingAs($admin, 'web')
+            ->get("/rapor/nilai/{$km->id}/template")
+            ->assertOk();
+
+        $tplReader = new \OpenSpout\Reader\XLSX\Reader();
+        $tplReader->open($tplResp->getFile()->getPathname());
+        $sheetNames = [];
+        foreach ($tplReader->getSheetIterator() as $s) {
+            $sheetNames[] = $s->getName();
+        }
+        $tplReader->close();
+        $this->assertSame(['Nilai Mapel', 'Contoh & Panduan'], $sheetNames);
+
+        // 2. Impor nilai mapel via Excel (termasuk nilai remedial -> cap KKM 60.00)
+        $nilaiPath = sys_get_temp_dir().'/test_tpl_nilai_'.uniqid().'.xlsx';
+        $writer = new \OpenSpout\Writer\XLSX\Writer();
+        $writer->openToFile($nilaiPath);
+        $writer->getCurrentSheet()->setName('Nilai Mapel');
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([
+            'nis', 'nama_lengkap', 'nilai_pts', 'uh_1', 'uh_2', 'uh_3', 'uh_4', 'nilai_pas', 'nilai_remedial', 'predikat_minat',
+        ]));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([
+            '261201', 'Santri Template Uji', 45, 50, 50, 50, 50, 45, 80, 'B',
+        ]));
+        $writer->close();
+
+        $this->actingAs($admin, 'web')->post("/rapor/nilai/{$km->id}/import", [
+            'file' => new \Illuminate\Http\UploadedFile($nilaiPath, 'nilai-mapel.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+        ])->assertRedirect()->assertSessionHas('success');
+        @unlink($nilaiPath);
+
+        $raport = Raport::where('santri_id', $santri->id)->where('semester_id', $semester->id)->firstOrFail();
+        $nilaiRow = RaportNilai::where('raport_id', $raport->id)->where('kelas_mata_pelajaran_id', $km->id)->firstOrFail();
+        $this->assertTrue($nilaiRow->is_remedial);
+        $this->assertSame('60.00', (string) $nilaiRow->nilai_akademik);
+        $this->assertSame('B', $nilaiRow->predikat_minat);
+
+        // 3. Template contoh rekap multi-sheet
+        $this->actingAs($admin, 'web')->get('/impor-ekspor/nilai/template')->assertOk();
+
+        // 4. Template 5-sheet Non-Akademik & impornya oleh Wali Kelas
+        $naResp = $this->actingAs($wali, 'web')
+            ->get("/rapor/kelas/{$kelas->id}/non-akademik/template?semester_id={$semester->id}")
+            ->assertOk();
+
+        $naReader = new \OpenSpout\Reader\XLSX\Reader();
+        $naReader->open($naResp->getFile()->getPathname());
+        $naSheets = [];
+        foreach ($naReader->getSheetIterator() as $s) {
+            $naSheets[] = $s->getName();
+        }
+        $naReader->close();
+        $this->assertSame(['Absensi & Catatan', 'Sikap & Perilaku', 'Ekstrakurikuler', 'Prestasi', 'Contoh & Panduan'], $naSheets);
+
+        $naPath = sys_get_temp_dir().'/test_na_'.uniqid().'.xlsx';
+        $naWriter = new \OpenSpout\Writer\XLSX\Writer();
+        $naWriter->openToFile($naPath);
+        $naWriter->getCurrentSheet()->setName('Absensi & Catatan');
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'sakit', 'izin', 'tanpa_keterangan', 'catatan_asatidz', 'tanggapan_orang_tua']));
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 2, 1, 0, 'Semangat belajar.', 'Baik']));
+
+        $s2 = $naWriter->addNewSheetAndMakeItCurrent();
+        $s2->setName('Sikap & Perilaku');
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'Ketaatan kepada Allah dan Rasul', 'Beribadah']));
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 'A', 'A']));
+
+        $s3 = $naWriter->addNewSheetAndMakeItCurrent();
+        $s3->setName('Ekstrakurikuler');
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'ekstrakurikuler', 'nilai_minat', 'nilai_kesungguhan', 'nilai_inovasi']));
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', $ekskul->nama, 'A', 'B', 'A']));
+
+        $s4 = $naWriter->addNewSheetAndMakeItCurrent();
+        $s4->setName('Prestasi');
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'jenis_kegiatan', 'keterangan_nilai']));
+        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 'MHQ 3 Juz', 'Mumtaz']));
+        $naWriter->close();
+
+        $this->actingAs($wali, 'web')->post("/rapor/kelas/{$kelas->id}/non-akademik/import", [
+            'semester_id' => $semester->id,
+            'file' => new \Illuminate\Http\UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+        ])->assertRedirect()->assertSessionHas('success');
+
+        // Re-impor kedua tidak menggandakan prestasi
+        $this->actingAs($wali, 'web')->post("/rapor/kelas/{$kelas->id}/non-akademik/import", [
+            'semester_id' => $semester->id,
+            'file' => new \Illuminate\Http\UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+        ])->assertRedirect()->assertSessionHas('success');
+        @unlink($naPath);
+
+        $raport->refresh();
+        $this->assertSame(2, $raport->sakit);
+        $this->assertSame(1, $raport->izin);
+        $this->assertSame('Semangat belajar.', $raport->catatan_asatidz);
+        $this->assertSame(2, RaportSikapPerilaku::where('raport_id', $raport->id)->count());
+        $this->assertSame(1, RaportEkstrakurikuler::where('raport_id', $raport->id)->count());
+        $this->assertSame(1, RaportPrestasi::where('raport_id', $raport->id)->count());
+    }
+
+    public function test_super_admin_database_export_and_import_sql_and_json(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+
+        // Role staf dengan data_transfer.manage non-super_admin tetap DILARANG ekspor/impor DB
+        \App\Models\Role::query()->create([
+            'kode' => 'operator_excel',
+            'nama' => 'Operator Excel',
+            'permissions' => ['dashboard.view', 'data_transfer.manage'],
+            'is_system' => false,
+            'is_active' => true,
+            'urutan' => 15,
+        ]);
+        $operator = User::factory()->create([
+            'username' => 'op_excel',
+            'password' => Hash::make('secret123'),
+            'role' => 'operator_excel',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($operator, 'web')->get('/impor-ekspor/database/export?format=sql')->assertForbidden();
+        $this->actingAs($operator, 'web')->post('/impor-ekspor/database/import', [])->assertForbidden();
+
+        // Buat data santri sebelum backup
+        Santri::create([
+            'nis' => '269001',
+            'nisn' => '0090000001',
+            'nama_lengkap' => 'Santri Sebelum Backup',
+            'jenis_kelamin' => 'L',
+            'status_santri' => 'aktif',
+        ]);
+
+        // 1. Ekspor JSON & SQL
+        $jsonResp = $this->actingAs($admin, 'web')->get('/impor-ekspor/database/export?format=json')->assertOk();
+        $jsonContent = $jsonResp->streamedContent();
+        $decoded = json_decode($jsonContent, true);
+        $this->assertSame('akademik-mafatih', $decoded['app']);
+
+        $sqlResp = $this->actingAs($admin, 'web')->get('/impor-ekspor/database/export?format=sql')->assertOk();
+        $sqlContent = $sqlResp->streamedContent();
+        $this->assertStringContainsString('Santri Sebelum Backup', $sqlContent);
+
+        // Hapus santri lalu pulihkan via JSON
+        Santri::where('nis', '269001')->forceDelete();
+        $this->assertDatabaseMissing('santris', ['nis' => '269001']);
+
+        $jsonPath = sys_get_temp_dir().'/backup_'.uniqid().'.json';
+        file_put_contents($jsonPath, $jsonContent);
+
+        // Tanpa kata konfirmasi PULIHKAN wajib gagal validasi
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
+            'file' => new \Illuminate\Http\UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
+            'confirmation' => 'SALAH',
+        ])->assertSessionHasErrors('confirmation');
+
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
+            'file' => new \Illuminate\Http\UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
+            'confirmation' => 'PULIHKAN',
+        ])->assertRedirect()->assertSessionHas('success');
+        @unlink($jsonPath);
+
+        $this->assertDatabaseHas('santris', ['nis' => '269001', 'nama_lengkap' => 'Santri Sebelum Backup']);
+
+        // 2. Hapus lagi lalu pulihkan via SQL
+        Santri::where('nis', '269001')->forceDelete();
+        $sqlPath = sys_get_temp_dir().'/backup_'.uniqid().'.sql';
+        file_put_contents($sqlPath, $sqlContent);
+
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
+            'file' => new \Illuminate\Http\UploadedFile($sqlPath, 'backup.sql', 'text/plain', null, true),
+            'confirmation' => 'PULIHKAN',
+        ])->assertRedirect()->assertSessionHas('success');
+        @unlink($sqlPath);
+
+        $this->assertDatabaseHas('santris', ['nis' => '269001', 'nama_lengkap' => 'Santri Sebelum Backup']);
+
+        // 3. Tolak SQL berbahaya
+        $badSqlPath = sys_get_temp_dir().'/bad_'.uniqid().'.sql';
+        file_put_contents($badSqlPath, 'DROP DATABASE mysql;');
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
+            'file' => new \Illuminate\Http\UploadedFile($badSqlPath, 'bad.sql', 'text/plain', null, true),
+            'confirmation' => 'PULIHKAN',
+        ])->assertRedirect()->assertSessionHas('error');
+        @unlink($badSqlPath);
+    }
 }
