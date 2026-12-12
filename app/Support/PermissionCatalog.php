@@ -1,0 +1,234 @@
+<?php
+
+namespace App\Support;
+
+class PermissionCatalog
+{
+    /**
+     * Daftar modul dan hak akses yang dapat diatur secara fleksibel oleh Super Admin.
+     *
+     * @return array<int, array{group: string, items: array<int, array{key: string, label: string, description: string}>}>
+     */
+    public static function groups(): array
+    {
+        return [
+            [
+                'group' => 'Ringkasan & Beranda',
+                'items' => [
+                    [
+                        'key' => 'dashboard.view',
+                        'label' => 'Lihat Beranda',
+                        'description' => 'Mengakses halaman beranda dan ringkasan statistik akademik.',
+                    ],
+                ],
+            ],
+            [
+                'group' => 'Master Data Santri & Transfer',
+                'items' => [
+                    [
+                        'key' => 'santri.view',
+                        'label' => 'Lihat Data Santri',
+                        'description' => 'Melihat daftar santri, biodata, dan penempatan kelas.',
+                    ],
+                    [
+                        'key' => 'santri.manage',
+                        'label' => 'Kelola Data Santri',
+                        'description' => 'Menambah, mengubah, mengarsipkan, memulihkan, dan menghapus santri.',
+                    ],
+                    [
+                        'key' => 'data_transfer.manage',
+                        'label' => 'Impor & Ekspor Excel',
+                        'description' => 'Mengunduh template, mengimpor, dan mengekspor data santri/asatidz.',
+                    ],
+                ],
+            ],
+            [
+                'group' => 'Pengguna, Asatidz & Hak Akses',
+                'items' => [
+                    [
+                        'key' => 'asatidz.view',
+                        'label' => 'Lihat Pengguna & Asatidz',
+                        'description' => 'Melihat daftar dewan asatidz, staf, dan status akun.',
+                    ],
+                    [
+                        'key' => 'asatidz.manage',
+                        'label' => 'Kelola Pengguna, Jabatan & Akses',
+                        'description' => 'Mengelola akun pengguna/asatidz, master jabatan, peran, dan hak akses.',
+                    ],
+                ],
+            ],
+            [
+                'group' => 'Kurikulum, Rombel & KKM',
+                'items' => [
+                    [
+                        'key' => 'kurikulum.manage',
+                        'label' => 'Kelola Kurikulum & Rombel',
+                        'description' => 'Mengatur lembaga, tahun ajaran, semester, rombel, mapel, KKM, dan ekskul.',
+                    ],
+                ],
+            ],
+            [
+                'group' => 'Akademik & E-Rapor',
+                'items' => [
+                    [
+                        'key' => 'rapor.nilai',
+                        'label' => 'Leger Nilai Akademik',
+                        'description' => 'Mengisi dan mengelola nilai UH, PTS, PAS, dan remedial.',
+                    ],
+                    [
+                        'key' => 'rapor.minat',
+                        'label' => 'Minat & Ekskul',
+                        'description' => 'Mengisi nilai keikutsertaan ekstrakurikuler santri.',
+                    ],
+                    [
+                        'key' => 'rapor.sikap',
+                        'label' => 'Sikap & Perilaku',
+                        'description' => 'Menilai 11 aspek sikap dan 11 aspek perilaku santri.',
+                    ],
+                    [
+                        'key' => 'rapor.absensi',
+                        'label' => 'Absensi & Prestasi',
+                        'description' => 'Mencatat rekap ketidakhadiran dan prestasi santri di raport.',
+                    ],
+                    [
+                        'key' => 'rapor.catatan',
+                        'label' => 'Catatan Asatidz',
+                        'description' => 'Menulis catatan wali kelas / pembinaan untuk lembar raport.',
+                    ],
+                    [
+                        'key' => 'rapor.cetak',
+                        'label' => 'Cetak E-Rapor',
+                        'description' => 'Memverifikasi kelengkapan dan mencetak E-Rapor resmi.',
+                    ],
+                ],
+            ],
+            [
+                'group' => 'Manajemen Pesantren',
+                'items' => [
+                    [
+                        'key' => 'pesantren.absensi',
+                        'label' => 'Absensi Santri Harian',
+                        'description' => 'Mengakses modul presensi harian KBM, tahfidz, dan shalat.',
+                    ],
+                    [
+                        'key' => 'pesantren.pelanggaran',
+                        'label' => 'Catatan Pelanggaran',
+                        'description' => 'Mengakses pencatatan kedisiplinan dan perizinan asrama.',
+                    ],
+                    [
+                        'key' => 'pesantren.sarpras',
+                        'label' => 'Koordinasi Sarpras',
+                        'description' => 'Mengakses pelaporan fasilitas kelas/asrama dan inventaris.',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function allKeys(): array
+    {
+        $keys = [];
+        foreach (self::groups() as $group) {
+            foreach ($group['items'] as $item) {
+                $keys[] = $item['key'];
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @return array<int, array{kode: string, nama: string, deskripsi: string, is_system: bool, urutan: int}>
+     */
+    public static function defaultJabatans(): array
+    {
+        return [
+            ['kode' => 'mudir', 'nama' => "Mudir Ma'had", 'deskripsi' => "Pimpinan / Kepala Ma'had", 'is_system' => true, 'urutan' => 1],
+            ['kode' => 'wali_kelas', 'nama' => 'Wali Kelas', 'deskripsi' => 'Penanggung jawab rombongan belajar', 'is_system' => true, 'urutan' => 2],
+            ['kode' => 'pengajar', 'nama' => 'Asatidz Pengajar', 'deskripsi' => 'Pengampu mata pelajaran', 'is_system' => true, 'urutan' => 3],
+            ['kode' => 'musyrif', 'nama' => 'Musyrif Asrama', 'deskripsi' => 'Pembina kepengasuhan asrama', 'is_system' => true, 'urutan' => 4],
+            ['kode' => 'staff_tu', 'nama' => 'Staf Tata Usaha', 'deskripsi' => 'Pengelola administrasi akademik & data induk', 'is_system' => true, 'urutan' => 5],
+        ];
+    }
+
+    /**
+     * @return array<int, array{kode: string, nama: string, deskripsi: string, permissions: list<string>, is_system: bool, urutan: int}>
+     */
+    public static function defaultRoles(): array
+    {
+        return [
+            [
+                'kode' => 'super_admin',
+                'nama' => 'Super Admin / TU',
+                'deskripsi' => 'Akses penuh seluruh modul dan pengaturan sistem',
+                'permissions' => self::allKeys(),
+                'is_system' => true,
+                'urutan' => 1,
+            ],
+            [
+                'kode' => 'mudir',
+                'nama' => "Mudir Ma'had",
+                'deskripsi' => 'Monitoring akademik, data santri, dan pengesahan E-Rapor',
+                'permissions' => [
+                    'dashboard.view',
+                    'santri.view',
+                    'rapor.cetak',
+                    'pesantren.absensi',
+                    'pesantren.pelanggaran',
+                    'pesantren.sarpras',
+                ],
+                'is_system' => true,
+                'urutan' => 2,
+            ],
+            [
+                'kode' => 'wali_kelas',
+                'nama' => 'Wali Kelas',
+                'deskripsi' => 'Akses santri rombel binaan dan pengelolaan E-Rapor kelas',
+                'permissions' => [
+                    'dashboard.view',
+                    'santri.view',
+                    'rapor.nilai',
+                    'rapor.minat',
+                    'rapor.sikap',
+                    'rapor.absensi',
+                    'rapor.catatan',
+                    'rapor.cetak',
+                    'pesantren.absensi',
+                    'pesantren.pelanggaran',
+                    'pesantren.sarpras',
+                ],
+                'is_system' => true,
+                'urutan' => 3,
+            ],
+            [
+                'kode' => 'ustadz',
+                'nama' => 'Ustadz Pengajar',
+                'deskripsi' => 'Input nilai akademik dan minat ekskul mapel yang diampu',
+                'permissions' => [
+                    'dashboard.view',
+                    'rapor.nilai',
+                    'rapor.minat',
+                    'pesantren.sarpras',
+                ],
+                'is_system' => true,
+                'urutan' => 4,
+            ],
+            [
+                'kode' => 'musyrif',
+                'nama' => 'Musyrif Asrama',
+                'deskripsi' => 'Operasional kepengasuhan harian, kedisiplinan, dan sarpras',
+                'permissions' => [
+                    'dashboard.view',
+                    'pesantren.absensi',
+                    'pesantren.pelanggaran',
+                    'pesantren.sarpras',
+                ],
+                'is_system' => true,
+                'urutan' => 5,
+            ],
+        ];
+    }
+}

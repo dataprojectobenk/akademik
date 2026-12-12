@@ -1,0 +1,22 @@
+<IfModule mod_rewrite.c>
+    Options -Indexes
+
+    # Lindungi file & folder sensitif apabila DocumentRoot Apache mengarah ke root proyek
+    <FilesMatch "^\.env|^\.git|^composer\.(json|lock)$|^package(-lock)?\.json$|^artisan$|^phpunit\.xml$">
+        <IfModule mod_authz_core.c>
+            Require all denied
+        </IfModule>
+        <IfModule !mod_authz_core.c>
+            Order allow,deny
+            Deny from all
+        </IfModule>
+    </FilesMatch>
+
+    RewriteEngine On
+
+    # Blokir akses langsung ke direktori internal Laravel
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor)/ - [F,L]
+
+    # Teruskan semua request ke folder public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

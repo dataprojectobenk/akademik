@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.{js,jsx,ts,tsx}';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+:root {
+    color-scheme: light dark;
+
+    /* Zenith UI Semantic Design Tokens (Light Mode Default) */
+    --zenith-canvas: #F8FAFC;
+    --zenith-surface: #FFFFFF;
+    --zenith-surface-hover: #F1F5F9;
+    --zenith-border: #E2E8F0;
+    --zenith-border-subtle: #F1F5F9;
+    --zenith-text-heading: #0F172A;
+    --zenith-text-body: #334155;
+    --zenith-text-muted: #64748B;
+    --zenith-text-dim: #94A3B8;
+
+    /* Pesantren Mafatih Identity Accents */
+    --zenith-primary: #0F172A;
+    --zenith-accent-emerald: #10B981;
+    --zenith-accent-sky: #0EA5E9;
+    --zenith-accent-violet: #8B5CF6;
+    --zenith-accent-amber: #F59E0B;
+    --zenith-accent-danger: #EF4444;
+
+    accent-color: #10B981;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+html.dark {
+    color-scheme: dark;
+
+    --zenith-canvas: #0B0F17;
+    --zenith-surface: #111827;
+    --zenith-surface-hover: #1F2937;
+    --zenith-border: #1F2937;
+    --zenith-border-subtle: #161F2E;
+    --zenith-text-heading: #F9FAFB;
+    --zenith-text-body: #D1D5DB;
+    --zenith-text-muted: #9CA3AF;
+    --zenith-text-dim: #6B7280;
+    --zenith-primary: #FFFFFF;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+}
+
+/* Native <dialog> scroll containment per Modern Web Guidance */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
