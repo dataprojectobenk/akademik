@@ -42,4 +42,9 @@ return [
         'timeout' => (int) env('KANTIN_API_TIMEOUT', 5),
     ],
 
+    'portal_wali' => [
+        'api_key' => env('PORTAL_WALI_API_KEY'),
+        'api_secret' => env('PORTAL_WALI_API_SECRET'),
+    ],
+
 ];
