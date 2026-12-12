@@ -116,6 +116,10 @@ export default function DataTransferIndex({
         kelas_id: kelasOptions[0]?.id ? String(kelasOptions[0].id) : '',
     });
 
+    const nilaiImportForm = useForm({
+        file: null,
+    });
+
     const importFieldIds = {
         kelas_id: 'dt-import-kelas',
         file: 'dt-import-file',
@@ -568,6 +572,53 @@ export default function DataTransferIndex({
                                 </div>
                             </div>
                         )}
+                    </section>
+
+                    {/* Panel Impor Rekap Nilai Akademik (.xlsx) */}
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
+                        <div>
+                            <span className="inline-block rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                E-Rapor · Multi-Sheet Excel
+                            </span>
+                            <h2 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                                Impor Leger Nilai Akademik (.xlsx)
+                            </h2>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                                Mengimpor nilai PTS, UH 1–4, dan PAS dari workbook multi-sheet (Kelas 7–12 Ikhwan &amp; Akhwat) ke periode semester aktif sekaligus menghitung ulang peringkat kelas.
+                            </p>
+                        </div>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                nilaiImportForm.post(appUrl('/impor-ekspor/nilai/import'), {
+                                    forceFormData: true,
+                                    onSuccess: () => nilaiImportForm.reset('file'),
+                                });
+                            }}
+                            className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+                        >
+                            <div className="flex-1">
+                                <label htmlFor="dt-import-nilai-file" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                    Berkas Rekap Nilai (.xlsx) <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                    id="dt-import-nilai-file"
+                                    type="file"
+                                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                    required
+                                    onChange={(e) => nilaiImportForm.setData('file', e.target.files?.[0] ?? null)}
+                                    className="mt-1 block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white dark:text-gray-300 dark:file:bg-emerald-500 dark:file:text-slate-950"
+                                />
+                                <FieldError message={nilaiImportForm.errors.file} />
+                            </div>
+                            <button
+                                type="submit"
+                                disabled={nilaiImportForm.processing}
+                                className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-[#0B1713] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#162C24] disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                            >
+                                {nilaiImportForm.processing ? 'Mengimpor Nilai...' : 'Impor Nilai Excel'}
+                            </button>
+                        </form>
                     </section>
                 </div>
             </ZenithShell>

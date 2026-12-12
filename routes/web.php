@@ -68,6 +68,7 @@ Route::middleware('auth:web')->group(function () {
         Route::get('/impor-ekspor/asatidz/export', [DataTransferController::class, 'exportAsatidz'])->name('data-transfer.asatidz.export');
         Route::get('/impor-ekspor/kantin/preview', [DataTransferController::class, 'previewKantin'])->name('data-transfer.kantin.preview');
         Route::post('/impor-ekspor/kantin/import', [DataTransferController::class, 'importKantin'])->name('data-transfer.kantin.import');
+        Route::post('/impor-ekspor/nilai/import', [DataTransferController::class, 'importNilai'])->name('data-transfer.nilai.import');
     });
 
     // Tahap 3A — Master Pengguna & Asatidz

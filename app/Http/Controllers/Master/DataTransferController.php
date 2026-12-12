@@ -8,6 +8,7 @@ use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\User;
 use App\Services\Kantin\KasaAppsImportService;
+use App\Services\Raport\RaportExcelImportService;
 use App\Services\Spreadsheet\SantriSpreadsheetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ class DataTransferController extends Controller
     public function __construct(
         private readonly SantriSpreadsheetService $spreadsheet,
         private readonly KasaAppsImportService $kantinImporter,
+        private readonly RaportExcelImportService $raportImporter,
     ) {}
 
     public function index(): Response
@@ -144,6 +146,32 @@ class DataTransferController extends Controller
         }
 
         $msg = "Impor dari kantin (kasa_apps) selesai: {$result['created']} baru, {$result['updated']} diperbarui, {$result['skipped']} dilewati (anti-duplikasi), {$result['classes_created']} rombel Ikhwan/Akhwat dibuat.";
+
+        return back()->with('success', $msg);
+    }
+
+    public function importNilai(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
+        ]);
+
+        $file = $request->file('file');
+        $result = $this->raportImporter->import(
+            filePath: $file->getRealPath(),
+            semesterId: ! empty($validated['semester_id']) ? (int) $validated['semester_id'] : null,
+            actingUserId: $request->user()?->id,
+        );
+
+        if ($result['error'] !== null) {
+            return back()->with('error', $result['error']);
+        }
+
+        $msg = "Impor nilai selesai: {$result['sheets_processed']} sheet, {$result['students_matched']} santri cocok, {$result['scores_saved']} nilai mapel tersimpan.";
+        if ($result['skipped_students'] !== []) {
+            $msg .= ' Santri dilewati: '.implode('; ', array_slice($result['skipped_students'], 0, 5));
+        }
 
         return back()->with('success', $msg);
     }

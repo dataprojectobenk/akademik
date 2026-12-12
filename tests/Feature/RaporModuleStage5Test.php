@@ -320,4 +320,116 @@ class RaporModuleStage5Test extends TestCase
         $this->actingAs($admin, 'web')->get("/rapor/cetak/biodata/{$santri1->id}")->assertOk();
         $this->assertDatabaseHas('raport_prestasis', ['id' => $prestasi->id]);
     }
+
+    public function test_excel_multi_sheet_grade_import_is_idempotent_and_calculates_rankings(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+
+        $kelas7Ikhwan = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'nama_kelas' => '7 Wustha Ikhwan',
+            'jenis_kelamin' => 'L',
+            'kkm_default' => 60,
+        ]);
+
+        $kelas7Akhwat = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'nama_kelas' => '7 Wustha Akhwat',
+            'jenis_kelamin' => 'P',
+            'kkm_default' => 60,
+        ]);
+
+        $santriPutra = Santri::create([
+            'nis' => '260008',
+            'nama_lengkap' => 'M.Syafiq Nashrulloh',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 7,
+            'status_santri' => 'aktif',
+        ]);
+        $santriPutri = Santri::create([
+            'nis' => '260015',
+            'nama_lengkap' => 'Afiyah Mustanirah',
+            'jenis_kelamin' => 'P',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 7,
+            'status_santri' => 'aktif',
+        ]);
+
+        KelasSantri::create(['kelas_id' => $kelas7Ikhwan->id, 'santri_id' => $santriPutra->id, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelas7Akhwat->id, 'santri_id' => $santriPutri->id, 'status' => 'aktif']);
+
+        $xlsxPath = sys_get_temp_dir().'/test_nilai_'.uniqid().'.xlsx';
+        $writer = new \OpenSpout\Writer\XLSX\Writer();
+        $writer->openToFile($xlsxPath);
+
+        $writer->getCurrentSheet()->setName('Kelas 7');
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['REKAP NILAI AKHIR']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['PESANTREN MAFATIH']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['SEMESTER GANJIL']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['No', 'Mata Pelajaran', 'Muhammad Syafiq Nashrulloh', '', '', '', '', '', '']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Aqidah', '80', '80', '80', '80', '80', '80', '=C7*30%']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['TAMBAHAN']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Matematika', '70', '80', '80', '80', '80', '90', '=C9*30%']));
+
+        $akhwatSheet = $writer->addNewSheetAndMakeItCurrent();
+        $akhwatSheet->setName('Kelas 7 Akhwat');
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['REKAP NILAI AKHIR']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['PESANTREN MAFATIH']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['SEMESTER GANJIL']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['No', 'Mata Pelajaran', 'Afiyah Mustanirah', '', '', '', '', '', '']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
+        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Aqidah', '90', '90', '90', '90', '90', '90', '=C7*30%']));
+
+        $writer->close();
+
+        $upload = new \Illuminate\Http\UploadedFile(
+            $xlsxPath,
+            'nilai.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/nilai/import', [
+            'file' => $upload,
+            'semester_id' => $semester->id,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $raportPutra = Raport::where('santri_id', $santriPutra->id)->where('semester_id', $semester->id)->firstOrFail();
+        $raportPutri = Raport::where('santri_id', $santriPutri->id)->where('semester_id', $semester->id)->firstOrFail();
+
+        $this->assertSame('160.00', (string) $raportPutra->jumlah_nilai);
+        $this->assertSame('80.00', (string) $raportPutra->rata_rata_nilai);
+        $this->assertSame(1, $raportPutra->peringkat);
+        $this->assertSame('90.00', (string) $raportPutri->rata_rata_nilai);
+
+        // Re-impor ulang tidak membuat duplikasi baris RaportNilai
+        $upload2 = new \Illuminate\Http\UploadedFile(
+            $xlsxPath,
+            'nilai.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+        $this->actingAs($admin, 'web')->post('/impor-ekspor/nilai/import', [
+            'file' => $upload2,
+            'semester_id' => $semester->id,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        @unlink($xlsxPath);
+
+        $this->assertSame(2, RaportNilai::where('raport_id', $raportPutra->id)->count());
+        $this->assertSame(1, RaportNilai::where('raport_id', $raportPutri->id)->count());
+        $this->assertDatabaseHas('mata_pelajarans', ['nama' => 'Aqidah', 'kategori' => 'pokok']);
+    }
 }
