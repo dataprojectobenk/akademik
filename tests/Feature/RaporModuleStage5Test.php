@@ -1,0 +1,323 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AspekSikapPerilaku;
+use App\Models\Ekstrakurikuler;
+use App\Models\Kelas;
+use App\Models\KelasMataPelajaran;
+use App\Models\KelasSantri;
+use App\Models\MataPelajaran;
+use App\Models\Raport;
+use App\Models\RaportEkstrakurikuler;
+use App\Models\RaportNilai;
+use App\Models\RaportPrestasi;
+use App\Models\RaportSikapPerilaku;
+use App\Models\Santri;
+use App\Models\Semester;
+use App\Models\TahunAjaran;
+use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class RaporModuleStage5Test extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_rbac_and_teacher_wali_scoping_across_rapor_modules(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $mudir = User::where('username', 'mudir')->firstOrFail();
+
+        $ustadzPengampu = User::factory()->create([
+            'username' => 'ustadz_a',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        $ustadzLain = User::factory()->create([
+            'username' => 'ustadz_b',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $kelas12 = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+
+        // Buat kelas lain bukan binaan wali 'alvy'
+        $kelasLain = Kelas::query()->create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'nama_kelas' => '7 Wustha Akhwat',
+            'jenis_kelamin' => 'P',
+            'wali_kelas_id' => $ustadzLain->id,
+            'kkm_default' => 65,
+        ]);
+
+        $santri = Santri::query()->create([
+            'nis' => '2512001',
+            'nisn' => '0081111111',
+            'nama_lengkap' => 'Santri Uji Raport',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        KelasSantri::query()->create(['kelas_id' => $kelas12->id, 'santri_id' => $santri->id, 'status' => 'aktif']);
+
+        $kmList = KelasMataPelajaran::query()->where('kelas_id', $kelas12->id)->where('semester_id', $semester->id)->take(2)->get();
+        $kmMilikUstadz = $kmList[0];
+        $kmMilikLain = $kmList[1];
+        $kmMilikUstadz->update(['guru_pengampu_id' => $ustadzPengampu->id]);
+        $kmMilikLain->update(['guru_pengampu_id' => $ustadzLain->id]);
+
+        // Pastikan record Raport ter-provision saat wali buka /rapor/nilai
+        $this->actingAs($wali, 'web')->get("/rapor/nilai?kelas_id={$kelas12->id}")->assertOk();
+        $raport = Raport::where('santri_id', $santri->id)->where('semester_id', $semester->id)->firstOrFail();
+
+        // Ustadz hanya bisa simpan mapel yang diampu; mapel ustadz lain ditolak 403
+        $this->actingAs($ustadzPengampu, 'web')->put("/rapor/nilai/{$kmMilikUstadz->id}", [
+            'entries' => [[
+                'raport_id' => $raport->id,
+                'nilai_pts' => 80,
+                'uh_1' => 80,
+                'uh_2' => 80,
+                'uh_3' => 80,
+                'uh_4' => 80,
+                'nilai_pas' => 80,
+                'predikat_minat' => 'A',
+            ]],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($ustadzPengampu, 'web')->put("/rapor/nilai/{$kmMilikLain->id}", [
+            'entries' => [[
+                'raport_id' => $raport->id,
+                'nilai_pts' => 90,
+            ]],
+        ])->assertForbidden();
+
+        // Ustadz tidak bisa akses sikap/absensi/catatan/cetak
+        $this->actingAs($ustadzPengampu, 'web')->get('/rapor/sikap')->assertForbidden();
+        $this->actingAs($ustadzPengampu, 'web')->get('/rapor/absensi')->assertForbidden();
+        $this->actingAs($ustadzPengampu, 'web')->get('/rapor/catatan')->assertForbidden();
+        $this->actingAs($ustadzPengampu, 'web')->get('/rapor/cetak')->assertForbidden();
+
+        // Wali kelas tidak bisa ubah kelas lain yang bukan binaannya
+        $this->actingAs($wali, 'web')->put("/rapor/catatan/{$kelasLain->id}", [
+            'semester_id' => $semester->id,
+            'entries' => [['raport_id' => $raport->id, 'catatan_asatidz' => 'Illegal']],
+        ])->assertForbidden();
+
+        // Mudir bisa lihat & cetak, tapi tidak bisa finalisasi/hitung ulang
+        $this->actingAs($mudir, 'web')->get("/rapor/cetak?kelas_id={$kelas12->id}")->assertOk();
+        $this->actingAs($mudir, 'web')->get("/rapor/cetak/santri/{$raport->id}")->assertOk();
+        $this->actingAs($mudir, 'web')->get("/rapor/cetak/biodata/{$santri->id}")->assertOk();
+        $this->actingAs($mudir, 'web')->patch("/rapor/cetak/{$kelas12->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'final',
+        ])->assertForbidden();
+
+        // Non-super_admin tidak bisa mempublikasikan atau membuka kunci mapel
+        $this->actingAs($wali, 'web')->patch("/rapor/cetak/{$kelas12->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'published',
+        ])->assertForbidden();
+
+        $this->actingAs($admin, 'web')->patch("/rapor/nilai/{$kmMilikUstadz->id}/status", [
+            'status_input' => 'terkunci',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($ustadzPengampu, 'web')->patch("/rapor/nilai/{$kmMilikUstadz->id}/status", [
+            'status_input' => 'proses',
+        ])->assertForbidden();
+    }
+
+    public function test_full_rapor_stage5_workflow_calculation_finalization_and_printing(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $kelas = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+        $km = KelasMataPelajaran::where('kelas_id', $kelas->id)->where('semester_id', $semester->id)->firstOrFail();
+        $ekskul = Ekstrakurikuler::firstOrFail();
+        $aspekSikap = AspekSikapPerilaku::where('kategori', 'sikap')->firstOrFail();
+
+        $santri1 = Santri::create([
+            'nis' => '261001',
+            'nisn' => '0081000001',
+            'nama_lengkap' => 'Santri Peringkat Satu',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        $santri2 = Santri::create([
+            'nis' => '261002',
+            'nisn' => '0081000002',
+            'nama_lengkap' => 'Santri Remedial Cap KKM',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+
+        KelasSantri::create(['kelas_id' => $kelas->id, 'santri_id' => $santri1->id, 'no_urut' => 1, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelas->id, 'santri_id' => $santri2->id, 'no_urut' => 2, 'status' => 'aktif']);
+
+        // Buka halaman nilai untuk auto-provision draft raport
+        $this->actingAs($admin, 'web')->get("/rapor/nilai?kelas_id={$kelas->id}&kelas_mata_pelajaran_id={$km->id}")->assertOk();
+
+        $raport1 = Raport::where('santri_id', $santri1->id)->where('semester_id', $semester->id)->firstOrFail();
+        $raport2 = Raport::where('santri_id', $santri2->id)->where('semester_id', $semester->id)->firstOrFail();
+
+        // 1. Simpan Leger Nilai (santri2 nilai murni 50, remedial 85 -> otomatis cap KKM 60.00)
+        $this->actingAs($admin, 'web')->put("/rapor/nilai/{$km->id}", [
+            'entries' => [
+                [
+                    'raport_id' => $raport1->id,
+                    'nilai_pts' => 90,
+                    'uh_1' => 90,
+                    'uh_2' => 90,
+                    'uh_3' => 90,
+                    'uh_4' => 90,
+                    'nilai_pas' => 90,
+                    'nilai_remedial' => null,
+                    'predikat_minat' => 'A',
+                ],
+                [
+                    'raport_id' => $raport2->id,
+                    'nilai_pts' => 50,
+                    'uh_1' => 50,
+                    'uh_2' => 50,
+                    'uh_3' => 50,
+                    'uh_4' => 50,
+                    'nilai_pas' => 50,
+                    'nilai_remedial' => 85,
+                    'predikat_minat' => 'B',
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $nilai2 = RaportNilai::where('raport_id', $raport2->id)->where('kelas_mata_pelajaran_id', $km->id)->firstOrFail();
+        $this->assertTrue($nilai2->is_remedial);
+        $this->assertSame('60.00', (string) $nilai2->nilai_akademik);
+        $this->assertSame('proses', $km->fresh()->status_input);
+        $this->assertSame(1, $raport1->fresh()->peringkat);
+        $this->assertSame(2, $raport2->fresh()->peringkat);
+
+        // 2. Minat & Ekskul
+        $this->actingAs($wali, 'web')->get("/rapor/minat?kelas_id={$kelas->id}")->assertOk();
+        $this->actingAs($wali, 'web')->put("/rapor/minat/{$kelas->id}/ekskul", [
+            'semester_id' => $semester->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+            'entries' => [
+                [
+                    'raport_id' => $raport1->id,
+                    'nilai_minat' => 'A',
+                    'nilai_kesungguhan' => 'A',
+                    'nilai_inovasi' => 'B',
+                ],
+                [
+                    'raport_id' => $raport2->id,
+                    'nilai_minat' => null,
+                    'nilai_kesungguhan' => null,
+                    'nilai_inovasi' => null,
+                ],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('raport_ekstrakurikulers', [
+            'raport_id' => $raport1->id,
+            'ekstrakurikuler_id' => $ekskul->id,
+            'nilai_minat' => 'A',
+        ]);
+        $this->assertDatabaseMissing('raport_ekstrakurikulers', ['raport_id' => $raport2->id]);
+
+        // 3. Sikap & Perilaku (simpan satu santri & batch fill default B)
+        $this->actingAs($wali, 'web')->get("/rapor/sikap?kelas_id={$kelas->id}")->assertOk();
+        $this->actingAs($wali, 'web')->put("/rapor/sikap/{$kelas->id}/{$santri1->id}", [
+            'semester_id' => $semester->id,
+            'scores' => [$aspekSikap->id => 'A'],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($wali, 'web')->post("/rapor/sikap/{$kelas->id}/batch-default", [
+            'semester_id' => $semester->id,
+            'predikat' => 'B',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('A', RaportSikapPerilaku::where('raport_id', $raport1->id)->where('aspek_sikap_perilaku_id', $aspekSikap->id)->value('predikat'));
+        $this->assertSame(22, RaportSikapPerilaku::where('raport_id', $raport2->id)->where('predikat', 'B')->count());
+
+        // 4. Absensi & Prestasi
+        $this->actingAs($wali, 'web')->get("/rapor/absensi?kelas_id={$kelas->id}")->assertOk();
+        $this->actingAs($wali, 'web')->put("/rapor/absensi/{$kelas->id}", [
+            'semester_id' => $semester->id,
+            'entries' => [
+                ['raport_id' => $raport1->id, 'sakit' => 1, 'izin' => 0, 'tanpa_keterangan' => 0],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($wali, 'web')->post("/rapor/absensi/{$raport1->id}/prestasi", [
+            'jenis_kegiatan' => 'Lomba Kaligrafi',
+            'keterangan_nilai' => 'Juara 1',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $prestasi = RaportPrestasi::where('raport_id', $raport1->id)->firstOrFail();
+
+        // 5. Catatan Asatidz
+        $this->actingAs($wali, 'web')->get("/rapor/catatan?kelas_id={$kelas->id}")->assertOk();
+        $this->actingAs($wali, 'web')->put("/rapor/catatan/{$kelas->id}", [
+            'semester_id' => $semester->id,
+            'entries' => [
+                ['raport_id' => $raport1->id, 'catatan_asatidz' => 'Pertahankan prestasi dan akhlak.', 'tanggapan_orang_tua' => ''],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        // 6. Finalisasi kelas oleh wali kelas & publikasi oleh super admin & cetak halaman A4
+        $this->actingAs($wali, 'web')->patch("/rapor/cetak/{$kelas->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'final',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('final', $raport1->fresh()->status);
+
+        // Setelah difinalisasi, tambah prestasi ditolak
+        $this->actingAs($wali, 'web')->post("/rapor/absensi/{$raport1->id}/prestasi", [
+            'jenis_kegiatan' => 'Blocked',
+            'keterangan_nilai' => 'Blocked',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->actingAs($admin, 'web')->patch("/rapor/cetak/{$kelas->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'published',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('published', $raport1->fresh()->status);
+        $this->assertNotNull($raport1->fresh()->finalized_at);
+
+        // Cetak single raport, batch kelas raport, dan biodata
+        $printSingle = $this->actingAs($admin, 'web')->get("/rapor/cetak/santri/{$raport1->id}")->assertOk()->viewData('page');
+        $this->assertCount(1, $printSingle['props']['documents']);
+        $this->assertSame(1, $printSingle['props']['documents'][0]['rekap']['peringkat']);
+        $this->assertSame('Pertahankan prestasi dan akhlak.', $printSingle['props']['documents'][0]['catatan_asatidz']);
+
+        $printBatch = $this->actingAs($admin, 'web')->get("/rapor/cetak/kelas/{$kelas->id}?semester_id={$semester->id}")->assertOk()->viewData('page');
+        $this->assertCount(2, $printBatch['props']['documents']);
+
+        $this->actingAs($admin, 'web')->get("/rapor/cetak/biodata/{$santri1->id}")->assertOk();
+        $this->assertDatabaseHas('raport_prestasis', ['id' => $prestasi->id]);
+    }
+}

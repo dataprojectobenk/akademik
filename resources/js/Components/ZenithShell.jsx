@@ -25,12 +25,12 @@ export const NAV_GROUPS = [
         badge: 'Aktif',
         roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'],
         items: [
-            { id: 'leger-nilai', label: 'Leger Nilai Akademik', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
-            { id: 'leger-minat', label: 'Minat & Ekskul', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
-            { id: 'leger-sp', label: 'Sikap & Perilaku', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'wali_kelas'] },
-            { id: 'absensi-prestasi', label: 'Absensi & Prestasi', icon: 'calendar', permissions: ['rapor.absensi'], roles: ['super_admin', 'wali_kelas'] },
-            { id: 'catatan', label: 'Catatan Asatidz', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'wali_kelas'] },
-            { id: 'cetak-raport', label: 'Cetak E-Rapor', icon: 'printer', permissions: ['rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
+            { id: 'leger-nilai', label: 'Leger Nilai Akademik', href: '/rapor/nilai', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
+            { id: 'leger-minat', label: 'Minat & Ekskul', href: '/rapor/minat', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
+            { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'absensi-prestasi', label: 'Absensi & Prestasi', href: '/rapor/absensi', icon: 'calendar', permissions: ['rapor.absensi'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'catatan', label: 'Catatan Asatidz', href: '/rapor/catatan', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'cetak-raport', label: 'Cetak E-Rapor', href: '/rapor/cetak', icon: 'printer', permissions: ['rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
         ],
     },
     {

@@ -1,5 +1,5 @@
 // resources/js/Pages/Dashboard.jsx
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import ZenithShell from '../Components/ZenithShell';
 import { appUrl } from '../lib/url';
@@ -167,6 +167,19 @@ export default function Dashboard({
     const activeModuleMeta = ACTIVE_MODULE_META[activeNav] ?? null;
 
     const handleOpenEntryContext = (kelasId, targetNav = 'leger-nilai') => {
+        const routeMap = {
+            'leger-nilai': '/rapor/nilai',
+            'leger-minat': '/rapor/minat',
+            'leger-sp': '/rapor/sikap',
+            'absensi-prestasi': '/rapor/absensi',
+            catatan: '/rapor/catatan',
+            'cetak-raport': '/rapor/cetak',
+        };
+        const targetPath = routeMap[targetNav];
+        if (targetPath) {
+            router.visit(appUrl(`${targetPath}${kelasId ? `?kelas_id=${kelasId}` : ''}`));
+            return;
+        }
         setEntryKelasId(kelasId);
         setActiveNav(targetNav);
     };

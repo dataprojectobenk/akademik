@@ -7,6 +7,12 @@ use App\Http\Controllers\Master\AsatidzController;
 use App\Http\Controllers\Master\DataTransferController;
 use App\Http\Controllers\Master\KurikulumController;
 use App\Http\Controllers\Master\SantriController;
+use App\Http\Controllers\Rapor\AbsensiPrestasiController;
+use App\Http\Controllers\Rapor\CatatanAsatidzController;
+use App\Http\Controllers\Rapor\CetakRaportController;
+use App\Http\Controllers\Rapor\LegerNilaiController;
+use App\Http\Controllers\Rapor\MinatEkskulController;
+use App\Http\Controllers\Rapor\SikapPerilakuController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -106,5 +112,46 @@ Route::middleware('auth:web')->group(function () {
 
         Route::post('/kurikulum/ekskul', [KurikulumController::class, 'storeEkskul'])->name('kurikulum.ekskul.store');
         Route::put('/kurikulum/ekskul/{ekstrakurikuler}', [KurikulumController::class, 'updateEkskul'])->name('kurikulum.ekskul.update');
+    });
+
+    // Tahap 5 — Modul Penilaian & E-Rapor
+    Route::middleware('permission:rapor.nilai')->group(function () {
+        Route::get('/rapor/nilai', [LegerNilaiController::class, 'index'])->name('rapor.nilai.index');
+        Route::put('/rapor/nilai/{kelasMataPelajaran}', [LegerNilaiController::class, 'bulkSave'])->name('rapor.nilai.save');
+        Route::patch('/rapor/nilai/{kelasMataPelajaran}/status', [LegerNilaiController::class, 'updateStatus'])->name('rapor.nilai.status');
+    });
+
+    Route::middleware('permission:rapor.minat')->group(function () {
+        Route::get('/rapor/minat', [MinatEkskulController::class, 'index'])->name('rapor.minat.index');
+        Route::put('/rapor/minat/{kelas}/ekskul', [MinatEkskulController::class, 'saveEkskul'])->name('rapor.minat.ekskul.save');
+        Route::put('/rapor/minat/{kelas}/mapel', [MinatEkskulController::class, 'saveMinatMapel'])->name('rapor.minat.mapel.save');
+    });
+
+    Route::middleware('permission:rapor.sikap')->group(function () {
+        Route::get('/rapor/sikap', [SikapPerilakuController::class, 'index'])->name('rapor.sikap.index');
+        Route::put('/rapor/sikap/{kelas}/{santri}', [SikapPerilakuController::class, 'save'])->name('rapor.sikap.save');
+        Route::post('/rapor/sikap/{kelas}/batch-default', [SikapPerilakuController::class, 'fillDefault'])->name('rapor.sikap.batch-default');
+    });
+
+    Route::middleware('permission:rapor.absensi')->group(function () {
+        Route::get('/rapor/absensi', [AbsensiPrestasiController::class, 'index'])->name('rapor.absensi.index');
+        Route::put('/rapor/absensi/{kelas}', [AbsensiPrestasiController::class, 'saveAbsensi'])->name('rapor.absensi.save');
+        Route::post('/rapor/absensi/{raport}/prestasi', [AbsensiPrestasiController::class, 'storePrestasi'])->name('rapor.prestasi.store');
+        Route::delete('/rapor/absensi/{raport}/prestasi/{prestasi}', [AbsensiPrestasiController::class, 'destroyPrestasi'])->name('rapor.prestasi.destroy');
+    });
+
+    Route::middleware('permission:rapor.catatan')->group(function () {
+        Route::get('/rapor/catatan', [CatatanAsatidzController::class, 'index'])->name('rapor.catatan.index');
+        Route::put('/rapor/catatan/{kelas}', [CatatanAsatidzController::class, 'save'])->name('rapor.catatan.save');
+    });
+
+    Route::middleware('permission:rapor.cetak')->group(function () {
+        Route::get('/rapor/cetak', [CetakRaportController::class, 'index'])->name('rapor.cetak.index');
+        Route::post('/rapor/cetak/{kelas}/recalculate', [CetakRaportController::class, 'recalculate'])->name('rapor.cetak.recalculate');
+        Route::patch('/rapor/cetak/{kelas}/status', [CetakRaportController::class, 'updateKelasStatus'])->name('rapor.cetak.status');
+        Route::patch('/rapor/cetak/santri/{raport}/status', [CetakRaportController::class, 'updateSingleStatus'])->name('rapor.cetak.santri.status');
+        Route::get('/rapor/cetak/santri/{raport}', [CetakRaportController::class, 'printRaport'])->name('rapor.cetak.santri');
+        Route::get('/rapor/cetak/kelas/{kelas}', [CetakRaportController::class, 'printKelasRaport'])->name('rapor.cetak.kelas');
+        Route::get('/rapor/cetak/biodata/{santri}', [CetakRaportController::class, 'printBiodata'])->name('rapor.cetak.biodata');
     });
 });
