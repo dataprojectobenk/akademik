@@ -115,6 +115,12 @@ export default function CetakRaportIndex({
                                     </>
                                 )}
                                 <Link
+                                    href={appUrl(`/rapor/cetak/sampul/kelas/${activeKelas.id}`)}
+                                    className="inline-flex h-9 items-center rounded-lg border border-purple-600 bg-purple-50 px-3.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
+                                >
+                                    Cetak Semua Sampul
+                                </Link>
+                                <Link
                                     href={appUrl(`/rapor/cetak/kelas/${activeKelas.id}?semester_id=${selectedSemester?.id ?? ''}`)}
                                     className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                                 >
@@ -251,6 +257,12 @@ export default function CetakRaportIndex({
                                                 </td>
                                                 <td className="px-3.5 py-2 text-right whitespace-nowrap">
                                                     <div className="inline-flex items-center gap-1.5">
+                                                        <Link
+                                                            href={appUrl(`/rapor/cetak/sampul/santri/${r.santri_id}`)}
+                                                            className="rounded border border-purple-200 bg-purple-50 px-2.5 py-1 text-[11px] font-semibold text-purple-800 hover:bg-purple-100 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
+                                                        >
+                                                            Sampul
+                                                        </Link>
                                                         <Link
                                                             href={appUrl(`/rapor/cetak/santri/${r.raport_id}`)}
                                                             className="rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"

@@ -242,6 +242,47 @@ class CetakRaportController extends Controller
         ]);
     }
 
+    public function printSampul(Request $request, Santri $santri): Response
+    {
+        $user = $request->user();
+        $santri->load(['kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas')]);
+        $activeKelas = $santri->kelasSantris->first()?->kelas;
+
+        if (! in_array($user->role, ['super_admin', 'mudir'], true)) {
+            if (! $activeKelas || (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
+                abort(403, 'Anda tidak berhak mencetak sampul raport santri ini.');
+            }
+        }
+
+        $period = $this->workspace->resolvePeriod($request);
+
+        return Inertia::render('Rapor/Cetak/PrintSampul', [
+            'title' => "Sampul Raport {$santri->nama_lengkap}",
+            'covers' => [$this->buildCoverPayload($santri, $activeKelas, $period['lembaga'])],
+        ]);
+    }
+
+    public function printKelasSampul(Request $request, Kelas $kelas): Response
+    {
+        $user = $request->user();
+        if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
+            abort(403, 'Anda tidak berhak mencetak sampul raport kelas ini.');
+        }
+
+        $period = $this->workspace->resolvePeriod($request);
+        $semester = $period['selectedSemester'];
+        abort_if(! $semester, 404, 'Periode semester belum tersedia.');
+
+        $roster = $this->workspace->ensureKelasRosterWithRaports($kelas, $semester, $user->id);
+
+        return Inertia::render('Rapor/Cetak/PrintSampul', [
+            'title' => "Sampul Raport Kelas {$kelas->nama_kelas}",
+            'covers' => $roster->map(
+                fn (array $entry) => $this->buildCoverPayload($entry['santri'], $kelas, $period['lembaga'])
+            )->values(),
+        ]);
+    }
+
     public function printBiodata(Request $request, Santri $santri): Response
     {
         $user = $request->user();
@@ -326,19 +367,30 @@ class CetakRaportController extends Controller
             ->orderBy('id')
             ->get();
 
+        // Hitung rata-rata kelas per mata pelajaran untuk kolom "Rata-Rata"
+        $classAverages = RaportNilai::query()
+            ->whereIn('kelas_mata_pelajaran_id', $kelasMapels->pluck('id'))
+            ->whereNotNull('nilai_akademik')
+            ->whereHas('raport', fn ($q) => $q->where('kelas_id', $raport->kelas_id)->where('semester_id', $raport->semester_id))
+            ->selectRaw('kelas_mata_pelajaran_id, AVG(nilai_akademik) as rata_kelas')
+            ->groupBy('kelas_mata_pelajaran_id')
+            ->pluck('rata_kelas', 'kelas_mata_pelajaran_id');
+
         $nilaiByKmId = $raport->raportNilais->keyBy('kelas_mata_pelajaran_id');
 
-        $mapelRows = $kelasMapels->map(function (KelasMataPelajaran $km) use ($nilaiByKmId) {
+        $mapelRows = $kelasMapels->map(function (KelasMataPelajaran $km) use ($nilaiByKmId, $classAverages) {
             /** @var ?RaportNilai $n */
             $n = $nilaiByKmId->get($km->id);
             $kkm = (float) ($n?->kkm_snapshot ?? $km->kkm);
             $na = $n?->nilai_akademik !== null ? (float) $n->nilai_akademik : null;
             $tuntas = $na !== null ? ($na >= $kkm) : null;
+            $avgRaw = $classAverages->get($km->id);
 
             return [
                 'nama' => $km->mataPelajaran?->nama ?? '-',
                 'kategori' => $km->mataPelajaran?->kategori ?? 'pokok',
                 'kkm' => $kkm,
+                'rata_rata_kelas' => $avgRaw !== null ? round((float) $avgRaw) : null,
                 'nilai_akademik' => $na,
                 'is_remedial' => (bool) ($n?->is_remedial ?? false),
                 'predikat_minat' => $n?->predikat_minat ?? '-',
@@ -365,7 +417,7 @@ class CetakRaportController extends Controller
         return [
             'id' => $raport->id,
             'lembaga' => [
-                'nama_mahad' => $lembaga?->nama_mahad ?? 'Pesantren Mafatih',
+                'nama_mahad' => $lembaga?->nama_mahad ?? 'Mafatih Purwakarta',
                 'kota' => $lembaga?->kota ?? 'Purwakarta',
                 'alamat' => $lembaga?->alamat ?? '',
                 'mudir_nama' => $semester?->mudir_nama_snapshot ?: ($lembaga?->mudirAktif?->nama_lengkap ?? '-'),
@@ -373,6 +425,7 @@ class CetakRaportController extends Controller
             'periode' => [
                 'tahun_ajaran' => $semester?->tahunAjaran?->nama ?? '-',
                 'semester' => $semester?->nama ?? '-',
+                'kode_angka' => $semester?->kode_angka ?? 1,
                 'kota_titimangsa' => $semester?->kota_titimangsa ?? ($lembaga?->kota ?? 'Purwakarta'),
                 'titimangsa' => $semester?->titimangsa_raport?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y'),
             ],
@@ -412,6 +465,24 @@ class CetakRaportController extends Controller
             'catatan_asatidz' => $raport->catatan_asatidz ?? '-',
             'tanggapan_orang_tua' => $raport->tanggapan_orang_tua ?? '',
             'status' => $raport->status,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildCoverPayload(Santri $santri, ?Kelas $kelas, ?PengaturanLembaga $lembaga): array
+    {
+        $jenjangRaw = $kelas?->jenjang ?? $santri->jenjang_aktif ?? 'ulya';
+        $tingkatLabel = $jenjangRaw === 'wustha' ? 'TINGKAT WUSTHA' : "TINGKAT ULYA'";
+
+        return [
+            'id' => $santri->id,
+            'nama_mahad' => $lembaga?->nama_mahad ?? 'PESANTREN MAFATIH',
+            'tingkat_label' => $tingkatLabel,
+            'nama_lengkap' => $santri->nama_lengkap,
+            'no_induk' => $santri->nisn ?: $santri->nis,
+            'nis' => $santri->nis,
         ];
     }
 }

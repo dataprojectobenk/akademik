@@ -170,6 +170,8 @@ Route::middleware('auth:web')->group(function () {
         Route::patch('/rapor/cetak/santri/{raport}/status', [CetakRaportController::class, 'updateSingleStatus'])->name('rapor.cetak.santri.status');
         Route::get('/rapor/cetak/santri/{raport}', [CetakRaportController::class, 'printRaport'])->name('rapor.cetak.santri');
         Route::get('/rapor/cetak/kelas/{kelas}', [CetakRaportController::class, 'printKelasRaport'])->name('rapor.cetak.kelas');
+        Route::get('/rapor/cetak/sampul/santri/{santri}', [CetakRaportController::class, 'printSampul'])->name('rapor.cetak.sampul.santri');
+        Route::get('/rapor/cetak/sampul/kelas/{kelas}', [CetakRaportController::class, 'printKelasSampul'])->name('rapor.cetak.sampul.kelas');
         Route::get('/rapor/cetak/biodata/{santri}', [CetakRaportController::class, 'printBiodata'])->name('rapor.cetak.biodata');
     });
 });

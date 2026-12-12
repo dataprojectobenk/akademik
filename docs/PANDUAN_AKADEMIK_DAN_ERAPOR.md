@@ -197,11 +197,14 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 2. Selanjutnya **Admin / TU** mengklik **Publikasikan** (`published`) saat raport resmi siap diterbitkan.
 3. Jika ternyata masih ada nilai atau biodata yang perlu direvisi, **Admin / TU** dapat mengklik **Buka Draft** untuk membuka kunci kelas tersebut sementara.
 
-### Langkah 13 — Cetak E-Rapor & Biodata ke PDF / Kertas A4
-1. Untuk mencetak **satu santri**: klik **Cetak Raport** pada baris nama santri di tabel Rekap Peringkat.
-2. Untuk mencetak **satu kelas sekaligus**: klik **Cetak Semua Raport** di pojok kanan atas (setiap santri otomatis terpisah di halaman masing-masing).
-3. Untuk mencetak **lembar depan Biodata santri**: klik tombol **Biodata** di baris nama santri.
-4. Pada tampilan pratinjau cetak, klik tombol **Cetak / Simpan PDF (A4)** (atau tekan `Ctrl + P`), pastikan:
+### Langkah 13 — Cetak Sampul, E-Rapor & Biodata ke PDF / Kertas A4
+1. Untuk mencetak **sampul depan raport (cover)**:
+   - **Satu santri**: klik tombol **Sampul** pada baris nama santri.
+   - **Satu kelas sekaligus**: klik **Cetak Semua Sampul** di pojok kanan atas.
+2. Untuk mencetak **isi raport satu santri**: klik **Cetak Raport** pada baris nama santri di tabel Rekap Peringkat.
+3. Untuk mencetak **isi raport satu kelas sekaligus**: klik **Cetak Semua Raport** di pojok kanan atas (setiap santri otomatis terpisah di halaman masing-masing).
+4. Untuk mencetak **lembar depan Biodata santri**: klik tombol **Biodata** di baris nama santri.
+5. Pada tampilan pratinjau cetak, klik tombol **Cetak / Simpan PDF (A4)** (atau tekan `Ctrl + P`), pastikan:
    - Ukuran kertas (*Paper size*): **A4**
    - Orientasi (*Layout*): **Portrait**
    - Untuk hasil paling bersih, matikan opsi *Headers and footers* di dialog print browser.

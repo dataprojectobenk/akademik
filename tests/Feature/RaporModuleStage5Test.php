@@ -313,6 +313,9 @@ class RaporModuleStage5Test extends TestCase
         $this->assertCount(1, $printSingle['props']['documents']);
         $this->assertSame(1, $printSingle['props']['documents'][0]['rekap']['peringkat']);
         $this->assertSame('Pertahankan prestasi dan akhlak.', $printSingle['props']['documents'][0]['catatan_asatidz']);
+        $this->assertArrayHasKey('kode_angka', $printSingle['props']['documents'][0]['periode']);
+        $this->assertArrayHasKey('rata_rata_kelas', $printSingle['props']['documents'][0]['mapel_pokok'][0]);
+        $this->assertNotNull($printSingle['props']['documents'][0]['mapel_pokok'][0]['rata_rata_kelas']);
 
         $printBatch = $this->actingAs($admin, 'web')->get("/rapor/cetak/kelas/{$kelas->id}?semester_id={$semester->id}")->assertOk()->viewData('page');
         $this->assertCount(2, $printBatch['props']['documents']);
@@ -651,5 +654,108 @@ class RaporModuleStage5Test extends TestCase
             'confirmation' => 'PULIHKAN',
         ])->assertRedirect()->assertSessionHas('error');
         @unlink($badSqlPath);
+    }
+
+    public function test_sampul_raport_printing_and_rbac_for_single_and_batch_class(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $waliUlya = User::where('username', 'alvy')->firstOrFail();
+        $waliLain = User::factory()->create([
+            'username' => 'wali_lain_sampul',
+            'password' => Hash::make('secret123'),
+            'role' => 'wali_kelas',
+            'is_active' => true,
+        ]);
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+
+        $kelasUlya = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'ulya',
+            'tingkat_kelas' => 12,
+            'nama_kelas' => '12 Ulya Sampul',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $waliUlya->id,
+            'kkm_default' => 60,
+        ]);
+
+        $kelasWustha = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'nama_kelas' => '7 Wustha Sampul',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $waliLain->id,
+            'kkm_default' => 60,
+        ]);
+
+        $santriUlya1 = Santri::create([
+            'nis' => '268001',
+            'nisn' => '0076341020',
+            'nama_lengkap' => 'Faishal Ibrahim',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        $santriUlya2 = Santri::create([
+            'nis' => '268002',
+            'nisn' => '0076341021',
+            'nama_lengkap' => 'Ahmad Fauzan',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        $santriWustha = Santri::create([
+            'nis' => '268003',
+            'nisn' => null,
+            'nama_lengkap' => 'Zaid Abdullah',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 7,
+            'status_santri' => 'aktif',
+        ]);
+
+        KelasSantri::create(['kelas_id' => $kelasUlya->id, 'santri_id' => $santriUlya1->id, 'no_urut' => 1, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelasUlya->id, 'santri_id' => $santriUlya2->id, 'no_urut' => 2, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelasWustha->id, 'santri_id' => $santriWustha->id, 'no_urut' => 1, 'status' => 'aktif']);
+
+        // 1. Single sampul Ulya oleh wali kelas sendiri
+        $singleUlya = $this->actingAs($waliUlya, 'web')
+            ->get("/rapor/cetak/sampul/santri/{$santriUlya1->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame('Rapor/Cetak/PrintSampul', $singleUlya['component']);
+        $this->assertCount(1, $singleUlya['props']['covers']);
+        $this->assertSame("TINGKAT ULYA'", $singleUlya['props']['covers'][0]['tingkat_label']);
+        $this->assertSame('Faishal Ibrahim', $singleUlya['props']['covers'][0]['nama_lengkap']);
+        $this->assertSame('0076341020', $singleUlya['props']['covers'][0]['no_induk']);
+
+        // 2. Single sampul Wustha (NISN kosong fallback ke NIS) oleh admin
+        $singleWustha = $this->actingAs($admin, 'web')
+            ->get("/rapor/cetak/sampul/santri/{$santriWustha->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame('TINGKAT WUSTHA', $singleWustha['props']['covers'][0]['tingkat_label']);
+        $this->assertSame('268003', $singleWustha['props']['covers'][0]['no_induk']);
+
+        // 3. Batch sampul kelas oleh wali kelas sendiri & admin
+        $batchUlya = $this->actingAs($waliUlya, 'web')
+            ->get("/rapor/cetak/sampul/kelas/{$kelasUlya->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertCount(2, $batchUlya['props']['covers']);
+        $this->assertSame('Faishal Ibrahim', $batchUlya['props']['covers'][0]['nama_lengkap']);
+        $this->assertSame('Ahmad Fauzan', $batchUlya['props']['covers'][1]['nama_lengkap']);
+
+        // 4. RBAC: wali kelas lain dilarang mencetak sampul kelas/santri yang bukan perwaliannya
+        $this->actingAs($waliLain, 'web')->get("/rapor/cetak/sampul/santri/{$santriUlya1->id}")->assertForbidden();
+        $this->actingAs($waliLain, 'web')->get("/rapor/cetak/sampul/kelas/{$kelasUlya->id}")->assertForbidden();
     }
 }

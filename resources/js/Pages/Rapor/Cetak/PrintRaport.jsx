@@ -1,12 +1,232 @@
 // resources/js/Pages/Rapor/Cetak/PrintRaport.jsx
 import { Head, Link } from '@inertiajs/react';
 import { Fragment } from 'react';
-import { appUrl } from '../../../lib/url';
+import { appUrl, assetUrl } from '../../../lib/url';
+
+const ITALIC_BEHAVIOR_NAMES = new Set([
+    'birrul walidain',
+    "amar ma'ruf nahi munkar",
+    'amar maruf nahi munkar',
+]);
+
+function formatRoundedScore(value) {
+    if (value === null || value === undefined || value === '') {
+        return '-';
+    }
+    const numeric = Number(value);
+    if (Number.isNaN(numeric)) {
+        return '-';
+    }
+    return Math.round(numeric);
+}
+
+function formatSummaryNumber(value, decimals = 0) {
+    if (value === null || value === undefined || value === '') {
+        return '-';
+    }
+    const numeric = Number(value);
+    if (Number.isNaN(numeric)) {
+        return '-';
+    }
+    return decimals > 0
+        ? numeric.toLocaleString('id-ID', {
+              minimumFractionDigits: decimals,
+              maximumFractionDigits: decimals,
+          })
+        : Math.round(numeric).toLocaleString('id-ID');
+}
+
+function shouldItalicizeBehavior(nama) {
+    if (!nama) return false;
+    return ITALIC_BEHAVIOR_NAMES.has(String(nama).trim().toLowerCase());
+}
+
+function SubjectScoreTable({ subtitle, items }) {
+    const rows = items && items.length > 0 ? items : [];
+
+    return (
+        <div className="mt-2">
+            <h3 className="mb-1 text-[10.5px] font-semibold text-black">{subtitle}</h3>
+            <table className="w-full border-collapse border-[1.5px] border-black text-[10px] leading-[1.25] text-black">
+                <thead className="table-header-group">
+                    <tr>
+                        <th
+                            rowSpan={2}
+                            className="w-8 border border-black px-1.5 py-[4px] text-center font-bold"
+                        >
+                            No.
+                        </th>
+                        <th
+                            rowSpan={2}
+                            className="border border-black px-2 py-[4px] text-center font-bold"
+                        >
+                            Mata Pelajaran
+                        </th>
+                        <th
+                            colSpan={5}
+                            className="border border-black px-1.5 py-[3.5px] text-center font-bold"
+                        >
+                            Nilai Hasil Belajar
+                        </th>
+                    </tr>
+                    <tr>
+                        <th className="w-11 border border-black px-1 py-[3.5px] text-center font-bold">
+                            KKM
+                        </th>
+                        <th className="w-16 border border-black px-1 py-[3.5px] text-center font-bold">
+                            Rata-Rata
+                        </th>
+                        <th className="w-16 border border-black px-1 py-[3.5px] text-center font-bold">
+                            Akademik
+                        </th>
+                        <th className="w-11 border border-black px-1 py-[3.5px] text-center font-bold">
+                            Minat
+                        </th>
+                        <th className="w-28 border border-black px-1.5 py-[3.5px] text-center font-bold">
+                            Keterangan
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.length === 0 ? (
+                        <tr>
+                            <td className="border border-black px-1.5 py-[4px] text-center">1</td>
+                            <td className="border border-black px-2 py-[4px] text-slate-500">-</td>
+                            <td className="border border-black px-1 py-[4px] text-center">-</td>
+                            <td className="border border-black px-1 py-[4px] text-center">-</td>
+                            <td className="border border-black px-1 py-[4px] text-center">-</td>
+                            <td className="border border-black px-1 py-[4px] text-center">-</td>
+                            <td className="border border-black px-1.5 py-[4px] text-center">-</td>
+                        </tr>
+                    ) : (
+                        rows.map((item, idx) => (
+                            <tr key={`${item.nama}-${idx}`} className="break-inside-avoid">
+                                <td className="border border-black px-1.5 py-[4px] text-center">
+                                    {idx + 1}
+                                </td>
+                                <td className="border border-black px-2 py-[4px]">{item.nama}</td>
+                                <td className="border border-black px-1 py-[4px] text-center">
+                                    {formatRoundedScore(item.kkm)}
+                                </td>
+                                <td className="border border-black px-1 py-[4px] text-center">
+                                    {formatRoundedScore(item.rata_rata_kelas)}
+                                </td>
+                                <td className="border border-black px-1 py-[4px] text-center">
+                                    {formatRoundedScore(item.nilai_akademik)}
+                                    {item.is_remedial ? '*' : ''}
+                                </td>
+                                <td className="border border-black px-1 py-[4px] text-center">
+                                    {item.predikat_minat || '-'}
+                                </td>
+                                <td className="border border-black px-1.5 py-[4px] text-center uppercase">
+                                    {item.status_tuntas || '-'}
+                                </td>
+                            </tr>
+                        ))
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function CharacterTable({
+    headerLabel,
+    items,
+    italicSpecial = false,
+    className = '',
+}) {
+    const rows = items && items.length > 0 ? items : [];
+
+    return (
+        <table
+            className={`w-full border-collapse border-[1.5px] border-black text-[10px] leading-[1.25] text-black ${className}`}
+        >
+            <thead>
+                <tr>
+                    <th className="w-8 border border-black px-1.5 py-[4px] text-center font-bold">
+                        No.
+                    </th>
+                    <th className="border border-black px-2 py-[4px] text-center font-bold">
+                        {headerLabel}
+                    </th>
+                    <th className="w-28 border border-black px-2 py-[4px] text-center font-bold">
+                        Penilaian
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows.length === 0 ? (
+                    <tr>
+                        <td className="border border-black px-1.5 py-[4px] text-center">1</td>
+                        <td className="border border-black px-2 py-[4px] text-slate-500">
+                            Belum ada aspek penilaian
+                        </td>
+                        <td className="border border-black px-2 py-[4px] text-center">-</td>
+                    </tr>
+                ) : (
+                    rows.map((item, idx) => (
+                        <tr key={`${item.nama}-${idx}`}>
+                            <td className="border border-black px-1.5 py-[4px] text-center">
+                                {idx + 1}
+                            </td>
+                            <td
+                                className={`border border-black px-2 py-[4px] ${
+                                    italicSpecial && shouldItalicizeBehavior(item.nama)
+                                        ? 'italic'
+                                        : ''
+                                }`}
+                            >
+                                {item.nama}
+                            </td>
+                            <td className="border border-black px-2 py-[4px] text-center">
+                                {item.predikat || '-'}
+                            </td>
+                        </tr>
+                    ))
+                )}
+            </tbody>
+        </table>
+    );
+}
+
+function A4Sheet({ children, breakBefore = false }) {
+    return (
+        <section
+            className={`box-border mx-auto mb-6 w-full max-w-[210mm] min-h-[297mm] bg-white px-[14mm] py-[11mm] font-sans text-[10.5px] leading-[1.25] text-black shadow-sm print:mb-0 print:w-[210mm] print:max-w-none print:min-h-0 print:shadow-none ${
+                breakBefore ? 'raport-page-break' : ''
+            }`}
+        >
+            {children}
+        </section>
+    );
+}
 
 export default function PrintRaport({ title = 'Cetak E-Rapor', documents = [] }) {
     return (
-        <div className="min-h-screen bg-slate-100 py-6 text-slate-900 print:bg-white print:py-0">
+        <div
+            className="min-h-screen bg-slate-100 py-6 text-black print:min-h-0 print:bg-white print:py-0"
+            style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+        >
             <Head title={title} />
+
+            <style>{`
+                @page {
+                    size: A4 portrait;
+                    margin: 0;
+                }
+                @media print {
+                    html, body {
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: #ffffff !important;
+                    }
+                    .raport-page-break {
+                        break-before: page;
+                        page-break-before: always;
+                    }
+                }
+            `}</style>
 
             {/* Action Bar (hidden during print) */}
             <div className="mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm print:hidden">
@@ -18,7 +238,7 @@ export default function PrintRaport({ title = 'Cetak E-Rapor', documents = [] })
                         &larr; Kembali ke Rekap
                     </Link>
                     <span className="text-xs text-slate-500">
-                        Total lembar: <strong className="font-mono">{documents.length}</strong> santri
+                        Total: <strong className="font-mono">{documents.length}</strong> santri ({documents.length * 2} halaman A4)
                     </span>
                 </div>
                 <button
@@ -30,258 +250,356 @@ export default function PrintRaport({ title = 'Cetak E-Rapor', documents = [] })
                 </button>
             </div>
 
-            {documents.map((doc, idx) => (
-                <article
-                    key={doc.id}
-                    style={{ breakAfter: idx < documents.length - 1 ? 'page' : 'auto' }}
-                    className="mx-auto mb-6 w-full max-w-[210mm] bg-white p-8 text-[11px] leading-snug shadow-sm print:mb-0 print:max-w-none print:p-4 print:shadow-none"
-                >
-                    {/* Kop Lembaga */}
-                    <header className="border-b-2 border-slate-900 pb-2 text-center">
-                        <h1 className="text-base font-bold uppercase tracking-wide">
-                            LAPORAN HASIL BELAJAR SANTRI (E-RAPOR)
-                        </h1>
-                        <p className="text-sm font-semibold uppercase">{doc.lembaga.nama_mahad}</p>
-                        {doc.lembaga.alamat && <p className="text-[10px] text-slate-600">{doc.lembaga.alamat}</p>}
-                    </header>
+            {documents.map((doc, idx) => {
+                const semesterLabel = doc.periode?.kode_angka
+                    ? `${doc.periode.semester} (${doc.periode.kode_angka})`
+                    : doc.periode?.semester || '-';
 
-                    {/* Identitas Santri */}
-                    <section className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[11px]">
-                        <div className="flex justify-between gap-2">
-                            <span className="text-slate-600">Nama Santri</span>
-                            <span className="font-bold">: {doc.santri.nama_lengkap}</span>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                            <span className="text-slate-600">Kelas / Jenjang</span>
-                            <span className="font-semibold">: {doc.santri.kelas} ({doc.santri.jenjang})</span>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                            <span className="text-slate-600">NIS / NISN</span>
-                            <span className="font-mono">: {doc.santri.nis} / {doc.santri.nisn}</span>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                            <span className="text-slate-600">Tahun Ajaran / Semester</span>
-                            <span>: {doc.periode.tahun_ajaran} ({doc.periode.semester})</span>
-                        </div>
-                    </section>
+                const ekskulRows = Array.from(
+                    { length: Math.max(2, doc.ekskuls?.length ?? 0) },
+                    (_, rowIdx) => doc.ekskuls?.[rowIdx] ?? null,
+                );
 
-                    {/* A & B: Sikap & Perilaku */}
-                    <section className="mt-3 grid grid-cols-2 gap-3">
-                        {[
-                            { label: 'A. SIKAP', items: doc.sikaps },
-                            { label: 'B. PERILAKU', items: doc.perilakus },
-                        ].map((sec) => (
-                            <div key={sec.label}>
-                                <h2 className="mb-1 text-[11px] font-bold uppercase">{sec.label}</h2>
-                                <table className="w-full border-collapse border border-slate-700 text-[10px]">
+                const prestasiRows = Array.from(
+                    { length: Math.max(2, doc.prestasis?.length ?? 0) },
+                    (_, rowIdx) => doc.prestasis?.[rowIdx] ?? null,
+                );
+
+                const hasRemedial =
+                    doc.mapel_pokok?.some((item) => item.is_remedial) ||
+                    doc.mapel_tambahan?.some((item) => item.is_remedial);
+
+                return (
+                    <Fragment key={doc.id}>
+                        {/* HALAMAN 1: IDENTITAS + A. PENILAIAN MATA PELAJARAN + B. EKSTRA KURIKULER + C (SIKAP) */}
+                        <A4Sheet breakBefore={idx > 0}>
+                            <header className="grid grid-cols-12 gap-x-6 text-[10.5px] leading-[1.35]">
+                                <div className="col-span-7 space-y-0.5">
+                                    <div className="grid grid-cols-[104px_10px_1fr]">
+                                        <span>Nama Ma&apos;had</span>
+                                        <span>:</span>
+                                        <span>{doc.lembaga?.nama_mahad || 'Mafatih Purwakarta'}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[104px_10px_1fr]">
+                                        <span>Nama Santri</span>
+                                        <span>:</span>
+                                        <span className="font-bold">{doc.santri?.nama_lengkap}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[104px_10px_1fr]">
+                                        <span>Kelas</span>
+                                        <span>:</span>
+                                        <span className="font-bold">{doc.santri?.kelas}</span>
+                                    </div>
+                                </div>
+
+                                <div className="col-span-5 space-y-0.5">
+                                    <div className="grid grid-cols-[92px_10px_1fr]">
+                                        <span>Tahun Ajaran</span>
+                                        <span>:</span>
+                                        <span>{doc.periode?.tahun_ajaran}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[92px_10px_1fr]">
+                                        <span>Semester</span>
+                                        <span>:</span>
+                                        <span>{semesterLabel}</span>
+                                    </div>
+                                    <div className="grid grid-cols-[92px_10px_1fr]">
+                                        <span>No. Induk</span>
+                                        <span>:</span>
+                                        <span className="font-mono text-[10px]">
+                                            {doc.santri?.nisn || doc.santri?.nis || '-'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </header>
+
+                            {/* A. PENILAIAN MATA PELAJARAN */}
+                            <div className="mt-2.5">
+                                <h2 className="text-[10.5px] font-bold uppercase tracking-tight">
+                                    A. PENILAIAN MATA PELAJARAN
+                                </h2>
+
+                                <SubjectScoreTable
+                                    subtitle="1. Mata Pelajaran Pondok"
+                                    items={doc.mapel_pokok}
+                                />
+
+                                <SubjectScoreTable
+                                    subtitle="2. Mata Pelajaran Tambahan"
+                                    items={doc.mapel_tambahan}
+                                />
+
+                                {/* Ringkasan Nilai & Peringkat */}
+                                <table className="mt-2 w-full border-collapse border-[1.5px] border-black text-[10px] leading-[1.25] break-inside-avoid">
+                                    <tbody>
+                                        <tr>
+                                            <td className="w-1/3 border border-black px-2 py-[4px]">
+                                                <span className="font-semibold">Jumlah Nilai : </span>
+                                                <span className="font-bold">
+                                                    {formatSummaryNumber(doc.rekap?.jumlah_nilai)}
+                                                </span>
+                                            </td>
+                                            <td className="w-1/3 border border-black px-2 py-[4px]">
+                                                <span className="font-semibold">Rata-Rata : </span>
+                                                <span className="font-bold">
+                                                    {formatSummaryNumber(doc.rekap?.rata_rata_nilai, 1)}
+                                                </span>
+                                            </td>
+                                            <td className="w-1/3 border border-black px-2 py-[4px]">
+                                                <span className="font-semibold">Peringkat : </span>
+                                                <span className="font-bold">
+                                                    {doc.rekap?.peringkat
+                                                        ? `${doc.rekap.peringkat} dari ${doc.rekap.total_siswa} santri`
+                                                        : '-'}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+
+                                {hasRemedial && (
+                                    <p className="mt-1 text-[9px] italic text-slate-700">
+                                        * Nilai akademik dicapai melalui program remedial (maksimal sesuai KKM).
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* B. KEGIATAN EKSTRA KURIKULER */}
+                            <div className="mt-2.5 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    B. KEGIATAN EKSTRA KURIKULER
+                                </h2>
+                                <table className="w-full border-collapse border-[1.5px] border-black text-[10px] leading-[1.25]">
                                     <thead>
-                                        <tr className="bg-slate-100">
-                                            <th className="w-7 border border-slate-700 px-1.5 py-1 text-center">No</th>
-                                            <th className="border border-slate-700 px-2 py-1 text-left">Aspek</th>
-                                            <th className="w-12 border border-slate-700 px-1.5 py-1 text-center">Nilai</th>
+                                        <tr>
+                                            <th
+                                                rowSpan={2}
+                                                className="w-8 border border-black px-1.5 py-[4px] text-center font-bold"
+                                            >
+                                                No.
+                                            </th>
+                                            <th
+                                                rowSpan={2}
+                                                className="border border-black px-2 py-[4px] text-center font-bold"
+                                            >
+                                                Kegiatan
+                                            </th>
+                                            <th
+                                                colSpan={3}
+                                                className="border border-black px-1.5 py-[3.5px] text-center font-bold"
+                                            >
+                                                Keterangan
+                                            </th>
+                                        </tr>
+                                        <tr>
+                                            <th className="w-20 border border-black px-1 py-[3.5px] text-center font-bold">
+                                                Minat
+                                            </th>
+                                            <th className="w-24 border border-black px-1 py-[3.5px] text-center font-bold">
+                                                Kesungguhan
+                                            </th>
+                                            <th className="w-32 border border-black px-1 py-[3.5px] text-center font-bold">
+                                                Kreativitas/ Inovasi
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {sec.items.map((item, i) => (
-                                            <tr key={item.nama}>
-                                                <td className="border border-slate-700 px-1.5 py-0.5 text-center">{i + 1}</td>
-                                                <td className="border border-slate-700 px-2 py-0.5">{item.nama}</td>
-                                                <td className="border border-slate-700 px-1.5 py-0.5 text-center font-bold">
-                                                    {item.predikat}
+                                        {ekskulRows.map((item, rowIdx) => (
+                                            <tr key={`ekskul-${rowIdx}`}>
+                                                <td className="border border-black px-1.5 py-[4px] text-center">
+                                                    {rowIdx + 1}
+                                                </td>
+                                                <td className="border border-black px-2 py-[4px]">
+                                                    {item?.nama || ''}
+                                                </td>
+                                                <td className="border border-black px-1 py-[4px] text-center">
+                                                    {item?.minat || '-'}
+                                                </td>
+                                                <td className="border border-black px-1 py-[4px] text-center">
+                                                    {item?.kesungguhan || '-'}
+                                                </td>
+                                                <td className="border border-black px-1 py-[4px] text-center">
+                                                    {item?.inovasi || '-'}
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             </div>
-                        ))}
-                    </section>
 
-                    {/* C: Nilai Akademik */}
-                    <section className="mt-3">
-                        <h2 className="mb-1 text-[11px] font-bold uppercase">C. PENGETAHUAN &amp; CAPAIAN AKADEMIK</h2>
-                        <table className="w-full border-collapse border border-slate-700 text-[10px]">
-                            <thead>
-                                <tr className="bg-slate-100">
-                                    <th className="w-7 border border-slate-700 px-1.5 py-1 text-center">No</th>
-                                    <th className="border border-slate-700 px-2 py-1 text-left">Mata Pelajaran</th>
-                                    <th className="w-12 border border-slate-700 px-1.5 py-1 text-center">KKM</th>
-                                    <th className="w-14 border border-slate-700 px-1.5 py-1 text-center">Nilai</th>
-                                    <th className="w-14 border border-slate-700 px-1.5 py-1 text-center">Minat</th>
-                                    <th className="w-28 border border-slate-700 px-2 py-1 text-center">Keterangan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {[
-                                    { label: 'Mata Pelajaran Pokok', list: doc.mapel_pokok },
-                                    { label: 'Mata Pelajaran Tambahan', list: doc.mapel_tambahan },
-                                ].map(
-                                    (grp) =>
-                                        grp.list.length > 0 && (
-                                            <Fragment key={grp.label}>
-                                                <tr className="bg-slate-50 font-bold">
-                                                    <td colSpan={6} className="border border-slate-700 px-2 py-1">
-                                                        {grp.label}
-                                                    </td>
-                                                </tr>
-                                                {grp.list.map((m, i) => (
-                                                    <tr key={`${grp.label}-${m.nama}`}>
-                                                        <td className="border border-slate-700 px-1.5 py-0.5 text-center">{i + 1}</td>
-                                                        <td className="border border-slate-700 px-2 py-0.5">
-                                                            {m.nama}
-                                                            {m.is_remedial ? ' (Remedial)' : ''}
-                                                        </td>
-                                                        <td className="border border-slate-700 px-1.5 py-0.5 text-center font-mono">
-                                                            {m.kkm.toFixed(0)}
-                                                        </td>
-                                                        <td className="border border-slate-700 px-1.5 py-0.5 text-center font-mono font-bold">
-                                                            {m.nilai_akademik !== null ? m.nilai_akademik.toFixed(2) : '-'}
-                                                        </td>
-                                                        <td className="border border-slate-700 px-1.5 py-0.5 text-center font-bold">
-                                                            {m.predikat_minat}
-                                                        </td>
-                                                        <td className="border border-slate-700 px-2 py-0.5 text-center font-semibold">
-                                                            {m.status_tuntas}
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </Fragment>
-                                        ),
-                                )}
-                                <tr className="bg-slate-50 font-bold">
-                                    <td colSpan={3} className="border border-slate-700 px-2 py-1 text-right">
-                                        Jumlah / Rata-rata Nilai / Peringkat
-                                    </td>
-                                    <td className="border border-slate-700 px-1.5 py-1 text-center font-mono">
-                                        {doc.rekap.jumlah_nilai}
-                                    </td>
-                                    <td className="border border-slate-700 px-1.5 py-1 text-center font-mono">
-                                        {doc.rekap.rata_rata_nilai}
-                                    </td>
-                                    <td className="border border-slate-700 px-2 py-1 text-center">
-                                        Peringkat {doc.rekap.peringkat} dari {doc.rekap.total_siswa}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </section>
+                            {/* C. SIKAP DAN PERILAKU SANTRI (bagian Sikap di Halaman 1) */}
+                            <div className="mt-2.5 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    C. SIKAP DAN PERILAKU SANTRI
+                                </h2>
+                                <CharacterTable headerLabel="Sikap" items={doc.sikaps} />
+                            </div>
+                        </A4Sheet>
 
-                    {/* D, E, F */}
-                    <section className="mt-3 grid grid-cols-2 gap-3">
-                        <div>
-                            <h2 className="mb-1 text-[11px] font-bold uppercase">D. EKSTRAKURIKULER</h2>
-                            <table className="w-full border-collapse border border-slate-700 text-[10px]">
-                                <thead>
-                                    <tr className="bg-slate-100">
-                                        <th className="border border-slate-700 px-2 py-1 text-left">Kegiatan</th>
-                                        <th className="w-12 border border-slate-700 px-1 py-1 text-center">Minat</th>
-                                        <th className="w-14 border border-slate-700 px-1 py-1 text-center">Sungguh</th>
-                                        <th className="w-12 border border-slate-700 px-1 py-1 text-center">Inovasi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {doc.ekskuls.length === 0 ? (
+                        {/* HALAMAN 2: PERILAKU (lanjutan C) + D. KETIDAKHADIRAN + E. PRESTASI + F. CATATAN + G. TANGGAPAN + TTD */}
+                        <A4Sheet breakBefore>
+                            {/* Lanjutan C: Tabel Perilaku */}
+                            <div className="break-inside-avoid">
+                                <CharacterTable
+                                    headerLabel="Perilaku"
+                                    items={doc.perilakus}
+                                    italicSpecial
+                                />
+                            </div>
+
+                            {/* D. KETIDAKHADIRAN */}
+                            <div className="mt-4 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    D. KETIDAKHADIRAN
+                                </h2>
+                                <table className="w-full max-w-xs border-collapse border-[1.5px] border-black text-[10px] leading-[1.25]">
+                                    <tbody>
                                         <tr>
-                                            <td colSpan={4} className="border border-slate-700 px-2 py-1 text-center text-slate-500">
-                                                -
+                                            <td className="w-8 border border-black px-1.5 py-[4px] text-center">
+                                                1
+                                            </td>
+                                            <td className="border border-black px-2 py-[4px]">Sakit</td>
+                                            <td className="w-24 border border-black px-2 py-[4px] text-center">
+                                                {doc.absensi?.sakit ?? 0} hari
                                             </td>
                                         </tr>
-                                    ) : (
-                                        doc.ekskuls.map((ex) => (
-                                            <tr key={ex.nama}>
-                                                <td className="border border-slate-700 px-2 py-0.5">{ex.nama}</td>
-                                                <td className="border border-slate-700 px-1 py-0.5 text-center font-bold">{ex.minat}</td>
-                                                <td className="border border-slate-700 px-1 py-0.5 text-center font-bold">{ex.kesungguhan}</td>
-                                                <td className="border border-slate-700 px-1 py-0.5 text-center font-bold">{ex.inovasi}</td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-
-                            <h2 className="mt-2.5 mb-1 text-[11px] font-bold uppercase">F. KETIDAKHADIRAN</h2>
-                            <table className="w-full border-collapse border border-slate-700 text-[10px]">
-                                <tbody>
-                                    <tr>
-                                        <td className="border border-slate-700 px-2 py-0.5">Sakit</td>
-                                        <td className="w-20 border border-slate-700 px-2 py-0.5 text-right font-mono">{doc.absensi.sakit} hari</td>
-                                    </tr>
-                                    <tr>
-                                        <td className="border border-slate-700 px-2 py-0.5">Izin</td>
-                                        <td className="border border-slate-700 px-2 py-0.5 text-right font-mono">{doc.absensi.izin} hari</td>
-                                    </tr>
-                                    <tr>
-                                        <td className="border border-slate-700 px-2 py-0.5">Tanpa Keterangan</td>
-                                        <td className="border border-slate-700 px-2 py-0.5 text-right font-mono">{doc.absensi.tanpa_keterangan} hari</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div>
-                            <h2 className="mb-1 text-[11px] font-bold uppercase">E. PRESTASI SANTRI</h2>
-                            <table className="w-full border-collapse border border-slate-700 text-[10px]">
-                                <thead>
-                                    <tr className="bg-slate-100">
-                                        <th className="border border-slate-700 px-2 py-1 text-left">Jenis Kegiatan</th>
-                                        <th className="border border-slate-700 px-2 py-1 text-left">Keterangan</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {doc.prestasis.length === 0 ? (
                                         <tr>
-                                            <td colSpan={2} className="border border-slate-700 px-2 py-1 text-center text-slate-500">
-                                                -
+                                            <td className="border border-black px-1.5 py-[4px] text-center">
+                                                2
+                                            </td>
+                                            <td className="border border-black px-2 py-[4px]">Izin</td>
+                                            <td className="border border-black px-2 py-[4px] text-center">
+                                                {doc.absensi?.izin ?? 0} hari
                                             </td>
                                         </tr>
-                                    ) : (
-                                        doc.prestasis.map((pr, i) => (
-                                            <tr key={`${pr.jenis_kegiatan}-${i}`}>
-                                                <td className="border border-slate-700 px-2 py-0.5">{pr.jenis_kegiatan}</td>
-                                                <td className="border border-slate-700 px-2 py-0.5">{pr.keterangan_nilai}</td>
+                                        <tr>
+                                            <td className="border border-black px-1.5 py-[4px] text-center">
+                                                3
+                                            </td>
+                                            <td className="border border-black px-2 py-[4px]">
+                                                Tanpa Keterangan
+                                            </td>
+                                            <td className="border border-black px-2 py-[4px] text-center">
+                                                {doc.absensi?.tanpa_keterangan ?? 0} hari
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* E. PRESTASI */}
+                            <div className="mt-4 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    E. PRESTASI
+                                </h2>
+                                <table className="w-full border-collapse border-[1.5px] border-black text-[10px] leading-[1.25]">
+                                    <thead>
+                                        <tr>
+                                            <th className="w-8 border border-black px-1.5 py-[4px] text-center font-bold">
+                                                No.
+                                            </th>
+                                            <th className="border border-black px-2 py-[4px] text-center font-bold">
+                                                Jenis Kegiatan
+                                            </th>
+                                            <th className="w-52 border border-black px-2 py-[4px] text-center font-bold">
+                                                Keterangan/ Nilai
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {prestasiRows.map((item, rowIdx) => (
+                                            <tr key={`prestasi-${rowIdx}`}>
+                                                <td className="border border-black px-1.5 py-[4px] text-center">
+                                                    {rowIdx + 1}
+                                                </td>
+                                                <td className="border border-black px-2 py-[4px]">
+                                                    {item?.jenis_kegiatan || ''}
+                                                </td>
+                                                <td className="border border-black px-2 py-[4px] text-center">
+                                                    {item?.keterangan_nilai || '-'}
+                                                </td>
                                             </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
 
-                            <h2 className="mt-2.5 mb-1 text-[11px] font-bold uppercase">G. CATATAN ASATIDZ</h2>
-                            <div className="min-h-14 border border-slate-700 p-2 text-[10px]">{doc.catatan_asatidz}</div>
-                        </div>
-                    </section>
+                            {/* F. CATATAN ASATIDZ */}
+                            <div className="mt-4 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    F. CATATAN ASATIDZ
+                                </h2>
+                                <div className="min-h-[104px] w-full whitespace-pre-line border-[1.5px] border-black px-3 py-2 text-[10px] leading-snug">
+                                    {doc.catatan_asatidz || ''}
+                                </div>
+                            </div>
 
-                    {/* Tanggapan Orang Tua & Tanda Tangan */}
-                    <section className="mt-3">
-                        <h2 className="mb-1 text-[10px] font-bold uppercase">TANGGAPAN ORANG TUA / WALI</h2>
-                        <div className="min-h-10 border border-slate-700 p-2 text-[10px]">
-                            {doc.tanggapan_orang_tua || ''}
-                        </div>
-                    </section>
+                            {/* G. TANGGAPAN ORANG TUA/ WALI */}
+                            <div className="mt-4 break-inside-avoid">
+                                <h2 className="mb-1 text-[10.5px] font-bold uppercase tracking-tight">
+                                    G. TANGGAPAN ORANG TUA/ WALI
+                                </h2>
+                                <div className="min-h-[104px] w-full whitespace-pre-line border-[1.5px] border-black px-3 py-2 text-[10px] leading-snug">
+                                    {doc.tanggapan_orang_tua || ''}
+                                </div>
+                            </div>
 
-                    <footer className="mt-5 grid grid-cols-3 gap-4 text-center text-[10px]">
-                        <div>
-                            <p>Mengetahui,</p>
-                            <p className="font-semibold">Orang Tua / Wali Santri</p>
-                            <div className="h-14" />
-                            <p className="border-t border-slate-700 pt-0.5 font-semibold">(..........................................)</p>
-                        </div>
-                        <div>
-                            <p>&nbsp;</p>
-                            <p className="font-semibold">Mudir Ma&apos;had</p>
-                            <div className="h-14" />
-                            <p className="border-t border-slate-700 pt-0.5 font-bold underline">{doc.lembaga.mudir_nama}</p>
-                        </div>
-                        <div>
-                            <p>
-                                {doc.periode.kota_titimangsa}, {doc.periode.titimangsa}
-                            </p>
-                            <p className="font-semibold">Wali Kelas</p>
-                            <div className="h-14" />
-                            <p className="border-t border-slate-700 pt-0.5 font-bold underline">{doc.santri.wali_kelas}</p>
-                        </div>
-                    </footer>
-                </article>
-            ))}
+                            {/* Tanda Tangan */}
+                            <footer className="mt-6 break-inside-avoid text-[11px]">
+                                <div className="grid grid-cols-3 text-center">
+                                    <div />
+                                    <div />
+                                    <div className="mb-1">
+                                        {doc.periode?.kota_titimangsa || 'Purwakarta'},{' '}
+                                        {doc.periode?.titimangsa || ''}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-4 text-center">
+                                    <div className="flex flex-col justify-between">
+                                        <div className="pt-4">
+                                            <p>Orang Tua/ Wali</p>
+                                        </div>
+                                        <div className="mt-16">
+                                            <p className="mx-auto w-36 border-b border-black pb-0.5">&nbsp;</p>
+                                        </div>
+                                    </div>
+
+                                    <div className="relative flex flex-col justify-between">
+                                        <div>
+                                            <p>Mengetahui,</p>
+                                            <p>Mudir Ma&apos;had</p>
+                                        </div>
+                                        <div className="pointer-events-none absolute inset-x-0 top-7 flex items-center justify-center opacity-15">
+                                            <img
+                                                src={assetUrl('/images/logo-mafatih.png')}
+                                                alt=""
+                                                className="h-16 w-auto object-contain"
+                                            />
+                                        </div>
+                                        <div className="relative mt-16">
+                                            <p className="font-bold underline underline-offset-2">
+                                                {doc.lembaga?.mudir_nama}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col justify-between">
+                                        <div className="pt-4">
+                                            <p>Wali Kelas</p>
+                                        </div>
+                                        <div className="mt-16">
+                                            <p className="font-bold underline underline-offset-2">
+                                                {doc.santri?.wali_kelas || '..............................'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </footer>
+                        </A4Sheet>
+                    </Fragment>
+                );
+            })}
         </div>
     );
 }
