@@ -183,6 +183,14 @@ export default function LegerNilaiIndex({
 
                         {activeMapel && (
                             <div className="flex flex-wrap items-center gap-2">
+                                <a
+                                    href={appUrl(
+                                        `/rapor/remedial/export?semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelasId ?? ''}`,
+                                    )}
+                                    className="inline-flex h-9 items-center rounded-lg border border-rose-300 bg-rose-50 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                                >
+                                    Ekspor Excel Remedial
+                                </a>
                                 <span
                                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_BADGE[activeMapel.status_input] ?? STATUS_BADGE.belum_mulai}`}
                                 >

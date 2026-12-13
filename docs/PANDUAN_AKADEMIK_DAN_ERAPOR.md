@@ -204,7 +204,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 2. Untuk mencetak **isi raport satu santri**: klik **Cetak Raport** pada baris nama santri di tabel Rekap Peringkat.
 3. Untuk mencetak **isi raport satu kelas sekaligus**: klik **Cetak Semua Raport** di pojok kanan atas (setiap santri otomatis terpisah di halaman masing-masing).
 4. Untuk mencetak **lembar depan Biodata santri**: klik tombol **Biodata** di baris nama santri.
-5. Pada tampilan pratinjau cetak, klik tombol **Cetak / Simpan PDF (A4)** (atau tekan `Ctrl + P`), pastikan:
+5. Untuk melihat dan mengekspor **Daftar Santri Remedial (`.xlsx`)**: buka menu **Akademik & E-Rapor → Daftar Remedial**, pilih filter Semester / Rombel Kelas serta kategori (`Perlu Remedial` atau `Sudah Input Remedial`) untuk melihat matriks **Nilai Akhir** dan **Keterangan** per mata pelajaran (judul mapel *merge* 2 kolom), lalu klik **Ekspor Excel (.xlsx)**.
+6. Pada tampilan pratinjau cetak raport/sampul, klik tombol **Cetak / Simpan PDF (A4)** (atau tekan `Ctrl + P`), pastikan:
    - Ukuran kertas (*Paper size*): **A4**
    - Orientasi (*Layout*): **Portrait**
    - Untuk hasil paling bersih, matikan opsi *Headers and footers* di dialog print browser.

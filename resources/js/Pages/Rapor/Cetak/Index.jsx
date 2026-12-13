@@ -115,6 +115,12 @@ export default function CetakRaportIndex({
                                     </>
                                 )}
                                 <Link
+                                    href={appUrl(`/rapor/remedial?semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelas.id}`)}
+                                    className="inline-flex h-9 items-center rounded-lg border border-rose-300 bg-rose-50 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                                >
+                                    Daftar Remedial
+                                </Link>
+                                <Link
                                     href={appUrl(`/rapor/cetak/sampul/kelas/${activeKelas.id}`)}
                                     className="inline-flex h-9 items-center rounded-lg border border-purple-600 bg-purple-50 px-3.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 dark:border-purple-700 dark:bg-purple-950/40 dark:text-purple-300"
                                 >

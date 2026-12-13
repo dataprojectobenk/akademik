@@ -30,6 +30,7 @@ export const NAV_GROUPS = [
             { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'wali_kelas'] },
             { id: 'absensi-prestasi', label: 'Absensi & Prestasi', href: '/rapor/absensi', icon: 'calendar', permissions: ['rapor.absensi'], roles: ['super_admin', 'wali_kelas'] },
             { id: 'catatan', label: 'Catatan Asatidz', href: '/rapor/catatan', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'rekap-remedial', label: 'Daftar Remedial', href: '/rapor/remedial', icon: 'alert', permissions: ['rapor.nilai', 'rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'cetak-raport', label: 'Cetak E-Rapor', href: '/rapor/cetak', icon: 'printer', permissions: ['rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
         ],
     },

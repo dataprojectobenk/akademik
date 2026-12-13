@@ -758,4 +758,223 @@ class RaporModuleStage5Test extends TestCase
         $this->actingAs($waliLain, 'web')->get("/rapor/cetak/sampul/santri/{$santriUlya1->id}")->assertForbidden();
         $this->actingAs($waliLain, 'web')->get("/rapor/cetak/sampul/kelas/{$kelasUlya->id}")->assertForbidden();
     }
+
+    public function test_remedial_list_and_print_page_filter_scores_and_enforce_rbac(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $ustadzPengampu = User::factory()->create([
+            'username' => 'ustadz_rem_1',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+        $ustadzLain = User::factory()->create([
+            'username' => 'ustadz_rem_2',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+
+        $kelas = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'ulya',
+            'tingkat_kelas' => 11,
+            'nama_kelas' => '11 Ulya Remedial Test',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $wali->id,
+            'kkm_default' => 60,
+        ]);
+
+        $kelasLain = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 8,
+            'nama_kelas' => '8 Wustha Remedial Test',
+            'jenis_kelamin' => 'L',
+            'kkm_default' => 60,
+        ]);
+
+        $mapel1 = MataPelajaran::where('kode', 'TRK')->firstOrFail();
+        $mapel2 = MataPelajaran::where('kode', 'NHW')->firstOrFail();
+
+        $km1 = KelasMataPelajaran::create([
+            'kelas_id' => $kelas->id,
+            'semester_id' => $semester->id,
+            'mata_pelajaran_id' => $mapel1->id,
+            'guru_pengampu_id' => $ustadzPengampu->id,
+            'kkm' => 60,
+            'bobot_uh' => 30,
+            'bobot_pts' => 30,
+            'bobot_pas' => 40,
+            'urutan' => 1,
+        ]);
+
+        $km2 = KelasMataPelajaran::create([
+            'kelas_id' => $kelas->id,
+            'semester_id' => $semester->id,
+            'mata_pelajaran_id' => $mapel2->id,
+            'guru_pengampu_id' => $ustadzLain->id,
+            'kkm' => 60,
+            'bobot_uh' => 30,
+            'bobot_pts' => 30,
+            'bobot_pas' => 40,
+            'urutan' => 2,
+        ]);
+
+        $santriPerluRem = Santri::create([
+            'nis' => '269501',
+            'nama_lengkap' => 'Santri Perlu Remedial',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 11,
+            'status_santri' => 'aktif',
+        ]);
+        $santriSudahRem = Santri::create([
+            'nis' => '269502',
+            'nama_lengkap' => 'Santri Sudah Remedial',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 11,
+            'status_santri' => 'aktif',
+        ]);
+        $santriTuntas = Santri::create([
+            'nis' => '269503',
+            'nama_lengkap' => 'Santri Sudah Tuntas',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 11,
+            'status_santri' => 'aktif',
+        ]);
+
+        $raportA = Raport::create(['santri_id' => $santriPerluRem->id, 'semester_id' => $semester->id, 'kelas_id' => $kelas->id, 'status' => 'draft']);
+        $raportB = Raport::create(['santri_id' => $santriSudahRem->id, 'semester_id' => $semester->id, 'kelas_id' => $kelas->id, 'status' => 'draft']);
+        $raportC = Raport::create(['santri_id' => $santriTuntas->id, 'semester_id' => $semester->id, 'kelas_id' => $kelas->id, 'status' => 'draft']);
+
+        // Santri A belum tuntas di mapel1 & mapel2
+        RaportNilai::create([
+            'raport_id' => $raportA->id,
+            'kelas_mata_pelajaran_id' => $km1->id,
+            'nilai_murni' => 45,
+            'nilai_remedial' => null,
+            'is_remedial' => false,
+            'nilai_akademik' => 45,
+            'kkm_snapshot' => 60,
+        ]);
+        RaportNilai::create([
+            'raport_id' => $raportA->id,
+            'kelas_mata_pelajaran_id' => $km2->id,
+            'nilai_murni' => 52,
+            'nilai_remedial' => null,
+            'is_remedial' => false,
+            'nilai_akademik' => 52,
+            'kkm_snapshot' => 60,
+        ]);
+
+        // Santri B sudah input remedial -> nilai akhir cap KKM 60
+        RaportNilai::create([
+            'raport_id' => $raportB->id,
+            'kelas_mata_pelajaran_id' => $km1->id,
+            'nilai_murni' => 48,
+            'nilai_remedial' => 85,
+            'is_remedial' => true,
+            'nilai_akademik' => 60,
+            'kkm_snapshot' => 60,
+        ]);
+
+        // Santri C tuntas langsung tanpa remedial -> tidak boleh muncul
+        RaportNilai::create([
+            'raport_id' => $raportC->id,
+            'kelas_mata_pelajaran_id' => $km1->id,
+            'nilai_murni' => 82,
+            'nilai_remedial' => null,
+            'is_remedial' => false,
+            'nilai_akademik' => 82,
+            'kkm_snapshot' => 60,
+        ]);
+
+        // 1. Default filter (belum_tuntas) untuk admin pada kelas ini -> matriks 1 santri x 2 mapel (Tarikh & Nahwu)
+        $rekapAdmin = $this->actingAs($admin, 'web')
+            ->get("/rapor/remedial?semester_id={$semester->id}&kelas_id={$kelas->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame('Rapor/Remedial/Index', $rekapAdmin['component']);
+        $this->assertSame(1, $rekapAdmin['props']['summary']['total_santri']);
+        $this->assertSame(2, $rekapAdmin['props']['summary']['total_mapel_terdampak']);
+        $this->assertCount(2, $rekapAdmin['props']['mapelColumns']);
+        $this->assertCount(1, $rekapAdmin['props']['matrixRows']);
+        $this->assertSame(45.0, $rekapAdmin['props']['matrixRows'][0]['cells'][(string) $mapel1->id]['nilai_akhir']);
+        $this->assertSame('Remedial', $rekapAdmin['props']['matrixRows'][0]['cells'][(string) $mapel1->id]['keterangan']);
+        $this->assertSame(52.0, $rekapAdmin['props']['matrixRows'][0]['cells'][(string) $mapel2->id]['nilai_akhir']);
+        $this->assertSame('Remedial', $rekapAdmin['props']['matrixRows'][0]['cells'][(string) $mapel2->id]['keterangan']);
+
+        // 2. Filter sudah_remedial -> hanya Santri B (1 santri, 1 kolom mapel TRK)
+        $rekapSudah = $this->actingAs($admin, 'web')
+            ->get("/rapor/remedial?semester_id={$semester->id}&kelas_id={$kelas->id}&filter=sudah_remedial")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame(1, $rekapSudah['props']['summary']['total_santri']);
+        $this->assertSame('269502', $rekapSudah['props']['matrixRows'][0]['nis']);
+        $this->assertSame(60.0, $rekapSudah['props']['matrixRows'][0]['cells'][(string) $mapel1->id]['nilai_akhir']);
+        $this->assertSame('Tuntas Rem', $rekapSudah['props']['matrixRows'][0]['cells'][(string) $mapel1->id]['keterangan']);
+
+        // 3. Ekspor Excel (.xlsx) dengan filter semua -> header baris 1 merge 2 kolom per mapel, baris 2 Nilai/Keterangan
+        $exportResponse = $this->actingAs($wali, 'web')
+            ->get("/rapor/remedial/export?semester_id={$semester->id}&kelas_id={$kelas->id}&filter=semua")
+            ->assertOk();
+
+        $this->assertStringContainsString(
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            (string) $exportResponse->headers->get('content-type'),
+        );
+
+        $file = $exportResponse->getFile();
+        $reader = new \OpenSpout\Reader\XLSX\Reader();
+        $reader->open($file->getPathname());
+        $sheetNames = [];
+        $matrixSheetRows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            $sheetNames[] = $sheet->getName();
+            if ($sheet->getName() === 'Daftar Remedial') {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $matrixSheetRows[] = array_map(fn (mixed $v) => (string) $v, $row->toArray());
+                }
+            }
+        }
+        $reader->close();
+
+        $this->assertContains('Daftar Remedial', $sheetNames);
+        $this->assertContains('Info Filter', $sheetNames);
+        $this->assertCount(4, $matrixSheetRows); // 2 baris header + 2 santri (Santri A & Santri B)
+        $this->assertSame('No', $matrixSheetRows[0][0]);
+        $this->assertSame('NIS', $matrixSheetRows[0][1]);
+        $this->assertSame('Nama Santri', $matrixSheetRows[0][2]);
+        $this->assertSame('Tarikh', $matrixSheetRows[0][3]);
+        $this->assertSame('Nahwu', $matrixSheetRows[0][5]);
+        $this->assertSame('Nilai', $matrixSheetRows[1][3]);
+        $this->assertSame('Keterangan', $matrixSheetRows[1][4]);
+        $this->assertSame('Remedial', $matrixSheetRows[2][4]);
+
+        // 4. Scoping ustadz pengampu: hanya melihat mapel yang diampu (km1 -> TRK), dan 403 untuk kelas lain
+        $rekapUstadz = $this->actingAs($ustadzPengampu, 'web')
+            ->get("/rapor/remedial?semester_id={$semester->id}&kelas_id={$kelas->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertCount(1, $rekapUstadz['props']['mapelColumns']);
+        $this->assertSame('TRK', $rekapUstadz['props']['mapelColumns'][0]['kode']);
+
+        $this->actingAs($ustadzPengampu, 'web')
+            ->get("/rapor/remedial/export?semester_id={$semester->id}&kelas_id={$kelasLain->id}")
+            ->assertForbidden();
+    }
 }

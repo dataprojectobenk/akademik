@@ -13,6 +13,7 @@ use App\Http\Controllers\Rapor\CetakRaportController;
 use App\Http\Controllers\Rapor\LegerNilaiController;
 use App\Http\Controllers\Rapor\MinatEkskulController;
 use App\Http\Controllers\Rapor\NonAkademikTransferController;
+use App\Http\Controllers\Rapor\RemedialController;
 use App\Http\Controllers\Rapor\SikapPerilakuController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
@@ -173,5 +174,10 @@ Route::middleware('auth:web')->group(function () {
         Route::get('/rapor/cetak/sampul/santri/{santri}', [CetakRaportController::class, 'printSampul'])->name('rapor.cetak.sampul.santri');
         Route::get('/rapor/cetak/sampul/kelas/{kelas}', [CetakRaportController::class, 'printKelasSampul'])->name('rapor.cetak.sampul.kelas');
         Route::get('/rapor/cetak/biodata/{santri}', [CetakRaportController::class, 'printBiodata'])->name('rapor.cetak.biodata');
+    });
+
+    Route::middleware('permission:rapor.nilai,rapor.cetak')->group(function () {
+        Route::get('/rapor/remedial', [RemedialController::class, 'index'])->name('rapor.remedial.index');
+        Route::get('/rapor/remedial/export', [RemedialController::class, 'exportExcel'])->name('rapor.remedial.export');
     });
 });

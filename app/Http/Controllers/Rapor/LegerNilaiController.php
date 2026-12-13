@@ -132,6 +132,7 @@ class LegerNilaiController extends Controller
             ])->values(),
             'activeMapel' => $activeKm ? [
                 'id' => $activeKm->id,
+                'mata_pelajaran_id' => $activeKm->mata_pelajaran_id,
                 'nama' => $activeKm->mataPelajaran?->nama ?? '-',
                 'kode' => $activeKm->mataPelajaran?->kode,
                 'kategori' => $activeKm->mataPelajaran?->kategori ?? 'pokok',

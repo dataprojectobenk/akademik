@@ -15,6 +15,7 @@ use App\Models\Semester;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
@@ -891,5 +892,127 @@ class RaportSpreadsheetService
         @unlink($base);
 
         return $target;
+    }
+
+    /**
+     * Ekspor daftar santri remedial ke Excel (.xlsx) dengan format matriks mapel (judul merge 2 kolom: Nilai & Keterangan).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function generateRemedialWorkbook(array $payload): string
+    {
+        $path = $this->createTempPath('xlsx');
+        $mapelColumns = $payload['mapelColumns'] ?? [];
+        $matrixRows = $payload['matrixRows'] ?? [];
+
+        $options = new XlsxWriterOptions();
+        $options->setColumnWidth(6, 1);   // No
+        $options->setColumnWidth(13, 2);  // NIS
+        $options->setColumnWidth(28, 3);  // Nama Santri
+
+        // Merge vertikal header identitas (A1:A2, B1:B2, C1:C2) pada Sheet 0
+        $options->mergeCells(0, 1, 0, 2, 0);
+        $options->mergeCells(1, 1, 1, 2, 0);
+        $options->mergeCells(2, 1, 2, 2, 0);
+
+        foreach ($mapelColumns as $idx => $col) {
+            $colStart = 3 + ($idx * 2); // 0-indexed untuk mergeCells
+            // Lebar kolom Nilai (1-based: colStart + 1) & Keterangan (colStart + 2)
+            $options->setColumnWidth(9, $colStart + 1);
+            $options->setColumnWidth(14, $colStart + 2);
+            // Judul mapel merge 2 kolom pada baris 1
+            $options->mergeCells($colStart, 1, $colStart + 1, 1, 0);
+        }
+
+        $writer = new XlsxWriter($options);
+        $writer->openToFile($path);
+
+        $headerStyle = new Style(
+            fontBold: true,
+            fontColor: Color::WHITE,
+            backgroundColor: '0B1713',
+        );
+        $subHeaderStyle = new Style(
+            fontBold: true,
+            fontColor: Color::BLACK,
+            backgroundColor: 'E2E8F0',
+        );
+        $remedialCellStyle = new Style(
+            fontBold: true,
+            fontColor: '9F1239',
+            backgroundColor: 'FFE4E6',
+        );
+        $remedialKurangStyle = new Style(
+            fontBold: true,
+            fontColor: '92400E',
+            backgroundColor: 'FEF3C7',
+        );
+        $tuntasRemStyle = new Style(
+            fontColor: '065F46',
+            backgroundColor: 'D1FAE5',
+        );
+
+        // Sheet 1: Daftar Remedial (Matrix per Santri x Mapel dengan Header Merge 2 Kolom)
+        $sheet1 = $writer->getCurrentSheet();
+        $sheet1->setName('Daftar Remedial');
+
+        $headerRow1 = ['No', 'NIS', 'Nama Santri'];
+        $headerRow2 = ['', '', ''];
+
+        foreach ($mapelColumns as $col) {
+            $headerRow1[] = (string) ($col['nama'] ?? '-');
+            $headerRow1[] = '';
+            $headerRow2[] = 'Nilai';
+            $headerRow2[] = 'Keterangan';
+        }
+
+        $writer->addRow(Row::fromValuesWithStyle($headerRow1, $headerStyle));
+        $writer->addRow(Row::fromValuesWithStyle($headerRow2, $subHeaderStyle));
+
+        foreach ($matrixRows as $row) {
+            $cells = $row['cells'] ?? [];
+            $rowCells = [
+                Cell::fromValue((int) $row['no']),
+                Cell::fromValue((string) $row['nis']),
+                Cell::fromValue((string) $row['nama_lengkap']),
+            ];
+
+            foreach ($mapelColumns as $col) {
+                $cellData = $cells[(string) $col['id']] ?? null;
+                $statusKey = (string) ($cellData['status_key'] ?? 'empty');
+                $cellStyle = match ($statusKey) {
+                    'perlu_remedial' => $remedialCellStyle,
+                    'remedial_kurang' => $remedialKurangStyle,
+                    'tuntas_remedial' => $tuntasRemStyle,
+                    default => null,
+                };
+
+                $scoreVal = ($cellData && $cellData['nilai_akhir'] !== null)
+                    ? (float) $cellData['nilai_akhir']
+                    : '-';
+                $ketVal = (string) ($cellData['keterangan'] ?? '-');
+
+                $rowCells[] = Cell::fromValue($scoreVal, $cellStyle);
+                $rowCells[] = Cell::fromValue($ketVal, $cellStyle);
+            }
+
+            $writer->addRow(new Row($rowCells));
+        }
+
+        // Sheet 2: Info Filter & Ringkasan
+        $sheet2 = $writer->addNewSheetAndMakeItCurrent();
+        $sheet2->setName('Info Filter');
+        $writer->addRow(Row::fromValuesWithStyle(['Parameter', 'Keterangan'], $headerStyle));
+        $semester = $payload['selectedSemester'] ?? null;
+        $writer->addRow(Row::fromValues(['Tahun Ajaran / Semester', $semester ? "{$semester['tahun_ajaran']} · {$semester['nama']}" : '-']));
+        $writer->addRow(Row::fromValues(['Rombel / Kelas', $payload['activeKelas']['nama_kelas'] ?? 'Semua Kelas']));
+        $writer->addRow(Row::fromValues(['Kategori Filter', (string) ($payload['statusFilterLabel'] ?? '-')]));
+        $writer->addRow(Row::fromValues(['Jumlah Santri', (int) ($payload['summary']['total_santri'] ?? 0)]));
+        $writer->addRow(Row::fromValues(['Jumlah Mapel Terdampak', (int) ($payload['summary']['total_mapel_terdampak'] ?? 0)]));
+        $writer->addRow(Row::fromValues(['Total Kasus Remedial', (int) ($payload['summary']['total_entri'] ?? 0)]));
+
+        $writer->close();
+
+        return $path;
     }
 }
