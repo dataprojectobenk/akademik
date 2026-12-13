@@ -378,11 +378,13 @@ class DatabaseBackupService
      */
     private function getDataTables(): array
     {
+        $schema = Schema::getCurrentSchemaName() ?: (DB::connection()->getDatabaseName() ?: null);
+
         $all = array_map(static function (string $name): string {
             $parts = explode('.', $name);
 
             return end($parts) ?: $name;
-        }, Schema::getTableListing());
+        }, Schema::getTableListing($schema, false));
 
         $filtered = array_values(array_filter(
             $all,
