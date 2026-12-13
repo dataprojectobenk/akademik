@@ -50,6 +50,33 @@ class SubfolderDeploymentAndApiSecurityTest extends TestCase
         $this->assertSame('/akademik', $page['props']['basePath']);
     }
 
+    public function test_unstripped_subpath_requests_from_reverse_proxy_route_correctly(): void
+    {
+        config([
+            'app.subpath' => '/akademik',
+            'app.url' => 'https://pesantren.mafatih.or.id/akademik',
+            'app.force_https' => true,
+        ]);
+
+        // Simulasi request browser asli /akademik/login saat OpenResty/Nginx meneruskan path lengkap ke index.php
+        $loginResponse = $this->get('https://pesantren.mafatih.or.id/akademik/login');
+        $loginResponse->assertOk();
+        $page = $loginResponse->viewData('page');
+        $this->assertSame('Auth/Login', $page['component']);
+        $this->assertStringStartsWith('/akademik/login', $page['url']);
+        $this->assertSame('/akademik', $page['props']['basePath']);
+
+        // Root subfolder /akademik tanpa trailing slash diarahkan ke /akademik/login
+        $this->get('https://pesantren.mafatih.or.id/akademik')
+            ->assertRedirect('https://pesantren.mafatih.or.id/akademik/login');
+
+        // API route di bawah /akademik/api/v1/* juga terproses tanpa 404
+        $this->getJson('https://pesantren.mafatih.or.id/akademik/api/v1/health')
+            ->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonPath('base_path', '/akademik');
+    }
+
     public function test_api_token_expires_in_one_day_and_unused_tokens_are_pruned(): void
     {
         $user = User::factory()->create([
