@@ -176,6 +176,8 @@ class PermissionCatalog
             ['kode' => 'pengajar', 'nama' => 'Asatidz Pengajar', 'deskripsi' => 'Pengampu mata pelajaran', 'is_system' => true, 'urutan' => 3],
             ['kode' => 'musyrif', 'nama' => 'Musyrif Asrama', 'deskripsi' => 'Pembina kepengasuhan asrama', 'is_system' => true, 'urutan' => 4],
             ['kode' => 'staff_tu', 'nama' => 'Staf Tata Usaha', 'deskripsi' => 'Pengelola administrasi akademik & data induk', 'is_system' => true, 'urutan' => 5],
+            ['kode' => 'pengampu_tahfidz', 'nama' => 'Pengampu Tahfidz', 'deskripsi' => 'Muhaffizh / Musyrifah pembimbing halaqah tahfidz & tahsin', 'is_system' => true, 'urutan' => 6],
+            ['kode' => 'pj_tahfidz', 'nama' => 'PJ Tahfidz', 'deskripsi' => 'Penanggung jawab / Koordinator program tahfidz & tahsin', 'is_system' => true, 'urutan' => 7],
         ];
     }
 
@@ -259,6 +261,34 @@ class PermissionCatalog
                 ],
                 'is_system' => true,
                 'urutan' => 5,
+            ],
+            [
+                'kode' => 'pengampu_tahfidz',
+                'nama' => 'Pengampu Tahfidz',
+                'deskripsi' => 'Muhaffizh/Musyrifah halaqah: input setoran harian, absensi negative attendance, dan nilai binaan',
+                'permissions' => [
+                    'dashboard.view',
+                    'santri.view',
+                    'tahfidz.setoran',
+                    'tahfidz.nilai',
+                ],
+                'is_system' => true,
+                'urutan' => 6,
+            ],
+            [
+                'kode' => 'pj_tahfidz',
+                'nama' => 'PJ Tahfidz',
+                'deskripsi' => 'Koordinator Tahfidz: kelola mustawa & halaqah, monitoring rekap kehadiran, impor Excel, dan cetak raport',
+                'permissions' => [
+                    'dashboard.view',
+                    'santri.view',
+                    'tahfidz.halaqah.manage',
+                    'tahfidz.setoran',
+                    'tahfidz.nilai',
+                    'tahfidz.cetak',
+                ],
+                'is_system' => true,
+                'urutan' => 7,
             ],
         ];
     }

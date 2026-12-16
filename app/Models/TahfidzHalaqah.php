@@ -70,6 +70,11 @@ class TahfidzHalaqah extends Model
         return $this->hasMany(TahfidzSetoran::class, 'halaqah_id');
     }
 
+    public function absensiSesis(): HasMany
+    {
+        return $this->hasMany(TahfidzAbsensiSesi::class, 'halaqah_id');
+    }
+
     public function raports(): HasMany
     {
         return $this->hasMany(TahfidzRaport::class, 'halaqah_id');

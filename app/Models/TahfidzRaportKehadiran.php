@@ -11,6 +11,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'tahfidz_raport_id',
     'bulan',
     'tahun',
+    'total_sesi',
+    'jumlah_hadir',
+    'jumlah_sakit',
+    'jumlah_izin',
+    'jumlah_alpa',
+    'jumlah_terlambat',
+    'sumber_data',
     'predikat',
     'catatan',
     'updated_by',
@@ -24,6 +31,12 @@ class TahfidzRaportKehadiran extends Model
         return [
             'bulan' => 'integer',
             'tahun' => 'integer',
+            'total_sesi' => 'integer',
+            'jumlah_hadir' => 'integer',
+            'jumlah_sakit' => 'integer',
+            'jumlah_izin' => 'integer',
+            'jumlah_alpa' => 'integer',
+            'jumlah_terlambat' => 'integer',
             'predikat' => PredikatKehadiranHalaqah::class,
         ];
     }

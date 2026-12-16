@@ -136,7 +136,8 @@ class SantriController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($validated) {
-            $kelas = ! empty($validated['kelas_id'])
+            $isPengabdian = ($validated['jenjang_aktif'] ?? null) === 'pengabdian';
+            $kelas = ! $isPengabdian && ! empty($validated['kelas_id'])
                 ? Kelas::query()->find($validated['kelas_id'])
                 : null;
 
@@ -150,8 +151,8 @@ class SantriController extends Controller
                 'agama' => $this->nullIfEmpty($validated['agama'] ?? null) ?? 'Islam',
                 'pendidikan_sebelumnya' => $this->nullIfEmpty($validated['pendidikan_sebelumnya'] ?? null),
                 'alamat' => $this->nullIfEmpty($validated['alamat'] ?? null),
-                'jenjang_aktif' => $kelas?->jenjang,
-                'tingkat_kelas_aktif' => $kelas?->tingkat_kelas,
+                'jenjang_aktif' => $isPengabdian ? 'pengabdian' : $kelas?->jenjang,
+                'tingkat_kelas_aktif' => $isPengabdian ? 13 : $kelas?->tingkat_kelas,
                 'status_santri' => $validated['status_santri'],
             ]);
 
@@ -170,7 +171,8 @@ class SantriController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($santri, $validated) {
-            $kelas = ! empty($validated['kelas_id'])
+            $isPengabdian = ($validated['jenjang_aktif'] ?? null) === 'pengabdian';
+            $kelas = ! $isPengabdian && ! empty($validated['kelas_id'])
                 ? Kelas::query()->find($validated['kelas_id'])
                 : null;
 
@@ -184,14 +186,19 @@ class SantriController extends Controller
                 'agama' => $this->nullIfEmpty($validated['agama'] ?? null) ?? 'Islam',
                 'pendidikan_sebelumnya' => $this->nullIfEmpty($validated['pendidikan_sebelumnya'] ?? null),
                 'alamat' => $this->nullIfEmpty($validated['alamat'] ?? null),
-                'jenjang_aktif' => $kelas ? $kelas->jenjang : $santri->jenjang_aktif,
-                'tingkat_kelas_aktif' => $kelas ? $kelas->tingkat_kelas : $santri->tingkat_kelas_aktif,
+                'jenjang_aktif' => $isPengabdian ? 'pengabdian' : ($kelas ? $kelas->jenjang : ($santri->jenjang_aktif === 'pengabdian' ? null : $santri->jenjang_aktif)),
+                'tingkat_kelas_aktif' => $isPengabdian ? 13 : ($kelas ? $kelas->tingkat_kelas : ($santri->jenjang_aktif === 'pengabdian' ? null : $santri->tingkat_kelas_aktif)),
                 'status_santri' => $validated['status_santri'],
             ]);
 
             $this->upsertOrangTua($santri, $validated);
 
-            if ($kelas) {
+            if ($isPengabdian) {
+                KelasSantri::query()
+                    ->where('santri_id', $santri->id)
+                    ->where('status', 'aktif')
+                    ->update(['status' => 'lulus']);
+            } elseif ($kelas) {
                 $this->assignToKelas($santri, $kelas);
             }
         });

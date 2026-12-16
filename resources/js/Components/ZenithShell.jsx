@@ -7,7 +7,7 @@ export const NAV_GROUPS = [
     {
         id: 'ringkasan',
         label: 'Ringkasan',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
         items: [
             {
                 id: 'overview',
@@ -15,7 +15,7 @@ export const NAV_GROUPS = [
                 href: '/dashboard',
                 icon: 'grid',
                 permissions: ['dashboard.view'],
-                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif'],
+                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
             },
         ],
     },
@@ -32,6 +32,21 @@ export const NAV_GROUPS = [
             { id: 'catatan', label: 'Catatan Asatidz', href: '/rapor/catatan', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'wali_kelas'] },
             { id: 'rekap-remedial', label: 'Daftar Remedial', href: '/rapor/remedial', icon: 'alert', permissions: ['rapor.nilai', 'rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'cetak-raport', label: 'Cetak E-Rapor', href: '/rapor/cetak', icon: 'printer', permissions: ['rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
+        ],
+    },
+    {
+        id: 'tahfidz-quran',
+        label: 'Tahfidz & Tahsin',
+        badge: 'Baru',
+        roles: ['super_admin', 'mudir', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
+        items: [
+            { id: 'tahfidz-halaqah', label: 'Mustawa & Halaqah', href: '/tahfidz/halaqah', icon: 'layers', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
+            { id: 'tahfidz-pengaturan', label: 'Pengaturan Tahfidz', href: '/tahfidz/pengaturan', icon: 'book', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
+            { id: 'tahfidz-setoran', label: 'Setoran & Kehadiran', href: '/tahfidz/setoran', icon: 'clock', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-absensi', label: 'Absensi Halaqah', href: '/tahfidz/absensi', icon: 'check', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['ustadz', 'musyrif', 'pengampu_tahfidz'], hiddenForRoles: ['super_admin', 'mudir', 'pj_tahfidz'] },
+            { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', icon: 'table', planned: true, permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', icon: 'award', planned: true, permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', icon: 'printer', planned: true, permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif'] },
         ],
     },
     {
@@ -161,6 +176,12 @@ function NavIcon({ name }) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             );
+        case 'check':
+            return (
+                <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            );
         case 'alert':
             return (
                 <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -254,6 +275,9 @@ export default function ZenithShell({
     const userInitials = getInitials(user?.nama_lengkap ?? 'Tata Usaha');
 
     const canSeeItem = (item) => {
+        if (Array.isArray(item.hiddenForRoles) && item.hiddenForRoles.includes(userRole)) {
+            return false;
+        }
         if (userRole === 'super_admin') {
             return true;
         }

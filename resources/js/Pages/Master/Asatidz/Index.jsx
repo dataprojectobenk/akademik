@@ -17,6 +17,8 @@ const JABATAN_LABELS = {
     pengajar: 'Asatidz Pengajar',
     musyrif: 'Musyrif Asrama',
     staff_tu: 'Staf Tata Usaha',
+    pengampu_tahfidz: 'Pengampu Tahfidz',
+    pj_tahfidz: 'PJ Tahfidz',
 };
 
 const ROLE_LABELS = {
@@ -25,6 +27,8 @@ const ROLE_LABELS = {
     wali_kelas: 'Wali Kelas',
     ustadz: 'Ustadz Pengajar',
     musyrif: 'Musyrif Asrama',
+    pengampu_tahfidz: 'Pengampu Tahfidz',
+    pj_tahfidz: 'PJ Tahfidz',
 };
 
 const EMPTY_FORM = {

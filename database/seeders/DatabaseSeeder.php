@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             MataPelajaranSeeder::class,
             KurikulumAwalSeeder::class,
             TahfidzMustawaSeeder::class,
+            TahfidzPengaturanSeeder::class,
         ]);
     }
 }

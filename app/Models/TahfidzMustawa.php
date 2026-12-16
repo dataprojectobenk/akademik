@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'urutan',
     'nama',
     'tipe',
+    'kkm_default',
     'target_juz_min',
     'target_juz_max',
     'deskripsi',
@@ -26,6 +27,7 @@ class TahfidzMustawa extends Model
     {
         return [
             'urutan' => 'integer',
+            'kkm_default' => 'decimal:2',
             'target_juz_min' => 'integer',
             'target_juz_max' => 'integer',
             'is_active' => 'boolean',

@@ -39,6 +39,8 @@ class StoreSantriRequest extends FormRequest
             'alamat' => ['nullable', 'string', 'max:1000'],
             'status_santri' => ['required', Rule::in(['aktif', 'cuti', 'lulus', 'pindah', 'keluar'])],
             'kelas_id' => ['nullable', 'integer', 'exists:kelas,id'],
+            'jenjang_aktif' => ['nullable', Rule::in(['wustha', 'ulya', 'pengabdian'])],
+            'tingkat_kelas_aktif' => ['nullable', 'integer', 'min:7', 'max:13'],
 
             // Biodata Orang Tua / Wali
             'nama_ayah' => ['nullable', 'string', 'max:150'],

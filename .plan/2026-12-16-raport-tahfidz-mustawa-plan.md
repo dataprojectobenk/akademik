@@ -1,7 +1,7 @@
 # Rencana Implementasi & Skema Database — Modul Tahfidz, Tahsin (Mustawa 1–6) & E-Rapor Tahfidz
 
 > **Tanggal**: 16 Desember 2026  
-> **Status**: **Draft Evaluasi Bersama (Belum Dieksekusi)**  
+> **Status**: **Disepakati (Fase 1 Selesai, Siap Lanjut Fase 2–5)**  
 > **Referensi Dokumen Pencatatan**: [Google Sheet Tahfidz Mafatih](https://docs.google.com/spreadsheets/d/1yVACLH_mO6AtkmIs_I0iLGCDOpnz68bWWBFs7iKgZaI/edit?gid=1742740895#gid=1742740895) (8 tab aktif: `BANIN`, `PTM BANIN`, `PAM BANIN`, `BANAT`, `Input Ziyadah Dauriyyah Itqoniyyah`, `Rekap Respon`, `MASTER DATABASE`, `Rekap Kehadiran Triwulan 1 Sem Ganjil`)  
 > **Basis Arsitektur**: `D:\Project\mafatih\akademik` (Laravel 13 + Inertia.js + React 19 + Tailwind CSS v4 + MySQL `db_akademik_mafatih`)
 
@@ -56,20 +56,23 @@ Dari inspeksi langsung seluruh 8 tab pada Google Sheet pencatatan eksisting, dit
 
 ---
 
-## 3. Skema Database yang Diusulkan (11 Tabel Baru)
+## 3. Skema Database yang Diusulkan (11 Tabel Inti + 1 Pengaturan + 2 Tabel Absensi Negative Attendance)
 
 ### 3.1 Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
+    users ||--o{ tahfidz_pengaturans : "koordinator_tahfidz"
     users ||--o{ tahfidz_halaqahs : "muhaffizh_id"
     users ||--o{ tahfidz_setorans : "diinput_oleh"
+    users ||--o{ tahfidz_absensi_sesis : "dicatat_oleh"
     users ||--o{ tahfidz_raport_juzs : "penguji"
     users ||--o{ tahfidz_raports : "updated_by"
 
     tahun_ajarans ||--o{ tahfidz_halaqahs : "periode_tahun"
     tahun_ajarans ||--o{ tahfidz_halaqah_santris : "riwayat_tahun"
     semesters ||--o{ tahfidz_raports : "periode_semester"
+    semesters ||--o{ tahfidz_absensi_sesis : "semester_absensi"
 
     tahfidz_mustawas ||--o{ tahfidz_halaqahs : "level_mustawa"
     tahfidz_mustawas ||--o{ tahfidz_profils : "mustawa_saat_ini"
@@ -83,6 +86,10 @@ erDiagram
     santris ||--o{ tahfidz_setorans : "setoran_harian"
     tahfidz_halaqahs ||--o{ tahfidz_setorans : "halaqah"
     semesters ||--o{ tahfidz_setorans : "semester"
+
+    tahfidz_halaqahs ||--o{ tahfidz_absensi_sesis : "sesi_harian"
+    tahfidz_absensi_sesis ||--o{ tahfidz_absensi_ketidakhadirans : "pengecualian_hadir"
+    santris ||--o{ tahfidz_absensi_ketidakhadirans : "log_tidak_hadir"
 
     tahfidz_raports ||--|| tahfidz_raport_tahsins : "nilai_khusus_mustawa_1"
     tahfidz_raports ||--o{ tahfidz_raport_juzs : "ujian_kenaikan_juz"
@@ -163,8 +170,39 @@ Table santris {
 }
 
 // ==========================================
-// KELOMPOK 1: MASTER MUSTAWA, HALAQAH & PROFIL
+// KELOMPOK 1: PENGATURAN FLEKSIBEL, MUSTAWA, HALAQAH & PROFIL
 // ==========================================
+// 0. Pengaturan Fleksibel Modul Tahfidz & Tahsin (Setara pengaturan_lembagas di Raport Akademik)
+Table tahfidz_pengaturans {
+  id bigint [pk, increment]
+  koordinator_tahfidz_id bigint [null, ref: > users.id, note: 'Penandatangan Koordinator Tahfidz (opsional)']
+  kkm_tahsin_default decimal(5,2) [not null, default: 70.00]
+  kkm_tahfizh_default decimal(5,2) [not null, default: 70.00]
+  tahsin_mode_hitung varchar(20) [not null, default: 'rata_rata', note: 'rata_rata atau bobot_persen']
+  tahsin_bobot_acak tinyint [not null, default: 34, note: 'Bobot % Bacaan Halaman Acak (jika mode bobot_persen)']
+  tahsin_bobot_talaqqi tinyint [not null, default: 33, note: 'Bobot % Halaman Talaqqi']
+  tahsin_bobot_lainnya tinyint [not null, default: 33, note: 'Bobot % Materi/Hafalan']
+  tahfizh_bobot_tasmi tinyint [not null, default: 50, note: 'Default 50% sesuai PTM/PAM sheet']
+  tahfizh_bobot_munaqosyah tinyint [not null, default: 50, note: 'Default 50% sesuai PTM/PAM sheet']
+  pembulatan_nilai varchar(20) [not null, default: 'round_integer', note: 'round_integer (ala PTM/PAM sheet) atau decimal_2']
+  mode_periode_kehadiran varchar(20) [not null, default: 'semester', note: 'semester (6 bulan per semester, default) atau triwulan (3 bulan)']
+  bulan_kehadiran_aktif json [null, note: 'Default per semester (Ganjil: [7..12], Genap: [1..6]), dapat diubah manual']
+  sesi_absensi_halaqah json [null, note: 'Daftar sesi absensi multi-sesi default Bada Subuh & Bada Ashar']
+  terlambat_dihitung_hadir boolean [not null, default: true, note: 'Jika true, terlambat tetap dihitung hadir pada persentase kehadiran']
+  ambang_predikat_kehadiran json [null, note: 'Ambang minimal % hadir dan batas Alpa untuk rekomendasi predikat A/B/C/D']
+  sertakan_kelas_13_dan_khatam boolean [not null, default: true, note: 'Santri kelas 13 (Pengabdian) & status 30 Juz (-)']
+  judul_raport_tahsin varchar(150) [not null, default: 'LAPORAN HASIL BELAJAR TAHSIN AL-QURAN']
+  judul_raport_tahfidz varchar(150) [not null, default: 'LAPORAN HASIL BELAJAR TAHFIDZ AL-QURAN']
+  tampilkan_rekap_setoran boolean [not null, default: true]
+  tampilkan_riwayat_sertifikat boolean [not null, default: true]
+  tampilkan_kehadiran_halaqah boolean [not null, default: true]
+  tampilkan_ttd_mudir boolean [not null, default: true]
+  tampilkan_ttd_koordinator boolean [not null, default: false]
+  updated_by bigint [null, ref: > users.id]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
 // 1. Master Jenjang Mustawa (1-6 + opsional Khatam)
 Table tahfidz_mustawas {
   id bigint [pk, increment]
@@ -173,6 +211,7 @@ Table tahfidz_mustawas {
   urutan tinyint [not null]
   nama varchar(100) [not null, note: 'Contoh: Mustawa 1 (Tahsin)']
   tipe tipe_mustawa [not null, note: 'tahsin untuk M1, tahfizh untuk M2-M6']
+  kkm_default decimal(5,2) [not null, default: 70.00, note: 'Override KKM per Mustawa (setara kelas.kkm_default)']
   target_juz_min tinyint [not null, default: 0]
   target_juz_max tinyint [not null, default: 0]
   deskripsi varchar(255) [null]
@@ -407,6 +446,13 @@ Table tahfidz_raport_kehadirans {
   tahfidz_raport_id bigint [not null, ref: > tahfidz_raports.id]
   bulan tinyint [not null, note: '1..12']
   tahun smallint [not null]
+  total_sesi smallint [null, note: 'Jumlah sesi efektif bulan ini (hasil agregasi atau impor Excel)']
+  jumlah_hadir smallint [null, note: 'Total hadir dalam bulan ini']
+  jumlah_sakit smallint [null, note: 'Total sakit dalam bulan ini']
+  jumlah_izin smallint [null, note: 'Total izin dalam bulan ini']
+  jumlah_alpa smallint [null, note: 'Total alpa dalam bulan ini']
+  jumlah_terlambat smallint [null, note: 'Total terlambat dalam bulan ini']
+  sumber_data varchar(20) [not null, default: 'manual', note: 'negative_attendance, import_excel, manual']
   predikat varchar(5) [null, note: 'A, B, C, D (NULL tampil -)']
   catatan varchar(255) [null]
   updated_by bigint [null, ref: > users.id]
@@ -415,6 +461,49 @@ Table tahfidz_raport_kehadirans {
 
   indexes {
     (tahfidz_raport_id, tahun, bulan) [unique]
+  }
+}
+
+// ==========================================
+// KELOMPOK 4: ABSENSI HARIAN HALAQAH (NEGATIVE ATTENDANCE)
+// ==========================================
+// 12. Header Sesi Absensi Halaqah (1 baris per sesi halaqah, asumsi seluruh anggota hadir kecuali tercatat di tabel pengecualian)
+Table tahfidz_absensi_sesis {
+  id bigint [pk, increment]
+  semester_id bigint [not null, ref: > semesters.id]
+  halaqah_id bigint [not null, ref: > tahfidz_halaqahs.id]
+  tanggal date [not null]
+  waktu_sesi varchar(30) [not null, default: 'harian', note: 'harian, subuh, dhuha, ashar, maghrib (configurable)']
+  total_santri_aktif smallint [not null, default: 0, note: 'Snapshot jumlah anggota aktif halaqah saat sesi dicatat']
+  jumlah_tidak_hadir smallint [not null, default: 0, note: 'Total santri berstatus sakit, izin, atau alpa']
+  jumlah_terlambat smallint [not null, default: 0, note: 'Total santri berstatus terlambat (tetap dihitung hadir)']
+  jumlah_hadir smallint [not null, default: 0, note: 'total_santri_aktif - jumlah_tidak_hadir']
+  catatan_sesi text [null]
+  dicatat_oleh bigint [null, ref: > users.id]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (halaqah_id, tanggal, waktu_sesi) [unique]
+    (semester_id, tanggal)
+    (dicatat_oleh)
+  }
+}
+
+// 13. Log Pengecualian Ketidakhadiran / Keterlambatan (Negative Attendance)
+Table tahfidz_absensi_ketidakhadirans {
+  id bigint [pk, increment]
+  tahfidz_absensi_sesi_id bigint [not null, ref: > tahfidz_absensi_sesis.id]
+  santri_id bigint [not null, ref: > santris.id]
+  status varchar(20) [not null, note: 'sakit, izin, alpa, terlambat (PHP Backed Enum)']
+  keterangan varchar(255) [null]
+  updated_by bigint [null, ref: > users.id]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  indexes {
+    (tahfidz_absensi_sesi_id, santri_id) [unique]
+    (santri_id, status)
   }
 }
 
@@ -429,6 +518,7 @@ TableGroup core_existing {
 }
 
 TableGroup master_mustawa_halaqah {
+  tahfidz_pengaturans
   tahfidz_mustawas
   tahfidz_halaqahs
   tahfidz_halaqah_santris
@@ -447,9 +537,14 @@ TableGroup raport_tahfidz_tahsin {
   tahfidz_raport_juzs
   tahfidz_raport_kehadirans
 }
+
+TableGroup absensi_negative_attendance {
+  tahfidz_absensi_sesis
+  tahfidz_absensi_ketidakhadirans
+}
 ```
 
-> **Catatan Jumlah Tabel**: Terdapat **11 tabel** baru (termasuk pemisahan header `tahfidz_sertifikats` dan detail `tahfidz_sertifikat_juzs` agar PTM 3 Juz maupun PAM 6 Juz dinormalisasi bersih tanpa batas kolom tetap).
+> **Catatan Jumlah Tabel**: **11 tabel inti** sudah dieksekusi pada Fase 1 (`2026_12_16_100001`–`100012`), **`tahfidz_pengaturans`** serta kolom `kkm_default` ditambahkan pada Fase 2, dan **2 tabel Negative Attendance** (`tahfidz_absensi_sesis`, `tahfidz_absensi_ketidakhadirans`), perluasan kolom rekap & sumber data pada `tahfidz_raport_kehadirans` (untuk sinkronisasi & impor Excel), plus kolom konfigurasi sesi pada `tahfidz_pengaturans` disiapkan pada **Fase 3B**.
 
 ### 3.3 Keputusan Optimasi Skalabilitas & Performa Jangka Panjang
 1. **Materialized Summary di `tahfidz_raports` & `tahfidz_profils`**: Halaman leger, cetak PDF, dan API `portal-wali` membaca nilai agregat langsung tanpa melakukan `SUM`/`COUNT` terhadap ratusan ribu baris `tahfidz_setorans` secara real-time. Sinkronisasi dijalankan lewat `TahfidzAggregatorService` saat mutasi data serta fitur `Recalculate`.
@@ -457,6 +552,7 @@ TableGroup raport_tahfidz_tahsin {
 3. **Hindari `ENUM` MySQL pada Tabel Transaksi Besar**: Kolom `jenis_setoran`, `predikat`, `status`, dan `jenis_ujian` memakai `VARCHAR` (dengan validasi Backed Enum PHP di Laravel) agar perubahan daftar nilai di masa depan tidak memicu *table rebuild/lock* saat baris sudah ratusan ribu.
 4. **Indexing Jalur Query Kritis & Audit**: Penambahan index `(halaqah_id, tanggal_setor)` & `(semester_id, santri_id, jenis_setoran)` pada `tahfidz_setorans`, `(santri_id, is_active)` & `(tahun_ajaran_id, santri_id, is_active)` pada `tahfidz_halaqah_santris`, `(santri_id, status, semester_id)` pada `tahfidz_raports`, serta `softDeletes` pada `tahfidz_setorans`.
 5. **Tipe Integer `UNSIGNED` di Laravel Migration**: Seluruh kolom `id`, `juz_*`, `halaman_*`, `jumlah_halaman`, `bulan`, dan `tahun` wajib menggunakan `unsignedTinyInteger` / `unsignedSmallInteger` / `unsignedInteger` pada file migrasi.
+6. **Efisiensi Penyimpanan Negative Attendance**: Dengan `tahfidz_absensi_sesis` + `tahfidz_absensi_ketidakhadirans`, santri yang hadir tidak menghasilkan baris transaksi harian (0 row jika nihil absen). Untuk 500 santri x 2 sesi/hari x 250 hari efektif/tahun, penyimpanan menyusut dari ~250.000 baris menjadi ~15.000–25.000 baris pengecualian per tahun (~90% lebih hemat) sekaligus menjaga akurasi histori berkat snapshot `total_santri_aktif`.
 
 ---
 
@@ -472,8 +568,8 @@ Mengikuti pola `App\Support\PermissionCatalog` pada aplikasi eksisting (`jabatan
 | `tahfidz.cetak` | Verifikasi & Cetak Raport Tahfidz | Finalisasi, publikasi, kalkulasi ringkasan, dan cetak PDF/A4 Raport Tahfidz. (*Default: `super_admin`, `mudir`, `musyrif`*) |
 
 **Aturan Pembatasan Data (*Row-Level Authorization*)**:
-- `super_admin` & `mudir` (view/cetak): Dapat melihat seluruh halaqah Banin & Banat.
-- `musyrif` / `ustadz` (sebagai **Muhaffizh/Musyrifah**): Secara default hanya mengakses santri di halaqah binaannya (`tahfidz_halaqahs.muhaffizh_id === $user->id`), serta dapat menginput nilai ujian juz jika ditunjuk sebagai **Penguji**.
+- `super_admin`, `mudir`, & Admin/Koordinator Tahfidz: Dapat melihat seluruh halaqah Banin & Banat. Khusus pada modul **Absensi Halaqah (`/tahfidz/absensi`)**, akun Admin berfokus pada **monitoring rekap kehadiran & impor rekap Excel** (tanpa tampilan form input absen harian per santri).
+- `musyrif` / `ustadz` (sebagai **Muhaffizh/Musyrifah**): Secara default hanya mengakses santri di halaqah binaannya (`tahfidz_halaqahs.muhaffizh_id === $user->id`) untuk input setoran harian, mengisi absensi harian (*negative attendance*), serta menginput nilai ujian juz jika ditunjuk sebagai **Penguji**.
 - `wali_kelas`: Dapat melihat (read-only) progress tahfidz santri di kelas formal binaannya untuk sinkronisasi pembinaan.
 
 ---
@@ -482,12 +578,18 @@ Mengikuti pola `App\Support\PermissionCatalog` pada aplikasi eksisting (`jabatan
 
 Di sidebar `ZenithShell.jsx`, tambahkan grup menu baru **"Tahfidz & Tahsin"** (atau ditempatkan terstruktur di bawah *Akademik & E-Rapor*):
 
-1. **Master Mustawa & Halaqah** (`/tahfidz/halaqah`)
-   - Manajemen 6 Mustawa (M1 Tahsin s.d. M6 Tahfizh + opsional Khatam).
-   - Manajemen Halaqah (Tahun Ajaran, Mustawa, Banin/Banat, Muhaffizh/Musyrifah) dan penempatan santri ke halaqah (*transfer/naik mustawa massal*).
-2. **Mutaba'ah Setoran Harian** (`/tahfidz/setoran`)
-   - Filter cepat: Gender (Banin/Banat), Mustawa / Halaqah, Jenis Setoran (`Ziyadah` / `Dauriyyah` / `Itqoniyyah`), Tanggal.
-   - Form input cepat (*quick entry*) ala form harian di Google Sheet + rekap total halaman per santri real-time (pengganti tab `Input Ziyadah...`, `Rekap Respon`, dan `MASTER DATABASE`).
+1. **Master Mustawa, Halaqah & Pengaturan Tahfidz** (`/tahfidz/halaqah` & `/tahfidz/pengaturan`)
+   - **Menu Pengaturan Tahfidz & Tahsin** (dikelompokkan dalam **4 Tab**: *Penilaian & KKM*, *Absensi & Kehadiran*, *Cetak & Penandatangan*, *Master Mustawa* agar ringkas dan mudah dinavigasi):
+     - **Tab Penilaian & KKM**: Bobot & mode hitung Mustawa 1 (`rata_rata` vs `bobot_persen`), Bobot Mustawa 2–6 (`50% Tasmi' + 50% Munaqosyah`), pembulatan, KKM default, serta kebijakan Santri Pengabdian (kelas `13`) & khatam 30 juz.
+     - **Tab Absensi & Kehadiran**: Periode kehadiran halaqah (`Semester` / `Triwulan`) + bulan aktif, konfigurasi **multi-sesi harian** (default `Ba'da Subuh` & `Ba'da Ashar`, dapat ditambah/ubah), opsi perhitungan status `Terlambat`, serta **ambang batas persentase & maksimal Alpa** untuk konversi otomatis predikat `A / B / C / D`.
+     - **Tab Cetak & Penandatangan**: Judul dokumen Tahsin/Tahfizh, Koordinator Tahfidz, dan toggle blok konten/tanda tangan pada cetakan A4.
+     - **Tab Master Mustawa**: Manajemen 6 Mustawa (M1 Tahsin s.d. M6 Tahfizh + Khatam) beserta override KKM per Mustawa.
+   - Manajemen Halaqah (Tahun Ajaran, Mustawa, Banin/Banat, Muhaffizh/Musyrifah) dan penempatan santri ke halaqah dalam tampilan 3 tab berbasis tabel (`Daftar Halaqah`, `Anggota Halaqah`, `Impor Data Excel / CSV`).
+2. **Mutaba'ah Setoran Harian & Absensi Halaqah** (`/tahfidz/setoran` & `/tahfidz/absensi`)
+   - **Setoran Harian (`/tahfidz/setoran`)**: Filter cepat berdasarkan Gender (Banin/Banat), Mustawa / Halaqah, Jenis Setoran (`Ziyadah` / `Dauriyyah` / `Itqoniyyah`), dan Tanggal; form input cepat setoran harian beserta rekap total halaman per santri secara real-time.
+   - **Absensi Harian Halaqah — Metode Negative Attendance & Rekap Kehadiran (`/tahfidz/absensi` & `/tahfidz/setoran?tab=kehadiran`)**:
+     - **Akun Ustadz Pengampu (`/tahfidz/absensi`)**: Halaman otomatis mengisi **Tanggal hari ini** & **Sesi aktif sesuai waktu dibuka** (multi-sesi), hanya menampilkan halaqah yang diampu (tanpa card KPI; menampilkan dropdown pemilih halaqah apabila mengampu > 1 halaqah). Seluruh anggota berstatus Hadir secara default; pengampu cukup mengetuk pengecualian (`Sakit`/`Izin`/`Alpa`/`Terlambat`) atau klik **Semua Hadir & Simpan**.
+     - **Akun Admin / Koordinator (`/tahfidz/setoran` Tab `Kehadiran Halaqah`)**: Admin tidak memerlukan menu `/tahfidz/absensi` terpisah; seluruh rekap kehadiran bulanan dipusatkan di tab **Kehadiran Halaqah** pada `/tahfidz/setoran` (tata letak grid 3 kolom yang ringkas di mobile), lengkap dengan tombol **Impor Excel Rekap** (`OpenSpout`) untuk meng-cover halaqah yang pengampunya lupa mengisi atau pencatatannya masih manual.
 3. **Penilaian Raport Mustawa** (`/tahfidz/penilaian`)
    - **Tampilan Adaptif Otomatis berdasarkan Mustawa yang dipilih**:
      - **Jika Mustawa 1 (Tahsin)**: Menampilkan tabel leger khusus berisi 4 kolom input:
@@ -514,27 +616,24 @@ Di sidebar `ZenithShell.jsx`, tambahkan grup menu baru **"Tahfidz & Tahsin"** (a
 
 | Fase | Ruang Lingkup Pekerjaan | Output / Deliverable |
 | :---: | :--- | :--- |
-| **Fase 1** | **Database, Model & Seeder** | 11 tabel migrasi MySQL, 11 Eloquent Model + relasi, `MustawaSeeder` (M1–M6 + Khatam), update `PermissionCatalog` & `JabatanRoleSeeder`. |
-| **Fase 2** | **Master Mustawa, Halaqah & Profil Santri** | Halaman `/tahfidz/halaqah`, CRUD Halaqah Banin/Banat, penempatan santri lintas kelas, profil hafalan awal, dan layanan impor migrasi dari spreadsheet eksisting. |
-| **Fase 3** | **Operasional Setoran Harian & Kehadiran** | Halaman `/tahfidz/setoran` (Ziyadah, Dauriyyah, Itqoniyyah), sinkronisasi agregat ke `tahfidz_profils` & `tahfidz_raports`, serta grid kehadiran halaqah bulanan. |
+| **Fase 1** | **Database, Model & Seeder** *(Selesai)* | 11 tabel migrasi MySQL (`tahfidz_*`), 11 Eloquent Model + relasi, 6 PHP Backed Enum, `TahfidzMustawaSeeder`, update `PermissionCatalog`. |
+| **Fase 2** | **Pengaturan Fleksibel, Master Mustawa, Halaqah & Profil Santri** *(Selesai)* | Migrasi `tahfidz_pengaturans`, `kkm_default`, serta dukungan `santris.jenjang_aktif = 'pengabdian'` (kelas 13); halaman `/tahfidz/pengaturan` & `/tahfidz/halaqah`; CRUD Halaqah Banin/Banat; penempatan santri lintas kelas; dan layanan impor migrasi Google Sheet. |
+| **Fase 3** | **Operasional Setoran Harian & Kehadiran** *(Selesai)* | Halaman `/tahfidz/setoran` (Ziyadah, Dauriyyah, Itqoniyyah), sinkronisasi agregat ke `tahfidz_profils` & `tahfidz_raports`, serta grid kehadiran halaqah per bulan dalam semester. |
+| **Fase 3B** | **Absensi Harian Halaqah (Negative Attendance) & Impor Rekap Admin** *(Selesai)* | Migrasi `tahfidz_absensi_sesis` & `tahfidz_absensi_ketidakhadirans`, kolom rekap/sumber pada `tahfidz_raport_kehadirans`, serta konfigurasi multi-sesi & ambang predikat pada `tahfidz_pengaturans`; Pengaturan Tahfidz bertab; Enum & Model absensi; `TahfidzAbsensiController` & service impor rekap Excel (`OpenSpout`); halaman `/tahfidz/absensi` (Mode Pengampu: multi-sesi 1-klik "Semua Hadir" + pengecualian S/I/A/T; Mode Admin: rekap monitoring & impor Excel rekap); integrasi sinkronisasi ke `Kehadiran Halaqah`; serta feature tests. |
 | **Fase 4** | **Penilaian Mustawa 1 (Tahsin), Mustawa 2–6 (Tahfizh) & PTM/PAM** | Halaman `/tahfidz/penilaian` (form adaptif Tahsin vs Tahfizh) + `/tahfidz/sertifikasi` (PTM 3 Juz, PAM 6 Juz, No. Sertifikat) + service kalkulasi otomatis. |
-| **Fase 5** | **Cetak E-Rapor Tahfidz A4, API Portal Wali & Pengujian** | Halaman `/tahfidz/cetak`, 2 layout cetak resmi (`PrintRaportTahsin` & `PrintRaportTahfidz`), endpoint API `portal-wali`, dan feature tests (`php artisan test`). |
+| **Fase 5** | **Cetak E-Rapor Tahfidz A4, Sertifikat Juz, API Portal Wali & Pengujian** | Halaman `/tahfidz/cetak`, 2 layout cetak resmi A4 bergaya [PrintRaport.jsx](file:///D:/Project/mafatih/akademik/resources/js/Pages/Rapor/Cetak/PrintRaport.jsx) (`PrintRaportTahsin` & `PrintRaportTahfidz`) + cetak/rekap Sertifikat Kelulusan Juz, endpoint API `portal-wali`, dan feature tests (`php artisan test`). |
 
 ---
 
-## 7. Poin Evaluasi & Pertanyaan Keputusan Bersama
+## 7. Keputusan Final & Pengaturan Fleksibel (Terkunci)
 
-Sebelum fase eksekusi dimulai, mohon konfirmasi beberapa poin aturan bisnis berikut agar desain benar-benar presisi:
+Seluruh poin aturan bisnis telah disepakati bersama berdasarkan dokumen Google Sheet serta parameter yang dibuat fleksibel melalui **Menu Pengaturan Tahfidz** (`/tahfidz/pengaturan`, sepola dengan `pengaturan_lembagas` pada Raport Akademik):
 
-1. **Rumus Nilai Akhir & Predikat Mustawa 1 (Tahsin)**:
-   - Apakah 3 komponen nilai Tahsin (**Bacaan Halaman Acak**, **Halaman Talaqqi**, **Lainnya/Materi/Hafalan**) memiliki bobot **rata-rata sama besar (1/3 masing-masing)**, atau ada bobot khusus (misal Acak 40%, Talaqqi 40%, Lainnya 20%)?
-   - Apakah ada **KKM / Batas Lulus** tertentu untuk naik dari Mustawa 1 ke Mustawa 2 (misal KKM `70` atau `75`)?
-2. **Rumus Nilai Akhir Mustawa 2–6 (Tahfizh)**:
-   - Pada tab `PTM/PAM`, terlihat `Nilai Akhir = (Rata-rata Tasmi' + Rata-rata Munaqosyah) / 2` (50% : 50%). Apakah aturan yang sama berlaku untuk **Nilai Akhir per Juz** dan **Nilai Akhir Raport Semesteran**?
-   - Apakah **Kehadiran Halaqah** (`A/B/C/D`) dan **Setoran Harian** ikut masuk bobot nilai akhir raport, atau ditampilkan sebagai komponen tersendiri di lembar raport?
-3. **Periode Kehadiran Halaqah**:
-   - Di Google Sheet tertulis *Triwulan 1 Sem Ganjil (Juli, Agustus, September)*. Di sistem e-rapor semesteran, apakah kolom kehadiran halaqah sebaiknya fleksibel **per bulan dalam semester** (Ganjil: Jul–Des, Genap: Jan–Jun) atau tetap per **Triwulan (3 bulan)**?
-4. **Santri Kelas `13` (Pengabdian) & Status Khatam `30 Juz` (`-`)**:
-   - Di Google Sheet terdapat santri kelas `13` dan Mustawa `-` (30 Juz). Apakah santri kelas `13` ini nantinya dimasukkan ke tabel `santris` (dengan jenjang/status khusus, mis. `pengabdian`/`takhassus`), atau hanya santri aktif Wustha (7–9) & Ulya (10–12) yang masuk E-Rapor Tahfidz?
-5. **Format Cetak Raport Tahfidz**:
-   - Apakah Raport Tahfidz dicetak sebagai **dokumen tersendiri** (1–2 lembar A4 khusus Tahfidz/Tahsin dengan kop Ma'had & tanda tangan Muhaffizh + Mudir + Wali), dan apakah perlu mengadopsi layout tertentu (jika ada contoh/template PDF/Word raport tahfidz eksisting)?
+| No | Aspek Aturan Bisnis | Keputusan Final yang Disepakati | Fleksibilitas via Menu Pengaturan |
+| :-: | :--- | :--- | :--- |
+| 1 | **Penilaian Mustawa 1 (Tahsin)** | Memuat 4 kategori khusus: *Nilai Bacaan Halaman Acak*, *Nilai Halaman Talaqqi*, *Nilai Lainnya (Materi/Hafalan)*, dan *Catatan*. | Mode hitung (`rata_rata` 1/3 setara vs `bobot_persen` kustom total 100%) dan **KKM Tahsin** (`kkm_tahsin_default`) dapat diatur langsung dari Menu Pengaturan Tahfidz. |
+| 2 | **Rumus Nilai Akhir Mustawa 2–6 (Tahfizh)** | Default **`50% Tasmi' + 50% Munaqosyah`** dengan pembulatan `round_integer` mengikuti tab `PTM BANIN` & `PAM BANIN`. Setoran harian & kehadiran halaqah tidak masuk hitungan nilai ujian. | Bobot Tasmi'/Munaqosyah, mode pembulatan (`round_integer` / `decimal_2`), KKM default, serta override KKM per Mustawa (`tahfidz_mustawas.kkm_default`) dapat diubah di UI. |
+| 3 | **Kehadiran Halaqah Bulanan (Raport)** | **Masuk ke Raport Tahfidz saja** (tidak memengaruhi raport akademik maupun rumus nilai akhir ujian), dicatat **per bulan dalam 1 semester** (Ganjil: Jul–Des; Genap: Jan–Jun) berskala `A/B/C/D/-`. | Default mode `semester` (6 bulan penuh); bila sewaktu-waktu diperlukan mode `triwulan` (3 bulan) atau bulan aktif kustom, admin dapat menggantinya di Menu Pengaturan Tahfidz. |
+| 3b | **Absensi Harian Halaqah (Negative Attendance) & Fallback Impor Excel** | Pencatatan dilakukan **multi-sesi** (default `Ba'da Subuh` & `Ba'da Ashar`) oleh pengampu dengan asumsi **semua santri Hadir**, hanya menandai `Sakit`/`Izin`/`Alpa`/`Terlambat` (`Terlambat` tetap dihitung hadir secara default). Pada akun Admin halaman hanya menampilkan **rekap** serta fitur **impor Excel rekap** untuk meng-cover jika pengampu lupa mengisi atau di lapangan masih memakai absensi manual. | Daftar sesi harian, aturan perhitungan `Terlambat`, serta ambang persentase & batas Alpa untuk konversi otomatis predikat `A/B/C/D` seluruhnya dapat dikonfigurasi di Tab *Absensi & Kehadiran* pada Menu Pengaturan Tahfidz. |
+| 4 | **Santri Kelas `13` & Status Khatam `30 Juz` (`-`)** | **Santri Kelas `13` = Santri Pengabdian**. Data mereka disimpan di `santris` (`jenjang_aktif = 'pengabdian'`, `tingkat_kelas_aktif = 13`) agar tetap tercatat di halaqah, setoran, sertifikat, dan Raport Tahfidz tanpa masuk raport akademik Wustha/Ulya. | Tersedia toggle `sertakan_kelas_13_dan_khatam` di Menu Pengaturan Tahfidz. |
+| 5 | **Format Cetak Raport & Sertifikat Kelulusan Juz** | Raport Tahfidz/Tahsin dicetak **terpisah dari raport akademik**, menggunakan layout A4 Portrait bergaya [PrintRaport.jsx](file:///D:/Project/mafatih/akademik/resources/js/Pages/Rapor/Cetak/PrintRaport.jsx) (2 varian isi: Tahsin M1 vs Tahfizh M2–M6). Sertifikat Kelulusan Juz (`PTM` 3 Juz & `PAM` 6 Juz) dikelola di modul Sertifikasi. | Judul raport, pemilihan penandatangan (Muhaffizh, Koordinator Tahfidz opsional, Mudir, Orang Tua/Wali), serta toggle blok konten cetakan dapat diatur di Menu Pengaturan Tahfidz. |

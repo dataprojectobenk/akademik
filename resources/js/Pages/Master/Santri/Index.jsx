@@ -31,6 +31,7 @@ const EMPTY_SANTRI_FORM = {
     alamat: '',
     status_santri: 'aktif',
     kelas_id: '',
+    jenjang_aktif: '',
     nama_ayah: '',
     profesi_ayah: '',
     alamat_ayah: '',
@@ -145,7 +146,8 @@ export default function SantriIndex({
             pendidikan_sebelumnya: santri.pendidikan_sebelumnya ?? '',
             alamat: santri.alamat ?? '',
             status_santri: santri.status_santri ?? 'aktif',
-            kelas_id: santri.kelas_id ? String(santri.kelas_id) : '',
+            kelas_id: santri.jenjang_aktif === 'pengabdian' ? '__pengabdian__' : (santri.kelas_id ? String(santri.kelas_id) : ''),
+            jenjang_aktif: santri.jenjang_aktif ?? '',
             nama_ayah: santri.orang_tua?.nama_ayah ?? '',
             profesi_ayah: santri.orang_tua?.profesi_ayah ?? '',
             alamat_ayah: santri.orang_tua?.alamat_ayah ?? '',
@@ -162,6 +164,13 @@ export default function SantriIndex({
 
     const handleSaveSantri = (e) => {
         e.preventDefault();
+        const isPengabdian = form.data.kelas_id === '__pengabdian__';
+        form.transform((data) => ({
+            ...data,
+            kelas_id: isPengabdian ? '' : data.kelas_id,
+            jenjang_aktif: isPengabdian ? 'pengabdian' : '',
+            tingkat_kelas_aktif: isPengabdian ? 13 : '',
+        }));
         const options = {
             onSuccess: () => setFormOpen(false),
             onError: (errors) => scrollToFirstFormError(errors, santriFormRef, SANTRI_FIELD_IDS),
@@ -535,6 +544,10 @@ export default function SantriIndex({
                                                             <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-800 dark:bg-gray-800 dark:text-gray-200">
                                                                 {santri.nama_kelas}
                                                             </span>
+                                                        ) : santri.jenjang_aktif === 'pengabdian' ? (
+                                                            <span className="inline-flex items-center rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                                                Pengabdian (13)
+                                                            </span>
                                                         ) : (
                                                             <span className="text-slate-400 dark:text-gray-500">-</span>
                                                         )}
@@ -776,7 +789,7 @@ export default function SantriIndex({
                             </div>
                             <div className="sm:col-span-2">
                                 <label htmlFor="sf-kelas" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                                    Kelas {form.data.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'} (7–12)
+                                    Kelas {form.data.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'} (7–12) / Pengabdian (13)
                                 </label>
                                 <select
                                     id="sf-kelas"
@@ -786,6 +799,7 @@ export default function SantriIndex({
                                     className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.kelas_id))}`}
                                 >
                                     <option value="">-- Belum ditempatkan --</option>
+                                    <option value="__pengabdian__">Santri Pengabdian (Kelas 13)</option>
                                     {kelasOptions
                                         .filter((k) => !k.jenis_kelamin || k.jenis_kelamin === form.data.jenis_kelamin)
                                         .map((k) => (

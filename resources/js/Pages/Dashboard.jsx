@@ -10,6 +10,8 @@ const ROLE_LABELS = {
     wali_kelas: 'Wali Kelas',
     ustadz: 'Ustadz Pengajar',
     musyrif: 'Musyrif Asrama',
+    pengampu_tahfidz: 'Pengampu Tahfidz',
+    pj_tahfidz: 'PJ Tahfidz',
 };
 
 const STATUS_LABEL_MAP = {
