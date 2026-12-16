@@ -77,6 +77,16 @@ class User extends Authenticatable
         return $this->hasMany(Ekstrakurikuler::class, 'pembina_id');
     }
 
+    public function tahfidzHalaqahs(): HasMany
+    {
+        return $this->hasMany(TahfidzHalaqah::class, 'muhaffizh_id');
+    }
+
+    public function tahfidzRaports(): HasMany
+    {
+        return $this->hasMany(TahfidzRaport::class, 'muhaffizh_id');
+    }
+
     public function jabatanMaster(): BelongsTo
     {
         return $this->belongsTo(Jabatan::class, 'jabatan', 'kode');

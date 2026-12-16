@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             AspekSikapPerilakuSeeder::class,
             MataPelajaranSeeder::class,
             KurikulumAwalSeeder::class,
+            TahfidzMustawaSeeder::class,
         ]);
     }
 }

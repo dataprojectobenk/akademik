@@ -43,4 +43,14 @@ class Semester extends Model
     {
         return $this->hasMany(Raport::class);
     }
+
+    public function tahfidzSetorans(): HasMany
+    {
+        return $this->hasMany(TahfidzSetoran::class);
+    }
+
+    public function tahfidzRaports(): HasMany
+    {
+        return $this->hasMany(TahfidzRaport::class);
+    }
 }

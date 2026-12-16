@@ -56,4 +56,29 @@ class Santri extends Model
     {
         return $this->hasMany(Raport::class);
     }
+
+    public function tahfidzProfil(): HasOne
+    {
+        return $this->hasOne(TahfidzProfil::class);
+    }
+
+    public function tahfidzHalaqahSantris(): HasMany
+    {
+        return $this->hasMany(TahfidzHalaqahSantri::class);
+    }
+
+    public function tahfidzSetorans(): HasMany
+    {
+        return $this->hasMany(TahfidzSetoran::class);
+    }
+
+    public function tahfidzSertifikats(): HasMany
+    {
+        return $this->hasMany(TahfidzSertifikat::class);
+    }
+
+    public function tahfidzRaports(): HasMany
+    {
+        return $this->hasMany(TahfidzRaport::class);
+    }
 }

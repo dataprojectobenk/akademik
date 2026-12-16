@@ -27,4 +27,9 @@ class TahunAjaran extends Model
     {
         return $this->hasMany(Kelas::class);
     }
+
+    public function tahfidzHalaqahs(): HasMany
+    {
+        return $this->hasMany(TahfidzHalaqah::class);
+    }
 }

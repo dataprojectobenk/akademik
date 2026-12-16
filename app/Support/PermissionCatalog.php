@@ -122,6 +122,31 @@ class PermissionCatalog
                     ],
                 ],
             ],
+            [
+                'group' => "Tahfidz, Tahsin & E-Rapor Qur'an",
+                'items' => [
+                    [
+                        'key' => 'tahfidz.halaqah.manage',
+                        'label' => 'Kelola Master Mustawa & Halaqah',
+                        'description' => 'Mengatur Mustawa, Halaqah Banin/Banat, Muhaffizh/Musyrifah, dan migrasi Excel.',
+                    ],
+                    [
+                        'key' => 'tahfidz.setoran',
+                        'label' => "Mutaba'ah Setoran Harian",
+                        'description' => 'Mencatat dan mengelola setoran Ziyadah, Dauriyyah, dan Itqoniyyah.',
+                    ],
+                    [
+                        'key' => 'tahfidz.nilai',
+                        'label' => 'Penilaian Tahsin, Juz & PTM/PAM',
+                        'description' => "Mengisi nilai Mustawa 1 (Tahsin), Tasmi'/Munaqosyah juz, PTM/PAM, dan kehadiran halaqah.",
+                    ],
+                    [
+                        'key' => 'tahfidz.cetak',
+                        'label' => 'Verifikasi & Cetak Raport Tahfidz',
+                        'description' => 'Memfinalisasi, menerbitkan, dan mencetak E-Rapor Tahfidz/Tahsin.',
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -179,6 +204,7 @@ class PermissionCatalog
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
+                    'tahfidz.cetak',
                 ],
                 'is_system' => true,
                 'urutan' => 2,
@@ -212,6 +238,8 @@ class PermissionCatalog
                     'rapor.nilai',
                     'rapor.minat',
                     'pesantren.sarpras',
+                    'tahfidz.setoran',
+                    'tahfidz.nilai',
                 ],
                 'is_system' => true,
                 'urutan' => 4,
@@ -225,6 +253,9 @@ class PermissionCatalog
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
+                    'tahfidz.setoran',
+                    'tahfidz.nilai',
+                    'tahfidz.cetak',
                 ],
                 'is_system' => true,
                 'urutan' => 5,

@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Tahfidz\PredikatKehadiranHalaqah;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'tahfidz_raport_id',
+    'bulan',
+    'tahun',
+    'predikat',
+    'catatan',
+    'updated_by',
+])]
+class TahfidzRaportKehadiran extends Model
+{
+    protected $table = 'tahfidz_raport_kehadirans';
+
+    protected function casts(): array
+    {
+        return [
+            'bulan' => 'integer',
+            'tahun' => 'integer',
+            'predikat' => PredikatKehadiranHalaqah::class,
+        ];
+    }
+
+    public function raport(): BelongsTo
+    {
+        return $this->belongsTo(TahfidzRaport::class, 'tahfidz_raport_id');
+    }
+
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+}
