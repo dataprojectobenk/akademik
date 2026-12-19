@@ -209,4 +209,145 @@ class TahfidzStage3Test extends TestCase
                 ->predikat
         );
     }
+
+    public function test_edge_cases_tahun_ajaran_mismatch_range_validation_and_locked_raport(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $tahunAjaranAktif = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semesterAktif = Semester::where('is_active', true)->firstOrFail();
+        $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
+
+        $tahunAjaranLain = TahunAjaran::create([
+            'tahun_mulai' => 2028,
+            'tahun_selesai' => 2029,
+            'nama' => '2028 - 2029',
+            'is_active' => false,
+        ]);
+
+        $santri = Santri::create([
+            'nis' => '2608599',
+            'nama_lengkap' => 'Santri Edge Case',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 8,
+        ]);
+
+        TahfidzProfil::create([
+            'santri_id' => $santri->id,
+            'mustawa_aktif_id' => $m2->id,
+            'total_hafalan_juz' => 3.0,
+            'juz_saat_ini' => 3,
+        ]);
+
+        $halaqahAktif = TahfidzHalaqah::create([
+            'tahun_ajaran_id' => $tahunAjaranAktif->id,
+            'mustawa_id' => $m2->id,
+            'nama_halaqah' => 'Halaqah Aktif',
+            'jenis_kelamin' => 'L',
+            'muhaffizh_id' => $admin->id,
+        ]);
+
+        $halaqahLain = TahfidzHalaqah::create([
+            'tahun_ajaran_id' => $tahunAjaranLain->id,
+            'mustawa_id' => $m2->id,
+            'nama_halaqah' => 'Halaqah Tahun Lain',
+            'jenis_kelamin' => 'L',
+            'muhaffizh_id' => $admin->id,
+        ]);
+
+        TahfidzHalaqahSantri::create([
+            'tahun_ajaran_id' => $tahunAjaranAktif->id,
+            'halaqah_id' => $halaqahAktif->id,
+            'santri_id' => $santri->id,
+        ]);
+
+        // 1. Mismatched tahun_ajaran between semester_id and halaqah_id is rejected
+        $this->actingAs($admin, 'web')
+            ->post('/tahfidz/setoran', [
+                'semester_id' => $semesterAktif->id,
+                'halaqah_id' => $halaqahLain->id,
+                'santri_id' => $santri->id,
+                'tanggal_setor' => '2025-08-22',
+                'jenis_setoran' => 'ziyadah',
+                'jumlah_halaman' => 2,
+            ])
+            ->assertSessionHasErrors('halaqah_id');
+
+        $this->actingAs($admin, 'web')
+            ->put("/tahfidz/setoran/{$halaqahLain->id}/kehadiran", [
+                'semester_id' => $semesterAktif->id,
+                'entries' => [
+                    ['santri_id' => $santri->id, 'bulan' => 7, 'tahun' => 2025, 'predikat' => 'A'],
+                ],
+            ])
+            ->assertSessionHasErrors('halaqah_id');
+
+        // 2. Filling juz_sampai / halaman_sampai without mulai returns clear error on mulai
+        $this->actingAs($admin, 'web')
+            ->post('/tahfidz/setoran', [
+                'semester_id' => $semesterAktif->id,
+                'halaqah_id' => $halaqahAktif->id,
+                'santri_id' => $santri->id,
+                'tanggal_setor' => '2025-08-22',
+                'jenis_setoran' => 'ziyadah',
+                'juz_sampai' => 4,
+                'halaman_sampai' => 65,
+                'jumlah_halaman' => 2,
+            ])
+            ->assertSessionHasErrors(['juz_mulai', 'halaman_mulai']);
+
+        // 3. Create Ziyadah then delete it -> halaman_saat_ini resets to null, imported juz_saat_ini remains intact
+        $this->actingAs($admin, 'web')
+            ->post('/tahfidz/setoran', [
+                'semester_id' => $semesterAktif->id,
+                'halaqah_id' => $halaqahAktif->id,
+                'santri_id' => $santri->id,
+                'tanggal_setor' => '2025-08-22',
+                'jenis_setoran' => 'ziyadah',
+                'juz_mulai' => 4,
+                'halaman_mulai' => 61,
+                'halaman_sampai' => 62,
+                'predikat' => 'Mumtaz',
+            ])
+            ->assertRedirect();
+
+        $setoran = TahfidzSetoran::where('santri_id', $santri->id)->firstOrFail();
+        $this->assertSame(62, TahfidzProfil::where('santri_id', $santri->id)->firstOrFail()->halaman_saat_ini);
+
+        $this->actingAs($admin, 'web')
+            ->delete("/tahfidz/setoran/{$setoran->id}")
+            ->assertRedirect();
+
+        $profilAfterDelete = TahfidzProfil::where('santri_id', $santri->id)->firstOrFail();
+        $this->assertNull($profilAfterDelete->halaman_saat_ini);
+        $this->assertSame(4, $profilAfterDelete->juz_saat_ini);
+
+        // 4. Finalized/published raport blocks setoran mutations & kehadiran edits
+        $raport = TahfidzRaport::where('semester_id', $semesterAktif->id)
+            ->where('santri_id', $santri->id)
+            ->firstOrFail();
+        $raport->update(['status' => 'final']);
+
+        $this->actingAs($admin, 'web')
+            ->post('/tahfidz/setoran', [
+                'semester_id' => $semesterAktif->id,
+                'halaqah_id' => $halaqahAktif->id,
+                'santri_id' => $santri->id,
+                'tanggal_setor' => '2025-08-23',
+                'jenis_setoran' => 'ziyadah',
+                'jumlah_halaman' => 1,
+            ])
+            ->assertSessionHasErrors('santri_id');
+
+        $this->actingAs($admin, 'web')
+            ->put("/tahfidz/setoran/{$halaqahAktif->id}/kehadiran", [
+                'semester_id' => $semesterAktif->id,
+                'entries' => [
+                    ['santri_id' => $santri->id, 'bulan' => 7, 'tahun' => 2025, 'predikat' => 'A'],
+                ],
+            ])
+            ->assertSessionHas('error');
+    }
 }

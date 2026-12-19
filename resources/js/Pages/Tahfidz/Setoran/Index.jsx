@@ -30,7 +30,13 @@ const SETORAN_FIELD_IDS = {
     santri_id: 'st-santri',
     tanggal_setor: 'st-tgl',
     jenis_setoran: 'st-jenis',
+    juz_mulai: 'st-juz-mulai',
+    juz_sampai: 'st-juz-sampai',
+    halaman_mulai: 'st-hal-mulai',
+    halaman_sampai: 'st-hal-sampai',
     jumlah_halaman: 'st-jml',
+    predikat: 'st-predikat',
+    catatan_kendala: 'st-catatan',
 };
 
 function readCookie(name) {
@@ -93,6 +99,10 @@ export default function TahfidzSetoranIndex({
     const [savingKehadiran, setSavingKehadiran] = useState(false);
 
     useEffect(() => {
+        setActiveTab(initialTab);
+    }, [initialTab]);
+
+    useEffect(() => {
         const map = {};
         kehadiranRows.forEach((row) => {
             map[row.santri_id] = { ...row.values };
@@ -118,7 +128,9 @@ export default function TahfidzSetoranIndex({
     });
 
     const navigateFilters = (overrides = {}) => {
+        const targetTab = overrides.tab ?? activeTab;
         const params = {
+            tab: targetTab !== 'log' ? targetTab : '',
             semester_id: overrides.semester_id ?? selectedSemester?.id ?? '',
             halaqah_id: overrides.halaqah_id ?? activeHalaqah?.id ?? '',
             jenis_setoran: overrides.jenis_setoran ?? jenisFilter,
@@ -222,6 +234,10 @@ export default function TahfidzSetoranIndex({
     const fillAllKehadiranA = () => {
         const next = {};
         kehadiranRows.forEach((row) => {
+            if (row.is_raport_locked) {
+                next[row.santri_id] = { ...(gridValues[row.santri_id] ?? {}) };
+                return;
+            }
             const vals = {};
             bulanHeaders.forEach((bh) => {
                 const key = `${bh.tahun}-${bh.bulan}`;
@@ -236,6 +252,7 @@ export default function TahfidzSetoranIndex({
         if (!activeHalaqah || !selectedSemester) return;
         const entries = [];
         kehadiranRows.forEach((row) => {
+            if (row.is_raport_locked) return;
             bulanHeaders.forEach((bh) => {
                 const key = `${bh.tahun}-${bh.bulan}`;
                 entries.push({
@@ -246,6 +263,7 @@ export default function TahfidzSetoranIndex({
                 });
             });
         });
+        if (entries.length === 0) return;
 
         router.put(
             appUrl(`/tahfidz/setoran/${activeHalaqah.id}/kehadiran`),
@@ -343,12 +361,13 @@ export default function TahfidzSetoranIndex({
                 user={user}
                 periodeLabel={periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum diatur'}
             >
-                <div className="mx-auto max-w-7xl space-y-4">
+                <div className="mx-auto max-w-7xl space-y-2.5 sm:space-y-4">
                     {/* Header */}
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
-                                Mutaba&apos;ah Setoran &amp; Kehadiran Halaqah
+                            <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                                <span className="sm:hidden">Setoran &amp; Kehadiran</span>
+                                <span className="hidden sm:inline">Mutaba&apos;ah Setoran &amp; Kehadiran Halaqah</span>
                             </h1>
                             <p className="mt-0.5 hidden text-xs text-slate-500 sm:block dark:text-gray-400">
                                 Pencatatan harian Ziyadah, Dauriyyah, Itqoniyyah serta rekap kehadiran halaqah per bulan.
@@ -360,24 +379,24 @@ export default function TahfidzSetoranIndex({
                                 type="button"
                                 onClick={openCreateModal}
                                 disabled={rekapSantris.length === 0}
-                                className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-[#059669] px-3.5 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#047857] disabled:opacity-50"
+                                className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-[#059669] px-3 text-[11px] font-semibold whitespace-nowrap text-white hover:bg-[#047857] disabled:opacity-50 sm:h-9 sm:px-3.5 sm:text-xs"
                             >
-                                + Catat Setoran
+                                + Setoran
                             </button>
                         )}
                     </div>
 
                     {/* Period & Halaqah Selector */}
-                    <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">
+                        <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                             <div>
-                                <label className="block text-[11px] font-medium text-slate-500 dark:text-gray-400">
+                                <label className="block text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
                                     Periode Semester
                                 </label>
                                 <select
                                     value={selectedSemester?.id ? String(selectedSemester.id) : ''}
                                     onChange={(e) => navigateFilters({ semester_id: e.target.value, halaqah_id: '' })}
-                                    className="mt-1 h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    className="mt-0.5 h-8 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-800 sm:mt-1 sm:h-9 sm:px-2.5 sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                 >
                                     {semesters.map((s) => (
                                         <option key={s.id} value={String(s.id)}>
@@ -388,13 +407,13 @@ export default function TahfidzSetoranIndex({
                             </div>
 
                             <div>
-                                <label className="block text-[11px] font-medium text-slate-500 dark:text-gray-400">
+                                <label className="block text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
                                     Kelompok Halaqah
                                 </label>
                                 <select
                                     value={activeHalaqah?.id ? String(activeHalaqah.id) : ''}
                                     onChange={(e) => navigateFilters({ halaqah_id: e.target.value })}
-                                    className="mt-1 h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    className="mt-0.5 h-8 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-800 sm:mt-1 sm:h-9 sm:px-2.5 sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                 >
                                     {halaqahOptions.length === 0 ? (
                                         <option value="">-- Belum ada halaqah yang dibina --</option>
@@ -410,67 +429,80 @@ export default function TahfidzSetoranIndex({
                         </div>
 
                         {activeHalaqah && (
-                            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-gray-400">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500 sm:mt-2 sm:gap-2 sm:text-[11px] dark:text-gray-400">
                                 <span className="font-medium text-slate-700 dark:text-gray-200">{activeHalaqah.mustawa_nama}</span>
                                 <span>·</span>
                                 <span>{activeHalaqah.gender_label}</span>
                                 <span>·</span>
-                                <span>Pembimbing: {activeHalaqah.muhaffizh_nama}</span>
+                                <span>{activeHalaqah.muhaffizh_nama}</span>
                                 {selectedSemester?.is_locked && (
-                                    <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                                        Semester Terkunci
+                                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                        Terkunci
                                     </span>
                                 )}
                             </div>
                         )}
                     </div>
 
-                    {/* KPI Strip */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Frekuensi Setoran</div>
-                            <div className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-white">
+                    {/* KPI Strip (1 baris 4 kolom ringkas di mobile) */}
+                    <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+                        <div className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-center sm:p-3 sm:text-left dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Setoran</span>
+                                <span className="hidden sm:inline">Frekuensi Setoran</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-base font-bold text-slate-900 sm:mt-1 sm:text-xl dark:text-white">
                                 {stats.total_setoran ?? 0}
                             </div>
                         </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Ziyadah (Halaman)</div>
-                            <div className="mt-1 font-mono text-xl font-bold text-emerald-600">
+                        <div className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-center sm:p-3 sm:text-left dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Ziyadah</span>
+                                <span className="hidden sm:inline">Ziyadah (Halaman)</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-base font-bold text-emerald-600 sm:mt-1 sm:text-xl">
                                 {stats.total_ziyadah ?? 0}
                             </div>
                         </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Dauriyyah (Halaman)</div>
-                            <div className="mt-1 font-mono text-xl font-bold text-sky-600">
+                        <div className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-center sm:p-3 sm:text-left dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Dauriyyah</span>
+                                <span className="hidden sm:inline">Dauriyyah (Halaman)</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-base font-bold text-sky-600 sm:mt-1 sm:text-xl">
                                 {stats.total_dauriyyah ?? 0}
                             </div>
                         </div>
-                        <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Itqoniyyah (Halaman)</div>
-                            <div className="mt-1 font-mono text-xl font-bold text-amber-600">
+                        <div className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-center sm:p-3 sm:text-left dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Itqoniyyah</span>
+                                <span className="hidden sm:inline">Itqoniyyah (Halaman)</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-base font-bold text-amber-600 sm:mt-1 sm:text-xl">
                                 {stats.total_itqoniyyah ?? 0}
                             </div>
                         </div>
                     </div>
 
                     {/* Tabs */}
-                    <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 dark:border-gray-800">
+                    <div className="grid grid-cols-3 border-b border-slate-200 sm:flex sm:items-center sm:gap-1 dark:border-gray-800">
                         {[
-                            ['log', 'Log Setoran Harian'],
-                            ['rekap', "Rekap Mutaba'ah Santri"],
-                            ['kehadiran', 'Kehadiran Halaqah'],
-                        ].map(([key, label]) => (
+                            ['log', 'Log', 'Log Setoran Harian'],
+                            ['rekap', 'Rekap', "Rekap Mutaba'ah Santri"],
+                            ['kehadiran', 'Kehadiran', 'Kehadiran Halaqah'],
+                        ].map(([key, shortLabel, fullLabel]) => (
                             <button
                                 key={key}
                                 type="button"
                                 onClick={() => setActiveTab(key)}
-                                className={`border-b-2 px-3 py-2 text-xs font-semibold whitespace-nowrap ${
+                                className={`border-b-2 px-2 py-2 text-center text-xs font-semibold whitespace-nowrap sm:px-3 sm:text-left ${
                                     activeTab === key
                                         ? 'border-[#059669] text-[#059669]'
                                         : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-gray-400'
                                 }`}
                             >
-                                {label}
+                                <span className="sm:hidden">{shortLabel}</span>
+                                <span className="hidden sm:inline">{fullLabel}</span>
                             </button>
                         ))}
                     </div>
@@ -480,9 +512,9 @@ export default function TahfidzSetoranIndex({
                             Belum ada halaqah aktif yang tersedia untuk akun Anda pada periode ini.
                         </div>
                     ) : activeTab === 'log' ? (
-                        <div className="space-y-3">
+                        <div className="space-y-2.5 sm:space-y-3">
                             {/* Filter Log */}
-                            <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-center dark:border-[#1F2937] dark:bg-[#111827]">
+                            <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:items-center dark:border-[#1F2937] dark:bg-[#111827]">
                                 <div className="sm:col-span-3">
                                     <select
                                         aria-label="Filter jenis setoran"
@@ -491,9 +523,9 @@ export default function TahfidzSetoranIndex({
                                             setJenisFilter(e.target.value);
                                             navigateFilters({ jenis_setoran: e.target.value });
                                         }}
-                                        className="h-8 w-full min-w-0 rounded border border-slate-200 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                        className="h-8 w-full min-w-0 rounded border border-slate-200 bg-white px-2 text-[11px] sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                     >
-                                        <option value="all">Semua Jenis Setoran</option>
+                                        <option value="all">Semua Jenis</option>
                                         <option value="ziyadah">Ziyadah</option>
                                         <option value="dauriyyah">Dauriyyah</option>
                                         <option value="itqoniyyah">Itqoniyyah</option>
@@ -508,10 +540,10 @@ export default function TahfidzSetoranIndex({
                                             setTanggalFilter(e.target.value);
                                             navigateFilters({ tanggal: e.target.value });
                                         }}
-                                        className="h-8 w-full min-w-0 rounded border border-slate-200 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                        className="h-8 w-full min-w-0 rounded border border-slate-200 bg-white px-2 text-[11px] sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                     />
                                 </div>
-                                <div className="flex gap-2 sm:col-span-6">
+                                <div className="col-span-2 flex gap-1.5 sm:col-span-6">
                                     <input
                                         type="search"
                                         placeholder="Cari nama atau NIS santri..."
@@ -535,94 +567,172 @@ export default function TahfidzSetoranIndex({
                                 </div>
                             </div>
 
-                            {/* Table Log */}
+                            {/* Log List / Table */}
                             {setorList.length === 0 ? (
                                 <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-400">
                                     Belum ada catatan setoran pada filter ini.
                                 </div>
                             ) : (
-                                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full text-left text-xs">
-                                            <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-[#0B0F17] dark:text-gray-400">
-                                                <tr className="border-b border-slate-200 dark:border-gray-800">
-                                                    <th className="px-3.5 py-2.5">Tanggal</th>
-                                                    <th className="px-3.5 py-2.5">Santri / NIS</th>
-                                                    <th className="px-3.5 py-2.5">Jenis</th>
-                                                    <th className="px-3.5 py-2.5">Juz &amp; Halaman</th>
-                                                    <th className="px-3.5 py-2.5 text-center">Hal</th>
-                                                    <th className="px-3.5 py-2.5">Predikat</th>
-                                                    <th className="px-3.5 py-2.5">Catatan / Kendala</th>
-                                                    {canEdit && <th className="px-3.5 py-2.5 text-right">Aksi</th>}
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
-                                                {setorList.map((row) => (
-                                                    <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/30">
-                                                        <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-slate-600 dark:text-gray-300">
-                                                            {row.tanggal_setor}
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5">
-                                                            <div className="font-semibold text-slate-900 dark:text-white">
-                                                                {row.santri_nama}
-                                                            </div>
-                                                            <div className="font-mono text-[10px] text-slate-400">
-                                                                NIS {row.santri_nis}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 whitespace-nowrap">
-                                                            <span
-                                                                className={`inline-flex rounded border px-2 py-0.5 text-[10px] font-semibold ${
-                                                                    JENIS_BADGE[row.jenis_setoran] ?? JENIS_BADGE.ziyadah
-                                                                }`}
-                                                            >
-                                                                {row.jenis_label}
+                                <>
+                                    {/* Mobile Cards (< md) */}
+                                    <div className="space-y-2 md:hidden">
+                                        {setorList.map((row) => (
+                                            <div key={row.id} className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-[#1F2937] dark:bg-[#111827]">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                                            {row.santri_nama}
+                                                        </div>
+                                                        <div className="font-mono text-[10px] text-slate-400">
+                                                            NIS {row.santri_nis} · {row.tanggal_setor}
+                                                        </div>
+                                                    </div>
+                                                    <span
+                                                        className={`inline-flex shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                                            JENIS_BADGE[row.jenis_setoran] ?? JENIS_BADGE.ziyadah
+                                                        }`}
+                                                    >
+                                                        {row.jenis_label}
+                                                    </span>
+                                                </div>
+
+                                                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                                    <div className="font-mono text-slate-700 dark:text-gray-200">
+                                                        Juz {row.juz || '-'} · Hal {row.no_halaman || '-'} ({row.jumlah_halaman} hal)
+                                                    </div>
+                                                    {row.predikat && (
+                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-300">
+                                                            {row.predikat}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {row.catatan_kendala && (
+                                                    <div className="mt-1 text-[11px] text-slate-500 dark:text-gray-400">
+                                                        {row.catatan_kendala}
+                                                    </div>
+                                                )}
+
+                                                {canEdit && (
+                                                    <div className="mt-2 flex justify-end gap-1.5 border-t border-slate-100 pt-1.5 dark:border-gray-800">
+                                                        {row.can_edit_row ? (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openEditModal(row)}
+                                                                    className="rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-gray-700 dark:text-gray-200"
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setDeletingSetoran(row)}
+                                                                    className="rounded border border-rose-200 px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400"
+                                                                >
+                                                                    Hapus
+                                                                </button>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-[10px] font-medium text-slate-400">
+                                                                Terkunci
                                                             </span>
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-slate-700 dark:text-gray-200">
-                                                            Juz {row.juz || '-'} · Hal {row.no_halaman || '-'}
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-slate-900 dark:text-white">
-                                                            {row.jumlah_halaman}
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-700 dark:text-gray-200">
-                                                            {row.predikat || '-'}
-                                                        </td>
-                                                        <td className="max-w-52 truncate px-3.5 py-2.5 text-slate-600 dark:text-gray-300">
-                                                            {row.catatan_kendala || '-'}
-                                                        </td>
-                                                        {canEdit && (
-                                                            <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                                                                <div className="inline-flex gap-1.5">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openEditModal(row)}
-                                                                        className="rounded border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-gray-700 dark:text-gray-200"
-                                                                    >
-                                                                        Edit
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setDeletingSetoran(row)}
-                                                                        className="rounded border border-rose-200 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400"
-                                                                    >
-                                                                        Hapus
-                                                                    </button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Desktop Table (>= md) */}
+                                    <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white md:block dark:border-[#1F2937] dark:bg-[#111827]">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left text-xs">
+                                                <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-[#0B0F17] dark:text-gray-400">
+                                                    <tr className="border-b border-slate-200 dark:border-gray-800">
+                                                        <th className="px-3.5 py-2.5">Tanggal</th>
+                                                        <th className="px-3.5 py-2.5">Santri / NIS</th>
+                                                        <th className="px-3.5 py-2.5">Jenis</th>
+                                                        <th className="px-3.5 py-2.5">Juz &amp; Halaman</th>
+                                                        <th className="px-3.5 py-2.5 text-center">Hal</th>
+                                                        <th className="px-3.5 py-2.5">Predikat</th>
+                                                        <th className="px-3.5 py-2.5">Catatan / Kendala</th>
+                                                        {canEdit && <th className="px-3.5 py-2.5 text-right">Aksi</th>}
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+                                                    {setorList.map((row) => (
+                                                        <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/30">
+                                                            <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-slate-600 dark:text-gray-300">
+                                                                {row.tanggal_setor}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5">
+                                                                <div className="font-semibold text-slate-900 dark:text-white">
+                                                                    {row.santri_nama}
+                                                                </div>
+                                                                <div className="font-mono text-[10px] text-slate-400">
+                                                                    NIS {row.santri_nis}
                                                                 </div>
                                                             </td>
-                                                        )}
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
+                                                            <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                                                <span
+                                                                    className={`inline-flex rounded border px-2 py-0.5 text-[10px] font-semibold ${
+                                                                        JENIS_BADGE[row.jenis_setoran] ?? JENIS_BADGE.ziyadah
+                                                                    }`}
+                                                                >
+                                                                    {row.jenis_label}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-slate-700 dark:text-gray-200">
+                                                                Juz {row.juz || '-'} · Hal {row.no_halaman || '-'}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-slate-900 dark:text-white">
+                                                                {row.jumlah_halaman}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-700 dark:text-gray-200">
+                                                                {row.predikat || '-'}
+                                                            </td>
+                                                            <td className="max-w-52 truncate px-3.5 py-2.5 text-slate-600 dark:text-gray-300">
+                                                                {row.catatan_kendala || '-'}
+                                                            </td>
+                                                            {canEdit && (
+                                                                <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                                                                    {row.can_edit_row ? (
+                                                                        <div className="inline-flex gap-1.5">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => openEditModal(row)}
+                                                                                className="rounded border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-gray-700 dark:text-gray-200"
+                                                                            >
+                                                                                Edit
+                                                                            </button>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => setDeletingSetoran(row)}
+                                                                                className="rounded border border-rose-200 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400"
+                                                                            >
+                                                                                Hapus
+                                                                            </button>
+                                                                        </div>
+                                                                    ) : (
+                                                                        <span className="text-[10px] font-medium text-slate-400">
+                                                                            Terkunci
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+                                                            )}
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
                                     </div>
 
                                     {setorans?.last_page > 1 && (
-                                        <div className="flex items-center justify-between border-t border-slate-200 px-3.5 py-2.5 text-[11px] text-slate-500 dark:border-gray-800">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500 dark:border-gray-800 dark:bg-[#111827]">
                                             <span>
                                                 Menampilkan {setorans.from ?? 0}–{setorans.to ?? 0} dari {setorans.total} setoran
                                             </span>
-                                            <div className="flex gap-1">
+                                            <div className="flex flex-wrap gap-1">
                                                 {setorans.links.map((link, idx) => (
                                                     <Link
                                                         key={idx}
@@ -633,7 +743,7 @@ export default function TahfidzSetoranIndex({
                                                                 ? 'bg-[#059669] font-semibold text-white'
                                                                 : link.url
                                                                   ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-gray-300'
-                                                                  : 'text-slate-300 pointer-events-none'
+                                                                  : 'pointer-events-none text-slate-300'
                                                         }`}
                                                         dangerouslySetInnerHTML={{ __html: link.label }}
                                                     />
@@ -641,60 +751,102 @@ export default function TahfidzSetoranIndex({
                                             </div>
                                         </div>
                                     )}
-                                </div>
+                                </>
                             )}
                         </div>
                     ) : activeTab === 'rekap' ? (
-                        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left text-xs">
-                                    <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-[#0B0F17] dark:text-gray-400">
-                                        <tr className="border-b border-slate-200 dark:border-gray-800">
-                                            <th className="hidden w-10 px-3.5 py-2.5 text-center sm:table-cell">No</th>
-                                            <th className="px-3.5 py-2.5">Santri / NIS</th>
-                                            <th className="px-3.5 py-2.5">Kelas</th>
-                                            <th className="px-3.5 py-2.5 text-center">Ziyadah (Hal)</th>
-                                            <th className="px-3.5 py-2.5 text-center">Dauriyyah (Hal)</th>
-                                            <th className="px-3.5 py-2.5 text-center">Itqoniyyah (Hal)</th>
-                                            <th className="px-3.5 py-2.5 text-center">Frekuensi</th>
-                                            <th className="px-3.5 py-2.5 text-center">Posisi Terkini</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
-                                        {rekapSantris.map((r) => (
-                                            <tr key={r.santri_id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/30">
-                                                <td className="hidden px-3.5 py-2.5 text-center font-mono text-slate-400 sm:table-cell">
-                                                    {r.no}
-                                                </td>
-                                                <td className="px-3.5 py-2.5">
-                                                    <div className="font-semibold text-slate-900 dark:text-white">{r.nama_lengkap}</div>
-                                                    <div className="font-mono text-[10px] text-slate-400">NIS {r.nis}</div>
-                                                </td>
-                                                <td className="px-3.5 py-2.5 whitespace-nowrap">
-                                                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-300">
-                                                        {r.kelas_label}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                                                    {r.total_ziyadah}
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-sky-700 dark:text-sky-400">
-                                                    {r.total_dauriyyah}
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-amber-700 dark:text-amber-400">
-                                                    {r.total_itqoniyyah}
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center font-mono text-slate-700 dark:text-gray-200">
-                                                    {r.frekuensi_setoran}x
-                                                </td>
-                                                <td className="px-3.5 py-2.5 text-center font-mono whitespace-nowrap text-slate-600 dark:text-gray-300">
-                                                    {r.juz_saat_ini ? `Juz ${r.juz_saat_ini}` : '-'}
-                                                    {r.halaman_saat_ini ? ` · Hal ${r.halaman_saat_ini}` : ''}
-                                                </td>
+                        <div>
+                            {/* Mobile Cards (< md) */}
+                            <div className="space-y-2 md:hidden">
+                                {rekapSantris.map((r) => (
+                                    <div key={r.santri_id} className="rounded-lg border border-slate-200 bg-white p-2.5 dark:border-[#1F2937] dark:bg-[#111827]">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <div className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                                                    {r.no}. {r.nama_lengkap}
+                                                </div>
+                                                <div className="font-mono text-[10px] text-slate-400">
+                                                    NIS {r.nis} · {r.kelas_label}
+                                                </div>
+                                            </div>
+                                            <span className="shrink-0 font-mono text-[10px] text-slate-500">
+                                                {r.frekuensi_setoran}x setor
+                                            </span>
+                                        </div>
+                                        <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
+                                            <div className="rounded bg-emerald-50/70 px-1.5 py-1 dark:bg-emerald-950/30">
+                                                <div className="text-[9px] text-slate-500">Ziyadah</div>
+                                                <div className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400">{r.total_ziyadah}</div>
+                                            </div>
+                                            <div className="rounded bg-sky-50/70 px-1.5 py-1 dark:bg-sky-950/30">
+                                                <div className="text-[9px] text-slate-500">Dauriyyah</div>
+                                                <div className="font-mono text-xs font-bold text-sky-700 dark:text-sky-400">{r.total_dauriyyah}</div>
+                                            </div>
+                                            <div className="rounded bg-amber-50/70 px-1.5 py-1 dark:bg-amber-950/30">
+                                                <div className="text-[9px] text-slate-500">Itqoniyyah</div>
+                                                <div className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">{r.total_itqoniyyah}</div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-1.5 text-right font-mono text-[10px] text-slate-500 dark:text-gray-400">
+                                            Posisi: {r.juz_saat_ini ? `Juz ${r.juz_saat_ini}` : '-'}
+                                            {r.halaman_saat_ini ? ` · Hal ${r.halaman_saat_ini}` : ''}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Desktop Table (>= md) */}
+                            <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white md:block dark:border-[#1F2937] dark:bg-[#111827]">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-xs">
+                                        <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-[#0B0F17] dark:text-gray-400">
+                                            <tr className="border-b border-slate-200 dark:border-gray-800">
+                                                <th className="hidden w-10 px-3.5 py-2.5 text-center sm:table-cell">No</th>
+                                                <th className="px-3.5 py-2.5">Santri / NIS</th>
+                                                <th className="px-3.5 py-2.5">Kelas</th>
+                                                <th className="px-3.5 py-2.5 text-center">Ziyadah (Hal)</th>
+                                                <th className="px-3.5 py-2.5 text-center">Dauriyyah (Hal)</th>
+                                                <th className="px-3.5 py-2.5 text-center">Itqoniyyah (Hal)</th>
+                                                <th className="px-3.5 py-2.5 text-center">Frekuensi</th>
+                                                <th className="px-3.5 py-2.5 text-center">Posisi Terkini</th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+                                            {rekapSantris.map((r) => (
+                                                <tr key={r.santri_id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/30">
+                                                    <td className="hidden px-3.5 py-2.5 text-center font-mono text-slate-400 sm:table-cell">
+                                                        {r.no}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5">
+                                                        <div className="font-semibold text-slate-900 dark:text-white">{r.nama_lengkap}</div>
+                                                        <div className="font-mono text-[10px] text-slate-400">NIS {r.nis}</div>
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-300">
+                                                            {r.kelas_label}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                                                        {r.total_ziyadah}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-sky-700 dark:text-sky-400">
+                                                        {r.total_dauriyyah}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-amber-700 dark:text-amber-400">
+                                                        {r.total_itqoniyyah}
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-center font-mono text-slate-700 dark:text-gray-200">
+                                                        {r.frekuensi_setoran}x
+                                                    </td>
+                                                    <td className="px-3.5 py-2.5 text-center font-mono whitespace-nowrap text-slate-600 dark:text-gray-300">
+                                                        {r.juz_saat_ini ? `Juz ${r.juz_saat_ini}` : '-'}
+                                                        {r.halaman_saat_ini ? ` · Hal ${r.halaman_saat_ini}` : ''}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     ) : (
@@ -776,18 +928,16 @@ export default function TahfidzSetoranIndex({
                                                 const key = `${bh.tahun}-${bh.bulan}`;
                                                 const val = gridValues[row.santri_id]?.[key] ?? '';
                                                 const meta = row.meta?.[key];
+                                                const metaTooltip = meta?.total_sesi > 0
+                                                    ? `Hadir ${meta.hadir}/${meta.total_sesi} (${Math.round((meta.hadir / meta.total_sesi) * 100)}%) · S:${meta.sakit} I:${meta.izin} A:${meta.alpa} T:${meta.terlambat}`
+                                                    : undefined;
                                                 return (
-                                                    <div key={key} className="flex items-center justify-between gap-1 rounded border border-slate-100 bg-slate-50/70 px-1.5 py-1 dark:border-gray-800 dark:bg-[#0B0F17]">
+                                                    <div key={key} title={metaTooltip} className="flex items-center justify-between gap-1 rounded border border-slate-100 bg-slate-50/70 px-1.5 py-1 dark:border-gray-800 dark:bg-[#0B0F17]">
                                                         <span className="text-[10px] font-medium text-slate-500 dark:text-gray-400">
                                                             {bh.short_label}
-                                                            {meta?.total_sesi ? (
-                                                                <span className="ml-0.5 font-mono text-[9px] text-emerald-600">
-                                                                    ({Math.round((meta.hadir / meta.total_sesi) * 100)}%)
-                                                                </span>
-                                                            ) : null}
                                                         </span>
                                                         <select
-                                                            disabled={!canEdit}
+                                                            disabled={!canEdit || row.is_raport_locked}
                                                             aria-label={`Kehadiran ${row.nama_lengkap} ${bh.label}`}
                                                             value={val}
                                                             onChange={(e) => setKehadiranCell(row.santri_id, key, e.target.value)}
@@ -838,10 +988,14 @@ export default function TahfidzSetoranIndex({
                                                         const key = `${bh.tahun}-${bh.bulan}`;
                                                         const val = gridValues[row.santri_id]?.[key] ?? '';
                                                         const meta = row.meta?.[key];
+                                                        const metaTooltip = meta?.total_sesi > 0
+                                                            ? `Hadir ${meta.hadir}/${meta.total_sesi} (${Math.round((meta.hadir / meta.total_sesi) * 100)}%) · S:${meta.sakit} I:${meta.izin} A:${meta.alpa} T:${meta.terlambat}`
+                                                            : undefined;
                                                         return (
-                                                            <td key={key} className="px-2 py-2 text-center">
+                                                            <td key={key} className="px-2 py-2 text-center align-middle">
                                                                 <select
-                                                                    disabled={!canEdit}
+                                                                    disabled={!canEdit || row.is_raport_locked}
+                                                                    title={metaTooltip}
                                                                     aria-label={`Kehadiran ${row.nama_lengkap} ${bh.label}`}
                                                                     value={val}
                                                                     onChange={(e) => setKehadiranCell(row.santri_id, key, e.target.value)}
@@ -853,11 +1007,6 @@ export default function TahfidzSetoranIndex({
                                                                     <option value="C">C</option>
                                                                     <option value="D">D</option>
                                                                 </select>
-                                                                {meta?.total_sesi > 0 && (
-                                                                    <div className="mt-0.5 font-mono text-[9px] text-slate-400" title={`S:${meta.sakit} I:${meta.izin} A:${meta.alpa} T:${meta.terlambat}`}>
-                                                                        {meta.hadir}/{meta.total_sesi} ({Math.round((meta.hadir / meta.total_sesi) * 100)}%)
-                                                                    </div>
-                                                                )}
                                                             </td>
                                                         );
                                                     })}
@@ -926,63 +1075,72 @@ export default function TahfidzSetoranIndex({
                                 id="st-jenis"
                                 value={form.data.jenis_setoran}
                                 onChange={(e) => form.setData('jenis_setoran', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-3 text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.jenis_setoran))}`}
                             >
                                 <option value="ziyadah">Ziyadah (Hafalan Baru)</option>
                                 <option value="dauriyyah">Dauriyyah (Muraja&apos;ah Rutin)</option>
                                 <option value="itqoniyyah">Itqoniyyah (Pemantapan)</option>
                             </select>
+                            <FieldError message={form.errors.jenis_setoran} />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div>
-                            <label className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Juz Mulai</label>
+                            <label htmlFor="st-juz-mulai" className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Juz Mulai</label>
                             <input
+                                id="st-juz-mulai"
                                 type="number"
                                 min="1"
                                 max="30"
                                 placeholder="1–30"
                                 value={form.data.juz_mulai}
                                 onChange={(e) => form.setData('juz_mulai', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-2.5 font-mono text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.juz_mulai))}`}
                             />
+                            <FieldError message={form.errors.juz_mulai} />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Juz Sampai</label>
+                            <label htmlFor="st-juz-sampai" className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Juz Sampai</label>
                             <input
+                                id="st-juz-sampai"
                                 type="number"
                                 min="1"
                                 max="30"
                                 placeholder="Opsional"
                                 value={form.data.juz_sampai}
                                 onChange={(e) => form.setData('juz_sampai', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-2.5 font-mono text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.juz_sampai))}`}
                             />
+                            <FieldError message={form.errors.juz_sampai} />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Hal. Mulai</label>
+                            <label htmlFor="st-hal-mulai" className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Hal. Mulai</label>
                             <input
+                                id="st-hal-mulai"
                                 type="number"
                                 min="1"
                                 max="604"
                                 placeholder="1–604"
                                 value={form.data.halaman_mulai}
                                 onChange={(e) => handleHalamanRangeChange('halaman_mulai', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-2.5 font-mono text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.halaman_mulai))}`}
                             />
+                            <FieldError message={form.errors.halaman_mulai} />
                         </div>
                         <div>
-                            <label className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Hal. Sampai</label>
+                            <label htmlFor="st-hal-sampai" className="block text-[11px] font-medium text-slate-700 dark:text-gray-300">Hal. Sampai</label>
                             <input
+                                id="st-hal-sampai"
                                 type="number"
                                 min="1"
                                 max="604"
                                 placeholder="Opsional"
                                 value={form.data.halaman_sampai}
                                 onChange={(e) => handleHalamanRangeChange('halaman_sampai', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-2.5 font-mono text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.halaman_sampai))}`}
                             />
+                            <FieldError message={form.errors.halaman_sampai} />
                         </div>
                     </div>
 
@@ -1004,13 +1162,14 @@ export default function TahfidzSetoranIndex({
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                            <label htmlFor="st-predikat" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                                 Predikat
                             </label>
                             <select
+                                id="st-predikat"
                                 value={form.data.predikat}
                                 onChange={(e) => form.setData('predikat', e.target.value)}
-                                className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-3 text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.predikat))}`}
                             >
                                 <option value="">-- Tanpa Predikat --</option>
                                 {PREDIKAT_OPTIONS.map((p) => (
@@ -1019,20 +1178,23 @@ export default function TahfidzSetoranIndex({
                                     </option>
                                 ))}
                             </select>
+                            <FieldError message={form.errors.predikat} />
                         </div>
                     </div>
 
                     <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                        <label htmlFor="st-catatan" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                             Catatan / Kendala Setoran
                         </label>
                         <textarea
+                            id="st-catatan"
                             rows={2}
                             placeholder="Contoh: Perhatikan mad wajib dan ghunnah..."
                             value={form.data.catatan_kendala}
                             onChange={(e) => form.setData('catatan_kendala', e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                            className={`mt-1 w-full rounded-lg border bg-white p-2.5 text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.catatan_kendala))}`}
                         />
+                        <FieldError message={form.errors.catatan_kendala} />
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">

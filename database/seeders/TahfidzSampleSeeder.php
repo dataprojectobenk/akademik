@@ -8,11 +8,16 @@ use App\Models\TahfidzHalaqah;
 use App\Models\TahfidzHalaqahSantri;
 use App\Models\TahfidzMustawa;
 use App\Models\TahfidzProfil;
+use App\Models\TahfidzRaportJuz;
 use App\Models\TahfidzRaportKehadiran;
+use App\Models\TahfidzRaportTahsin;
+use App\Models\TahfidzSertifikat;
+use App\Models\TahfidzSertifikatJuz;
 use App\Models\TahfidzSetoran;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\Tahfidz\TahfidzAbsensiService;
+use App\Services\Tahfidz\TahfidzNilaiCalculator;
 use App\Services\Tahfidz\TahfidzWorkspaceService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -85,6 +90,19 @@ class TahfidzSampleSeeder extends Seeder
                 'jabatan' => 'musyrif',
                 'role' => 'musyrif',
                 'is_pengajar' => true,
+                'is_active' => true,
+            ]
+        );
+
+        User::query()->updateOrCreate(
+            ['username' => 'pj_tahfidz'],
+            [
+                'password' => $hashedPassword,
+                'niy' => 'THF-000',
+                'nama_lengkap' => 'Ust. Koordinator Tahfidz',
+                'jabatan' => 'pj_tahfidz',
+                'role' => 'pj_tahfidz',
+                'is_pengajar' => false,
                 'is_active' => true,
             ]
         );
@@ -235,6 +253,7 @@ class TahfidzSampleSeeder extends Seeder
         // Pemetaan santri -> halaqah & profil hafalan (sengaja sisakan 2 santri belum terplotting untuk uji modal penempatan)
         $placements = [
             ['nis' => '2507001', 'hq' => 'M1_L', 'juz' => 0.0, 'rincian' => 'Tahsin Jilid / Pra-Tahfizh', 'juz_kini' => null, 'hal_kini' => 18],
+            ['nis' => '2507002', 'hq' => 'M1_L', 'juz' => 0.0, 'rincian' => 'Tahsin Pra-Tahfizh', 'juz_kini' => null, 'hal_kini' => 11],
             ['nis' => '220001', 'hq' => 'M2_L', 'juz' => 5.0, 'rincian' => '1-5', 'juz_kini' => 5, 'hal_kini' => 93],
             ['nis' => '220004', 'hq' => 'M2_L', 'juz' => 6.0, 'rincian' => '1-6', 'juz_kini' => 6, 'hal_kini' => 114],
             ['nis' => '220006', 'hq' => 'M2_L', 'juz' => 4.0, 'rincian' => '1-4', 'juz_kini' => 4, 'hal_kini' => 73],
@@ -464,6 +483,286 @@ class TahfidzSampleSeeder extends Seeder
                 null,
                 $hq3->muhaffizh_id ?? $adminId,
             );
+        }
+
+        // Fase 4 Sample Data: Penilaian Mustawa 1 (Tahsin), Mustawa 2-6 (Ujian Kenaikan Juz), dan Sertifikat PTM/PAM
+        $calculator = app(TahfidzNilaiCalculator::class);
+        $pengaturan = $workspace->resolvePengaturan();
+
+        $sampleTahsin = [
+            ['nis' => '2507001', 'acak' => 86, 'talaqqi' => 88, 'lainnya' => 84, 'naik' => true, 'catatan' => 'Makhraj dan ghunnah sangat baik, siap naik ke Mustawa 2.'],
+            ['nis' => '2507002', 'acak' => 68, 'talaqqi' => 70, 'lainnya' => 66, 'naik' => false, 'catatan' => "Perlu pemantapan mad thabi'i & kelancaran bacaan."],
+        ];
+
+        if (isset($halaqahs['M1_L'])) {
+            $rosterM1 = $workspace->ensureHalaqahRosterWithRaports($halaqahs['M1_L'], $semester, $adminId)
+                ->keyBy(fn (array $item) => $item['santri']->nis);
+
+            foreach ($sampleTahsin as $row) {
+                $item = $rosterM1->get($row['nis']);
+                if (! $item) {
+                    continue;
+                }
+                $raport = $item['raport'];
+                $nilaiRata = $calculator->calculateTahsinNilai((float) $row['acak'], (float) $row['talaqqi'], (float) $row['lainnya'], $pengaturan);
+
+                TahfidzRaportTahsin::query()->updateOrCreate(
+                    ['tahfidz_raport_id' => $raport->id],
+                    [
+                        'nilai_bacaan_halaman_acak' => $row['acak'],
+                        'nilai_halaman_talaqqi' => $row['talaqqi'],
+                        'nilai_lainnya' => $row['lainnya'],
+                        'catatan' => $row['catatan'],
+                        'nilai_rata_rata' => $nilaiRata,
+                        'updated_by' => $halaqahs['M1_L']->muhaffizh_id ?? $adminId,
+                    ]
+                );
+
+                $raport->update([
+                    'rekomendasi_kenaikan_mustawa' => $row['naik'],
+                    'catatan_muhaffizh' => $row['catatan'],
+                ]);
+                $calculator->recalculateRaport($raport, $pengaturan, $adminId);
+            }
+        }
+
+        $sampleJuzExams = [
+            'M2_L' => [
+                '220001' => [
+                    'catatan' => 'Hafalan lancar, tajwid dan waqaf ibtida terjaga.',
+                    'naik' => true,
+                    'juzs' => [
+                        ['juz' => 4, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustPutra, 'tgl' => '2025-09-12', 'rem' => false],
+                        ['juz' => 5, 'tasmi' => 92, 'mun' => 90, 'penguji' => $ustPutra, 'tgl' => '2025-11-04', 'rem' => false],
+                    ],
+                ],
+                '220004' => [
+                    'catatan' => 'Capaian melampaui target semester.',
+                    'naik' => true,
+                    'juzs' => [
+                        ['juz' => 5, 'tasmi' => 90, 'mun' => 92, 'penguji' => $ustPutra, 'tgl' => '2025-09-18', 'rem' => false],
+                        ['juz' => 6, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustPutra, 'tgl' => '2025-11-12', 'rem' => false],
+                    ],
+                ],
+                '220006' => [
+                    'catatan' => 'Lulus batas KKM setelah ujian remedial.',
+                    'naik' => false,
+                    'juzs' => [
+                        ['juz' => 4, 'tasmi' => 68, 'mun' => 74, 'penguji' => $ustSyukron, 'tgl' => '2025-10-25', 'rem' => true],
+                    ],
+                ],
+                '220007' => [
+                    'catatan' => 'Mutqin dan konsisten menyetor harian.',
+                    'naik' => true,
+                    'juzs' => [
+                        ['juz' => 5, 'tasmi' => 84, 'mun' => 82, 'penguji' => $ustPutra, 'tgl' => '2025-10-15', 'rem' => false],
+                    ],
+                ],
+            ],
+            'M3_L' => [
+                '220002' => [
+                    'catatan' => 'Peningkatan kelancaran murajaah sangat baik.',
+                    'naik' => true,
+                    'juzs' => [
+                        ['juz' => 7, 'tasmi' => 86, 'mun' => 84, 'penguji' => $ustPutra, 'tgl' => '2025-09-20', 'rem' => false],
+                        ['juz' => 8, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustPutra, 'tgl' => '2025-11-08', 'rem' => false],
+                    ],
+                ],
+            ],
+            'M4_L' => [
+                '220005' => [
+                    'catatan' => 'Siap melanjutkan ujian sertifikasi PAM.',
+                    'naik' => true,
+                    'juzs' => [
+                        ['juz' => 16, 'tasmi' => 94, 'mun' => 92, 'penguji' => $ustHadad, 'tgl' => '2025-09-25', 'rem' => false],
+                        ['juz' => 17, 'tasmi' => 90, 'mun' => 92, 'penguji' => $ustHadad, 'tgl' => '2025-11-10', 'rem' => false],
+                    ],
+                ],
+            ],
+            'M2_P' => [
+                '2508001' => [
+                    'catatan' => 'Juz 30 tuntas dengan predikat Mumtaz.',
+                    'naik' => false,
+                    'juzs' => [
+                        ['juz' => 30, 'tasmi' => 91, 'mun' => 89, 'penguji' => $ustzhRifda, 'tgl' => '2025-10-18', 'rem' => false],
+                    ],
+                ],
+            ],
+        ];
+
+        foreach ($sampleJuzExams as $hqKey => $byNis) {
+            if (! isset($halaqahs[$hqKey])) {
+                continue;
+            }
+            $hq = $halaqahs[$hqKey];
+            $roster = $workspace->ensureHalaqahRosterWithRaports($hq, $semester, $adminId)
+                ->keyBy(fn (array $item) => $item['santri']->nis);
+
+            foreach ($byNis as $nis => $data) {
+                $item = $roster->get($nis);
+                if (! $item) {
+                    continue;
+                }
+                $raport = $item['raport'];
+                $raport->update([
+                    'catatan_muhaffizh' => $data['catatan'],
+                    'rekomendasi_kenaikan_mustawa' => $data['naik'],
+                ]);
+
+                foreach ($data['juzs'] as $idx => $jRow) {
+                    TahfidzRaportJuz::query()->updateOrCreate(
+                        [
+                            'tahfidz_raport_id' => $raport->id,
+                            'juz_ke' => $jRow['juz'],
+                        ],
+                        [
+                            'urutan' => $idx + 1,
+                            'nilai_tasmi' => $jRow['tasmi'],
+                            'nilai_munaqosyah' => $jRow['mun'],
+                            'nilai_akhir_juz' => $calculator->calculateJuzNilaiAkhir((float) $jRow['tasmi'], (float) $jRow['mun'], $pengaturan),
+                            'penguji_id' => $jRow['penguji']->id,
+                            'penguji_nama_snapshot' => $jRow['penguji']->nama_lengkap,
+                            'tanggal_ujian' => $jRow['tgl'],
+                            'is_remedial' => $jRow['rem'],
+                            'updated_by' => $hq->muhaffizh_id ?? $adminId,
+                        ]
+                    );
+                }
+
+                $calculator->recalculateRaport($raport, $pengaturan, $adminId);
+            }
+        }
+
+        // Contoh Sertifikat PTM (3 Juz) & PAM (6 Juz)
+        $sampleSertifikats = [
+            [
+                'nis' => '220001',
+                'mustawa' => 'M2',
+                'jenis' => 'PTM',
+                'no_sertifikat' => '001/PTM/THF/2025',
+                'no_bulan' => 'IX / 2025',
+                'tanggal' => '2025-09-25',
+                'status' => 'terbit',
+                'catatan' => 'Tuntas ujian paket 3 juz awal dengan predikat Jayyid Jiddan.',
+                'juzs' => [
+                    ['juz' => 1, 'tasmi' => 88, 'mun' => 84, 'penguji' => $ustPutra, 'tgl' => '2025-09-10'],
+                    ['juz' => 2, 'tasmi' => 90, 'mun' => 86, 'penguji' => $ustPutra, 'tgl' => '2025-09-15'],
+                    ['juz' => 3, 'tasmi' => 86, 'mun' => 88, 'penguji' => $ustSyukron, 'tgl' => '2025-09-20'],
+                ],
+            ],
+            [
+                'nis' => '220004',
+                'mustawa' => 'M2',
+                'jenis' => 'PAM',
+                'no_sertifikat' => '002/PAM/THF/2025',
+                'no_bulan' => 'XI / 2025',
+                'tanggal' => '2025-11-18',
+                'status' => 'terbit',
+                'catatan' => 'Lulus Penilaian Akhir Mustawa II (6 Juz).',
+                'juzs' => [
+                    ['juz' => 1, 'tasmi' => 92, 'mun' => 90, 'penguji' => $ustPutra, 'tgl' => '2025-10-20'],
+                    ['juz' => 2, 'tasmi' => 90, 'mun' => 88, 'penguji' => $ustPutra, 'tgl' => '2025-10-24'],
+                    ['juz' => 3, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustSyukron, 'tgl' => '2025-10-29'],
+                    ['juz' => 4, 'tasmi' => 90, 'mun' => 90, 'penguji' => $ustSyukron, 'tgl' => '2025-11-04'],
+                    ['juz' => 5, 'tasmi' => 91, 'mun' => 89, 'penguji' => $ustPutra, 'tgl' => '2025-11-09'],
+                    ['juz' => 6, 'tasmi' => 89, 'mun' => 87, 'penguji' => $ustPutra, 'tgl' => '2025-11-14'],
+                ],
+            ],
+            [
+                'nis' => '220006',
+                'mustawa' => 'M2',
+                'jenis' => 'PTM',
+                'no_sertifikat' => null,
+                'no_bulan' => null,
+                'tanggal' => null,
+                'status' => 'remedial',
+                'catatan' => 'Perlu mengulang munaqosyah Juz 3.',
+                'juzs' => [
+                    ['juz' => 1, 'tasmi' => 76, 'mun' => 72, 'penguji' => $ustHadad, 'tgl' => '2025-10-05'],
+                    ['juz' => 2, 'tasmi' => 74, 'mun' => 70, 'penguji' => $ustHadad, 'tgl' => '2025-10-08'],
+                    ['juz' => 3, 'tasmi' => 68, 'mun' => 62, 'penguji' => $ustHadad, 'tgl' => '2025-10-12'],
+                ],
+            ],
+            [
+                'nis' => '220008',
+                'mustawa' => 'M5',
+                'jenis' => 'PAM',
+                'no_sertifikat' => null,
+                'no_bulan' => null,
+                'tanggal' => null,
+                'status' => 'draft',
+                'catatan' => 'Sedang berjalan, Juz 17–18 menunggu jadwal munaqosyah.',
+                'juzs' => [
+                    ['juz' => 13, 'tasmi' => 90, 'mun' => 88, 'penguji' => $ustHadad, 'tgl' => '2025-11-01'],
+                    ['juz' => 14, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustHadad, 'tgl' => '2025-11-03'],
+                    ['juz' => 15, 'tasmi' => 91, 'mun' => 89, 'penguji' => $ustSyukron, 'tgl' => '2025-11-06'],
+                    ['juz' => 16, 'tasmi' => 89, 'mun' => 85, 'penguji' => $ustSyukron, 'tgl' => '2025-11-09'],
+                    ['juz' => 17, 'tasmi' => 87, 'mun' => null, 'penguji' => $ustPutra, 'tgl' => '2025-11-12'],
+                    ['juz' => 18, 'tasmi' => null, 'mun' => null, 'penguji' => $ustPutra, 'tgl' => null],
+                ],
+            ],
+            [
+                'nis' => '2509001',
+                'mustawa' => 'M2',
+                'jenis' => 'PAM',
+                'no_sertifikat' => '003/PAM/THF/2025',
+                'no_bulan' => 'XI / 2025',
+                'tanggal' => '2025-11-22',
+                'status' => 'terbit',
+                'catatan' => 'Lulus PAM Banat dengan nilai sangat baik.',
+                'juzs' => [
+                    ['juz' => 30, 'tasmi' => 94, 'mun' => 92, 'penguji' => $ustzhRifda, 'tgl' => '2025-10-15'],
+                    ['juz' => 29, 'tasmi' => 92, 'mun' => 90, 'penguji' => $ustzhRifda, 'tgl' => '2025-10-22'],
+                    ['juz' => 28, 'tasmi' => 90, 'mun' => 88, 'penguji' => $ustzhRifda, 'tgl' => '2025-10-29'],
+                    ['juz' => 27, 'tasmi' => 88, 'mun' => 86, 'penguji' => $ustzhRifda, 'tgl' => '2025-11-05'],
+                    ['juz' => 1, 'tasmi' => 91, 'mun' => 89, 'penguji' => $ustzhRifda, 'tgl' => '2025-11-12'],
+                    ['juz' => 2, 'tasmi' => 89, 'mun' => 87, 'penguji' => $ustzhRifda, 'tgl' => '2025-11-18'],
+                ],
+            ],
+        ];
+
+        foreach ($sampleSertifikats as $sData) {
+            $santri = Santri::query()->where('nis', $sData['nis'])->first();
+            $mustawa = $mustawas->get($sData['mustawa']);
+            if (! $santri || ! $mustawa) {
+                continue;
+            }
+
+            $paketJuz = implode(',', array_column($sData['juzs'], 'juz'));
+
+            $sertifikat = TahfidzSertifikat::query()->updateOrCreate(
+                [
+                    'santri_id' => $santri->id,
+                    'semester_id' => $semester->id,
+                    'jenis_ujian' => $sData['jenis'],
+                    'paket_juz' => $paketJuz,
+                ],
+                [
+                    'mustawa_id' => $mustawa->id,
+                    'no_sertifikat' => $sData['no_sertifikat'],
+                    'no_bulan_keluar' => $sData['no_bulan'],
+                    'tanggal_sertifikat' => $sData['tanggal'],
+                    'status' => $sData['status'],
+                    'catatan' => $sData['catatan'],
+                    'updated_by' => $adminId,
+                ]
+            );
+
+            $sertifikat->juzs()->delete();
+            foreach ($sData['juzs'] as $idx => $slot) {
+                TahfidzSertifikatJuz::query()->create([
+                    'tahfidz_sertifikat_id' => $sertifikat->id,
+                    'juz_ke' => $slot['juz'],
+                    'urutan' => $idx + 1,
+                    'nilai_tasmi' => $slot['tasmi'],
+                    'nilai_munaqosyah' => $slot['mun'],
+                    'penguji_id' => $slot['penguji']->id,
+                    'penguji_nama_snapshot' => $slot['penguji']->nama_lengkap,
+                    'tanggal_ujian' => $slot['tgl'],
+                ]);
+            }
+
+            $calculator->recalculateSertifikat($sertifikat, $pengaturan, $adminId);
         }
     }
 }

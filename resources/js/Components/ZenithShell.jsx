@@ -44,9 +44,9 @@ export const NAV_GROUPS = [
             { id: 'tahfidz-pengaturan', label: 'Pengaturan Tahfidz', href: '/tahfidz/pengaturan', icon: 'book', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
             { id: 'tahfidz-setoran', label: 'Setoran & Kehadiran', href: '/tahfidz/setoran', icon: 'clock', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
             { id: 'tahfidz-absensi', label: 'Absensi Halaqah', href: '/tahfidz/absensi', icon: 'check', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['ustadz', 'musyrif', 'pengampu_tahfidz'], hiddenForRoles: ['super_admin', 'mudir', 'pj_tahfidz'] },
-            { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', icon: 'table', planned: true, permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', icon: 'award', planned: true, permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', icon: 'printer', planned: true, permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif'] },
+            { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', href: '/tahfidz/penilaian', icon: 'table', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', href: '/tahfidz/sertifikasi', icon: 'award', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', href: '/tahfidz/cetak', icon: 'printer', permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif'] },
         ],
     },
     {

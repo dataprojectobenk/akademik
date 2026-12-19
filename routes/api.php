@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthTokenController;
 use App\Http\Controllers\Api\PortalWaliRaportController;
+use App\Http\Controllers\Api\PortalWaliTahfidzController;
 use App\Support\EnvironmentPathResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -32,5 +33,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
                 ->name('api.v1.portal-wali.semesters');
             Route::get('/santri/{nis}/raport', [PortalWaliRaportController::class, 'raport'])
                 ->name('api.v1.portal-wali.raport');
+            Route::get('/santri/{nis}/tahfidz/semesters', [PortalWaliTahfidzController::class, 'semesters'])
+                ->name('api.v1.portal-wali.tahfidz.semesters');
+            Route::get('/santri/{nis}/raport-tahfidz', [PortalWaliTahfidzController::class, 'raport'])
+                ->name('api.v1.portal-wali.raport-tahfidz');
         });
 });

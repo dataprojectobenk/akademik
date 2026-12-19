@@ -258,6 +258,7 @@ class TahfidzAbsensiController extends Controller
 
         $halaqah = TahfidzHalaqah::query()->findOrFail($validated['halaqah_id']);
         $this->workspace->authorizeHalaqahEditor($user, $halaqah);
+        $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
 
         $sesi = $this->absensiService->recordSession(
             $halaqah,
@@ -294,6 +295,7 @@ class TahfidzAbsensiController extends Controller
 
         $halaqah = TahfidzHalaqah::query()->findOrFail($validated['halaqah_id']);
         $this->workspace->authorizeHalaqahEditor($request->user(), $halaqah);
+        $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
 
         $synced = $this->absensiService->syncMonthToRaport(
             $halaqah,

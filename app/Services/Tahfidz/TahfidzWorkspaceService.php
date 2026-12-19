@@ -2,6 +2,9 @@
 
 namespace App\Services\Tahfidz;
 
+use App\Enums\Tahfidz\StatusRaportTahfidz;
+use App\Enums\Tahfidz\StatusSertifikatTahfidz;
+use App\Models\PengaturanLembaga;
 use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\TahfidzHalaqah;
@@ -10,12 +13,16 @@ use App\Models\TahfidzMustawa;
 use App\Models\TahfidzPengaturan;
 use App\Models\TahfidzProfil;
 use App\Models\TahfidzRaport;
+use App\Models\TahfidzRaportJuz;
+use App\Models\TahfidzSertifikat;
+use App\Models\TahfidzSertifikatJuz;
 use App\Models\TahfidzSetoran;
 use App\Models\User;
 use Database\Seeders\TahfidzMustawaSeeder;
 use Database\Seeders\TahfidzPengaturanSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class TahfidzWorkspaceService
 {
@@ -116,6 +123,58 @@ class TahfidzWorkspaceService
     {
         if (! $this->canEditHalaqah($user, $halaqah)) {
             abort(403, "Anda bukan pembimbing halaqah {$halaqah->nama_halaqah}.");
+        }
+    }
+
+    /**
+     * Pastikan halaqah masih aktif dan berada pada tahun ajaran yang sama dengan semester target.
+     */
+    public function validateHalaqahSemesterMatch(TahfidzHalaqah $halaqah, Semester $semester): void
+    {
+        if (! $halaqah->is_active) {
+            throw ValidationException::withMessages([
+                'halaqah_id' => "Halaqah {$halaqah->nama_halaqah} sudah tidak aktif.",
+            ]);
+        }
+
+        if ((int) $halaqah->tahun_ajaran_id !== (int) $semester->tahun_ajaran_id) {
+            throw ValidationException::withMessages([
+                'halaqah_id' => "Halaqah {$halaqah->nama_halaqah} tidak berada pada tahun ajaran yang sesuai dengan semester terpilih.",
+            ]);
+        }
+    }
+
+    public function isRaportLocked(?TahfidzRaport $raport): bool
+    {
+        if (! $raport) {
+            return false;
+        }
+
+        $status = $raport->status instanceof StatusRaportTahfidz
+            ? $raport->status->value
+            : (string) $raport->status;
+
+        return in_array($status, [
+            StatusRaportTahfidz::Final->value,
+            StatusRaportTahfidz::Published->value,
+        ], true);
+    }
+
+    public function ensureRaportEditable(int $semesterId, int $santriId, string $contextLabel = 'data setoran'): void
+    {
+        $raport = TahfidzRaport::query()
+            ->where('semester_id', $semesterId)
+            ->where('santri_id', $santriId)
+            ->first();
+
+        if ($this->isRaportLocked($raport)) {
+            $status = $raport->status instanceof StatusRaportTahfidz
+                ? $raport->status->value
+                : (string) $raport->status;
+
+            throw ValidationException::withMessages([
+                'santri_id' => "Raport tahfidz santri sudah berstatus {$status}, sehingga {$contextLabel} tidak dapat diubah.",
+            ]);
         }
     }
 
@@ -288,6 +347,287 @@ class TahfidzWorkspaceService
             }
             $profil->updated_by = $actorId ?? $profil->updated_by;
             $profil->save();
+        } else {
+            $profil = TahfidzProfil::query()->where('santri_id', $santriId)->first();
+            if ($profil && $profil->halaman_saat_ini !== null) {
+                $profil->update([
+                    'halaman_saat_ini' => null,
+                    'updated_by' => $actorId ?? $profil->updated_by,
+                ]);
+            }
         }
+    }
+
+    /**
+     * Susun payload dokumen resmi Raport Tahfidz / Tahsin (dipakai oleh Cetak A4 dan API Portal Wali).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPrintableRaportDocument(
+        TahfidzRaport $raport,
+        ?TahfidzPengaturan $pengaturan = null,
+        ?PengaturanLembaga $lembaga = null,
+    ): array {
+        $pengaturan ??= $this->resolvePengaturan();
+        $pengaturan->loadMissing('koordinatorTahfidz:id,nama_lengkap,niy');
+        $lembaga ??= PengaturanLembaga::query()->with('mudirAktif:id,nama_lengkap,niy')->first();
+
+        $raport->loadMissing([
+            'semester.tahunAjaran',
+            'santri' => fn ($q) => $q->with([
+                'tahfidzProfil',
+                'kelasSantris' => fn ($kq) => $kq->where('status', 'aktif')->with('kelas:id,nama_kelas'),
+            ]),
+            'mustawa',
+            'halaqah.muhaffizh:id,nama_lengkap,niy',
+            'muhaffizh:id,nama_lengkap,niy',
+            'tahsin',
+            'juzs.penguji:id,nama_lengkap,niy',
+            'kehadirans',
+        ]);
+
+        $calculator = app(TahfidzNilaiCalculator::class);
+        $semester = $raport->semester;
+        $santri = $raport->santri;
+        $mustawa = $raport->mustawa;
+        $profil = $santri?->tahfidzProfil;
+        $mode = $mustawa?->isTahsin() ? 'tahsin' : 'tahfizh';
+        $kkm = $calculator->resolveKkm($mustawa, $pengaturan);
+
+        $kelasLabel = $santri?->kelasSantris->first()?->kelas?->nama_kelas
+            ?? ($santri?->jenjang_aktif === 'pengabdian' ? 'Pengabdian (13)' : '-');
+
+        $muhaffizhNama = $raport->muhaffizh_nama_snapshot
+            ?: $raport->muhaffizh?->nama_lengkap
+            ?: $raport->halaqah?->muhaffizh?->nama_lengkap
+            ?: '-';
+
+        $mudirNama = $semester?->mudir_nama_snapshot
+            ?: ($lembaga?->mudirAktif?->nama_lengkap ?? '-');
+
+        $koordinatorNama = $pengaturan->koordinatorTahfidz?->nama_lengkap ?? '-';
+
+        $bulanHeaders = $semester ? $this->resolveKehadiranMonths($semester, $pengaturan) : [];
+        $kehadiranByKey = $raport->kehadirans->keyBy(fn ($k) => "{$k->tahun}-{$k->bulan}");
+
+        $kehadiranBulanan = array_map(function (array $bh) use ($kehadiranByKey) {
+            $key = "{$bh['tahun']}-{$bh['bulan']}";
+            $item = $kehadiranByKey->get($key);
+
+            return [
+                'bulan' => $bh['bulan'],
+                'tahun' => $bh['tahun'],
+                'label' => $bh['label'],
+                'short_label' => $bh['short_label'],
+                'predikat' => $item?->predikat?->value,
+                'total_sesi' => $item?->total_sesi,
+                'jumlah_hadir' => $item?->jumlah_hadir,
+                'jumlah_sakit' => $item?->jumlah_sakit,
+                'jumlah_izin' => $item?->jumlah_izin,
+                'jumlah_alpa' => $item?->jumlah_alpa,
+                'jumlah_terlambat' => $item?->jumlah_terlambat,
+            ];
+        }, $bulanHeaders);
+
+        $sertifikats = $santri
+            ? TahfidzSertifikat::query()
+                ->where('santri_id', $santri->id)
+                ->where('status', StatusSertifikatTahfidz::Terbit->value)
+                ->orderByDesc('tanggal_sertifikat')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (TahfidzSertifikat $s) => [
+                    'id' => $s->id,
+                    'jenis_ujian' => $s->jenis_ujian?->value ?? 'PTM',
+                    'paket_juz' => $s->paket_juz,
+                    'nilai_akhir' => $s->nilai_akhir !== null ? (float) $s->nilai_akhir : null,
+                    'no_sertifikat' => $s->no_sertifikat,
+                    'no_bulan_keluar' => $s->no_bulan_keluar,
+                    'tanggal_sertifikat' => $s->tanggal_sertifikat?->translatedFormat('d F Y'),
+                ])
+                ->values()
+                ->all()
+            : [];
+
+        $nilaiAkhir = $raport->nilai_akhir !== null ? (float) $raport->nilai_akhir : null;
+
+        return [
+            'id' => $raport->id,
+            'mode' => $mode,
+            'judul_dokumen' => $mode === 'tahsin'
+                ? $pengaturan->judul_raport_tahsin
+                : $pengaturan->judul_raport_tahfidz,
+            'status' => $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status,
+            'finalized_at' => $raport->finalized_at?->toIso8601String(),
+            'lembaga' => [
+                'nama_mahad' => $lembaga?->nama_mahad ?? 'Pesantren Mafatih',
+                'kota' => $lembaga?->kota ?? 'Purwakarta',
+                'mudir_nama' => $mudirNama,
+                'koordinator_nama' => $koordinatorNama,
+            ],
+            'periode' => [
+                'semester_id' => $semester?->id,
+                'tahun_ajaran' => $semester?->tahunAjaran?->nama ?? '-',
+                'semester' => $semester?->nama ?? '-',
+                'kode_angka' => $semester?->kode_angka,
+                'kota_titimangsa' => $semester?->kota_titimangsa ?? ($lembaga?->kota ?? 'Purwakarta'),
+                'titimangsa' => $semester?->titimangsa_raport?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y'),
+            ],
+            'santri' => [
+                'nis' => $santri?->nis ?? '-',
+                'nisn' => $santri?->nisn ?? '-',
+                'nama_lengkap' => $santri?->nama_lengkap ?? '-',
+                'jenis_kelamin' => $santri?->jenis_kelamin === 'P' ? 'Banat' : 'Banin',
+                'kelas' => $kelasLabel,
+                'mustawa_kode' => $mustawa?->kode ?? '-',
+                'mustawa_romawi' => $mustawa?->angka_romawi ?? '-',
+                'mustawa_nama' => $mustawa?->nama ?? '-',
+                'halaqah_nama' => $raport->halaqah?->nama_halaqah ?? '-',
+                'muhaffizh_nama' => $muhaffizhNama,
+            ],
+            'kkm' => $kkm,
+            'rekap_hafalan' => [
+                'total_juz_awal' => $raport->total_juz_awal !== null ? (float) $raport->total_juz_awal : ($profil?->total_hafalan_juz !== null ? (float) $profil->total_hafalan_juz : 0.0),
+                'total_juz_akhir' => $raport->total_juz_akhir !== null ? (float) $raport->total_juz_akhir : ($profil?->total_hafalan_juz !== null ? (float) $profil->total_hafalan_juz : 0.0),
+                'rincian_hafalan' => $raport->rincian_hafalan_snapshot ?: ($profil?->rincian_hafalan ?? '-'),
+                'juz_saat_ini' => $profil?->juz_saat_ini,
+                'halaman_saat_ini' => $profil?->halaman_saat_ini,
+                'is_khatam' => (bool) ($profil?->is_khatam ?? false),
+            ],
+            'rekap_setoran' => [
+                'total_ziyadah' => (int) $raport->total_halaman_ziyadah,
+                'total_dauriyyah' => (int) $raport->total_halaman_dauriyyah,
+                'total_itqoniyyah' => (int) $raport->total_halaman_itqoniyyah,
+                'frekuensi_setoran' => (int) $raport->frekuensi_setoran,
+            ],
+            'tahsin' => $mode === 'tahsin' ? [
+                'nilai_bacaan_halaman_acak' => $raport->tahsin?->nilai_bacaan_halaman_acak !== null ? (float) $raport->tahsin->nilai_bacaan_halaman_acak : null,
+                'nilai_halaman_talaqqi' => $raport->tahsin?->nilai_halaman_talaqqi !== null ? (float) $raport->tahsin->nilai_halaman_talaqqi : null,
+                'nilai_lainnya' => $raport->tahsin?->nilai_lainnya !== null ? (float) $raport->tahsin->nilai_lainnya : null,
+                'nilai_rata_rata' => $raport->tahsin?->nilai_rata_rata !== null ? (float) $raport->tahsin->nilai_rata_rata : $nilaiAkhir,
+                'catatan' => $raport->tahsin?->catatan ?? '',
+            ] : null,
+            'juz_ujians' => $mode === 'tahfizh'
+                ? $raport->juzs->sortBy('urutan')->values()->map(fn (TahfidzRaportJuz $j) => [
+                    'juz_ke' => $j->juz_ke,
+                    'nilai_tasmi' => $j->nilai_tasmi !== null ? (float) $j->nilai_tasmi : null,
+                    'nilai_munaqosyah' => $j->nilai_munaqosyah !== null ? (float) $j->nilai_munaqosyah : null,
+                    'nilai_akhir_juz' => $j->nilai_akhir_juz !== null ? (float) $j->nilai_akhir_juz : null,
+                    'penguji_nama' => $j->penguji?->nama_lengkap ?? $j->penguji_nama_snapshot ?? '-',
+                    'tanggal_ujian' => $j->tanggal_ujian?->format('d/m/Y') ?? '-',
+                    'is_remedial' => (bool) $j->is_remedial,
+                    'catatan' => $j->catatan ?? '',
+                ])->all()
+                : [],
+            'ringkasan_nilai' => [
+                'rata_rata_tasmi' => $raport->rata_rata_tasmi !== null ? (float) $raport->rata_rata_tasmi : null,
+                'rata_rata_munaqosyah' => $raport->rata_rata_munaqosyah !== null ? (float) $raport->rata_rata_munaqosyah : null,
+                'nilai_akhir' => $nilaiAkhir,
+                'predikat_akhir' => $raport->predikat_akhir,
+                'status_tuntas' => $nilaiAkhir !== null ? ($nilaiAkhir >= $kkm ? 'Tuntas' : 'Belum Tuntas') : '-',
+                'rekomendasi_kenaikan_mustawa' => $raport->rekomendasi_kenaikan_mustawa,
+            ],
+            'kehadiran_bulanan' => $kehadiranBulanan,
+            'sertifikats' => $sertifikats,
+            'catatan_muhaffizh' => $raport->catatan_muhaffizh ?? '',
+            'tampilan' => [
+                'tampilkan_rekap_setoran' => (bool) $pengaturan->tampilkan_rekap_setoran,
+                'tampilkan_riwayat_sertifikat' => (bool) $pengaturan->tampilkan_riwayat_sertifikat,
+                'tampilkan_kehadiran_halaqah' => (bool) $pengaturan->tampilkan_kehadiran_halaqah,
+                'tampilkan_ttd_mudir' => (bool) $pengaturan->tampilkan_ttd_mudir,
+                'tampilkan_ttd_koordinator' => (bool) $pengaturan->tampilkan_ttd_koordinator,
+                'pembulatan_nilai' => $pengaturan->pembulatan_nilai,
+            ],
+        ];
+    }
+
+    /**
+     * Susun payload dokumen resmi Sertifikat Kelulusan Juz (PTM 3 Juz / PAM 6 Juz).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPrintableSertifikatDocument(
+        TahfidzSertifikat $sertifikat,
+        ?TahfidzPengaturan $pengaturan = null,
+        ?PengaturanLembaga $lembaga = null,
+    ): array {
+        $pengaturan ??= $this->resolvePengaturan();
+        $pengaturan->loadMissing('koordinatorTahfidz:id,nama_lengkap,niy');
+        $lembaga ??= PengaturanLembaga::query()->with('mudirAktif:id,nama_lengkap,niy')->first();
+
+        $sertifikat->loadMissing([
+            'semester.tahunAjaran',
+            'santri' => fn ($q) => $q->with([
+                'kelasSantris' => fn ($kq) => $kq->where('status', 'aktif')->with('kelas:id,nama_kelas'),
+            ]),
+            'mustawa',
+            'juzs.penguji:id,nama_lengkap,niy',
+        ]);
+
+        $calculator = app(TahfidzNilaiCalculator::class);
+        $semester = $sertifikat->semester;
+        $santri = $sertifikat->santri;
+        $mustawa = $sertifikat->mustawa;
+        $kkm = $calculator->resolveKkm($mustawa, $pengaturan);
+        $nilaiAkhir = $sertifikat->nilai_akhir !== null ? (float) $sertifikat->nilai_akhir : null;
+
+        $kelasLabel = $santri?->kelasSantris->first()?->kelas?->nama_kelas
+            ?? ($santri?->jenjang_aktif === 'pengabdian' ? 'Pengabdian (13)' : '-');
+
+        return [
+            'id' => $sertifikat->id,
+            'jenis_ujian' => $sertifikat->jenis_ujian?->value ?? 'PTM',
+            'jenis_label' => $sertifikat->jenis_ujian?->label() ?? 'Penilaian Mustawa',
+            'paket_juz' => $sertifikat->paket_juz,
+            'no_sertifikat' => $sertifikat->no_sertifikat ?: '-',
+            'no_bulan_keluar' => $sertifikat->no_bulan_keluar ?: '-',
+            'tanggal_sertifikat' => $sertifikat->tanggal_sertifikat?->translatedFormat('d F Y')
+                ?? $semester?->titimangsa_raport?->translatedFormat('d F Y')
+                ?? now()->translatedFormat('d F Y'),
+            'status' => $sertifikat->status?->value ?? 'draft',
+            'lembaga' => [
+                'nama_mahad' => $lembaga?->nama_mahad ?? 'Pesantren Mafatih',
+                'kota' => $lembaga?->kota ?? 'Purwakarta',
+                'alamat' => $lembaga?->alamat ?? '',
+                'mudir_nama' => $semester?->mudir_nama_snapshot ?: ($lembaga?->mudirAktif?->nama_lengkap ?? '-'),
+                'koordinator_nama' => $pengaturan->koordinatorTahfidz?->nama_lengkap ?? '-',
+            ],
+            'periode' => [
+                'tahun_ajaran' => $semester?->tahunAjaran?->nama ?? '-',
+                'semester' => $semester?->nama ?? '-',
+                'kota_titimangsa' => $semester?->kota_titimangsa ?? ($lembaga?->kota ?? 'Purwakarta'),
+            ],
+            'santri' => [
+                'nis' => $santri?->nis ?? '-',
+                'nisn' => $santri?->nisn ?? '-',
+                'nama_lengkap' => $santri?->nama_lengkap ?? '-',
+                'jenis_kelamin' => $santri?->jenis_kelamin === 'P' ? 'Banat' : 'Banin',
+                'kelas' => $kelasLabel,
+                'mustawa_nama' => $mustawa?->nama ?? '-',
+                'mustawa_romawi' => $mustawa?->angka_romawi ?? '-',
+            ],
+            'rata_rata_tasmi' => $sertifikat->rata_rata_tasmi !== null ? (float) $sertifikat->rata_rata_tasmi : null,
+            'rata_rata_munaqosyah' => $sertifikat->rata_rata_munaqosyah !== null ? (float) $sertifikat->rata_rata_munaqosyah : null,
+            'nilai_akhir' => $nilaiAkhir,
+            'predikat_akhir' => $calculator->determinePredikat($nilaiAkhir, $kkm),
+            'catatan' => $sertifikat->catatan ?? '',
+            'juzs' => $sertifikat->juzs->sortBy('urutan')->values()->map(fn (TahfidzSertifikatJuz $j) => [
+                'juz_ke' => $j->juz_ke,
+                'nilai_tasmi' => $j->nilai_tasmi !== null ? (float) $j->nilai_tasmi : null,
+                'nilai_munaqosyah' => $j->nilai_munaqosyah !== null ? (float) $j->nilai_munaqosyah : null,
+                'nilai_akhir_juz' => $calculator->calculateJuzNilaiAkhir(
+                    $j->nilai_tasmi !== null ? (float) $j->nilai_tasmi : null,
+                    $j->nilai_munaqosyah !== null ? (float) $j->nilai_munaqosyah : null,
+                    $pengaturan
+                ),
+                'penguji_nama' => $j->penguji?->nama_lengkap ?? $j->penguji_nama_snapshot ?? '-',
+                'tanggal_ujian' => $j->tanggal_ujian?->format('d/m/Y') ?? '-',
+            ])->all(),
+            'tampilan' => [
+                'tampilkan_ttd_mudir' => (bool) $pengaturan->tampilkan_ttd_mudir,
+                'tampilkan_ttd_koordinator' => (bool) $pengaturan->tampilkan_ttd_koordinator,
+                'pembulatan_nilai' => $pengaturan->pembulatan_nilai,
+            ],
+        ];
     }
 }

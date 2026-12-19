@@ -16,8 +16,11 @@ use App\Http\Controllers\Rapor\NonAkademikTransferController;
 use App\Http\Controllers\Rapor\RemedialController;
 use App\Http\Controllers\Rapor\SikapPerilakuController;
 use App\Http\Controllers\Tahfidz\TahfidzAbsensiController;
+use App\Http\Controllers\Tahfidz\TahfidzCetakController;
 use App\Http\Controllers\Tahfidz\TahfidzHalaqahController;
 use App\Http\Controllers\Tahfidz\TahfidzPengaturanController;
+use App\Http\Controllers\Tahfidz\TahfidzPenilaianController;
+use App\Http\Controllers\Tahfidz\TahfidzSertifikasiController;
 use App\Http\Controllers\Tahfidz\TahfidzSetoranController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
@@ -218,5 +221,34 @@ Route::middleware('auth:web')->group(function () {
         Route::get('/tahfidz/absensi/impor/template', [TahfidzAbsensiController::class, 'downloadTemplate'])->name('tahfidz.absensi.impor.template');
         Route::post('/tahfidz/absensi/impor/preview', [TahfidzAbsensiController::class, 'previewImport'])->name('tahfidz.absensi.impor.preview');
         Route::post('/tahfidz/absensi/impor/commit', [TahfidzAbsensiController::class, 'commitImport'])->name('tahfidz.absensi.impor.commit');
+    });
+
+    // Modul Tahfidz & Tahsin — Fase 4 (Penilaian Mustawa 1 Tahsin, Mustawa 2-6 Tahfizh & Sertifikasi PTM/PAM)
+    Route::middleware('permission:tahfidz.nilai')->group(function () {
+        Route::get('/tahfidz/penilaian', [TahfidzPenilaianController::class, 'index'])->name('tahfidz.penilaian.index');
+        Route::get('/tahfidz/penilaian/impor/template', [TahfidzPenilaianController::class, 'downloadTemplate'])->name('tahfidz.penilaian.impor.template');
+        Route::post('/tahfidz/penilaian/impor/preview', [TahfidzPenilaianController::class, 'previewImport'])->name('tahfidz.penilaian.impor.preview');
+        Route::post('/tahfidz/penilaian/impor/commit', [TahfidzPenilaianController::class, 'commitImport'])->name('tahfidz.penilaian.impor.commit');
+        Route::put('/tahfidz/penilaian/{halaqah}/tahsin', [TahfidzPenilaianController::class, 'saveTahsin'])->name('tahfidz.penilaian.tahsin.save');
+        Route::put('/tahfidz/penilaian/{halaqah}/tahfizh', [TahfidzPenilaianController::class, 'saveTahfizh'])->name('tahfidz.penilaian.tahfizh.save');
+        Route::post('/tahfidz/penilaian/{halaqah}/juz', [TahfidzPenilaianController::class, 'storeJuz'])->name('tahfidz.penilaian.juz.store');
+        Route::put('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'updateJuz'])->name('tahfidz.penilaian.juz.update');
+        Route::delete('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'destroyJuz'])->name('tahfidz.penilaian.juz.destroy');
+
+        Route::get('/tahfidz/sertifikasi', [TahfidzSertifikasiController::class, 'index'])->name('tahfidz.sertifikasi.index');
+        Route::post('/tahfidz/sertifikasi', [TahfidzSertifikasiController::class, 'store'])->name('tahfidz.sertifikasi.store');
+        Route::put('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'update'])->name('tahfidz.sertifikasi.update');
+        Route::delete('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'destroy'])->name('tahfidz.sertifikasi.destroy');
+    });
+
+    // Modul Tahfidz & Tahsin — Fase 5 (Cetak E-Rapor Tahfidz A4 & Sertifikat Juz)
+    Route::middleware('permission:tahfidz.cetak')->group(function () {
+        Route::get('/tahfidz/cetak', [TahfidzCetakController::class, 'index'])->name('tahfidz.cetak.index');
+        Route::post('/tahfidz/cetak/{halaqah}/recalculate', [TahfidzCetakController::class, 'recalculate'])->name('tahfidz.cetak.recalculate');
+        Route::patch('/tahfidz/cetak/{halaqah}/status', [TahfidzCetakController::class, 'updateHalaqahStatus'])->name('tahfidz.cetak.status');
+        Route::patch('/tahfidz/cetak/santri/{raport}/status', [TahfidzCetakController::class, 'updateSingleStatus'])->name('tahfidz.cetak.santri.status');
+        Route::get('/tahfidz/cetak/santri/{raport}', [TahfidzCetakController::class, 'printRaport'])->name('tahfidz.cetak.santri');
+        Route::get('/tahfidz/cetak/halaqah/{halaqah}', [TahfidzCetakController::class, 'printHalaqahRaport'])->name('tahfidz.cetak.halaqah');
+        Route::get('/tahfidz/cetak/sertifikat/{sertifikat}', [TahfidzCetakController::class, 'printSertifikat'])->name('tahfidz.cetak.sertifikat');
     });
 });

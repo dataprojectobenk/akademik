@@ -43,6 +43,11 @@ class TahfidzSetoranController extends Controller
         $tanggalFilter = trim((string) $request->query('tanggal', ''));
         $searchFilter = trim((string) $request->query('q', ''));
 
+        $canEditHalaqah = $semester !== null
+            && $activeHalaqah !== null
+            && ! $semester->is_locked
+            && $this->workspace->canEditHalaqah($user, $activeHalaqah);
+
         $setorans = null;
         $rekapSantris = collect();
         $bulanHeaders = [];
@@ -163,6 +168,7 @@ class TahfidzSetoranController extends Controller
                     'nis' => $s->nis,
                     'nama_lengkap' => $s->nama_lengkap,
                     'kelas_label' => $kelasLabel,
+                    'is_raport_locked' => $this->workspace->isRaportLocked($raport),
                     'values' => $values,
                     'meta' => $meta,
                 ]);
@@ -170,7 +176,7 @@ class TahfidzSetoranController extends Controller
 
             // Query log setoran harian terfilter
             $setoranQuery = TahfidzSetoran::query()
-                ->with(['santri:id,nis,nama_lengkap', 'muhaffizh:id,nama_lengkap'])
+                ->with(['santri:id,nis,nama_lengkap', 'muhaffizh:id,nama_lengkap', 'halaqah:id,muhaffizh_id'])
                 ->where('semester_id', $semester->id)
                 ->whereIn('santri_id', $santriIds === [] ? [0] : $santriIds)
                 ->orderByDesc('tanggal_setor')
@@ -191,25 +197,33 @@ class TahfidzSetoranController extends Controller
                 });
             }
 
-            $setorans = $setoranQuery->paginate(20)->withQueryString()->through(fn (TahfidzSetoran $row) => [
-                'id' => $row->id,
-                'santri_id' => $row->santri_id,
-                'santri_nis' => $row->santri?->nis ?? '-',
-                'santri_nama' => $row->santri?->nama_lengkap ?? '-',
-                'muhaffizh_nama' => $row->muhaffizh?->nama_lengkap ?? '-',
-                'tanggal_setor' => $row->tanggal_setor?->format('Y-m-d'),
-                'jenis_setoran' => $row->jenis_setoran?->value,
-                'jenis_label' => $row->jenis_setoran?->label(),
-                'juz_mulai' => $row->juz_mulai,
-                'juz_sampai' => $row->juz_sampai,
-                'juz' => $row->juz,
-                'halaman_mulai' => $row->halaman_mulai,
-                'halaman_sampai' => $row->halaman_sampai,
-                'no_halaman' => $row->no_halaman,
-                'jumlah_halaman' => (int) $row->jumlah_halaman,
-                'predikat' => $row->predikat?->value,
-                'catatan_kendala' => $row->catatan_kendala,
-            ]);
+            $setorans = $setoranQuery->paginate(20)->withQueryString()->through(function (TahfidzSetoran $row) use ($user, $canEditHalaqah, $raportsBySantri) {
+                $rowRaport = $raportsBySantri->get($row->santri_id);
+                $canEditSourceHalaqah = $row->halaqah
+                    ? $this->workspace->canEditHalaqah($user, $row->halaqah)
+                    : $user->role === 'super_admin';
+
+                return [
+                    'id' => $row->id,
+                    'santri_id' => $row->santri_id,
+                    'santri_nis' => $row->santri?->nis ?? '-',
+                    'santri_nama' => $row->santri?->nama_lengkap ?? '-',
+                    'muhaffizh_nama' => $row->muhaffizh?->nama_lengkap ?? '-',
+                    'tanggal_setor' => $row->tanggal_setor?->format('Y-m-d'),
+                    'jenis_setoran' => $row->jenis_setoran?->value,
+                    'jenis_label' => $row->jenis_setoran?->label(),
+                    'juz_mulai' => $row->juz_mulai,
+                    'juz_sampai' => $row->juz_sampai,
+                    'juz' => $row->juz,
+                    'halaman_mulai' => $row->halaman_mulai,
+                    'halaman_sampai' => $row->halaman_sampai,
+                    'no_halaman' => $row->no_halaman,
+                    'jumlah_halaman' => (int) $row->jumlah_halaman,
+                    'predikat' => $row->predikat?->value,
+                    'catatan_kendala' => $row->catatan_kendala,
+                    'can_edit_row' => $canEditHalaqah && $canEditSourceHalaqah && ! $this->workspace->isRaportLocked($rowRaport),
+                ];
+            });
         }
 
         return Inertia::render('Tahfidz/Setoran/Index', [
@@ -259,10 +273,7 @@ class TahfidzSetoranController extends Controller
             'canImportExcel' => in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)
                 || $user->hasPermission('tahfidz.halaqah.manage'),
             'isPengampu' => in_array($user->role, ['musyrif', 'ustadz', 'pengampu_tahfidz'], true),
-            'canEdit' => $semester !== null
-                && $activeHalaqah !== null
-                && ! $semester->is_locked
-                && $this->workspace->canEditHalaqah($user, $activeHalaqah),
+            'canEdit' => $canEditHalaqah,
             'periodeAktif' => $period['activeSemester'] ? [
                 'tahun_ajaran' => $period['activeSemester']->tahunAjaran?->nama ?? '-',
                 'semester' => $period['activeSemester']->nama,
@@ -281,6 +292,7 @@ class TahfidzSetoranController extends Controller
 
         $halaqah = TahfidzHalaqah::query()->findOrFail($validated['halaqah_id']);
         $this->workspace->authorizeHalaqahEditor($request->user(), $halaqah);
+        $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
 
         $isMember = TahfidzHalaqahSantri::query()
             ->where('halaqah_id', $halaqah->id)
@@ -293,6 +305,8 @@ class TahfidzSetoranController extends Controller
                 'santri_id' => 'Santri tidak terdaftar aktif pada halaqah ini.',
             ]);
         }
+
+        $this->workspace->ensureRaportEditable($semester->id, (int) $validated['santri_id'], 'setoran harian');
 
         $payload = $this->normalizeSetoranPayload($validated);
 
@@ -325,6 +339,8 @@ class TahfidzSetoranController extends Controller
             abort(403, 'Anda tidak memiliki akses mengubah setoran ini.');
         }
 
+        $this->workspace->ensureRaportEditable($setoran->semester_id, $setoran->santri_id, 'setoran harian');
+
         $validated = $this->validateSetoran($request, requireContext: false);
         $payload = $this->normalizeSetoranPayload($validated);
 
@@ -352,6 +368,8 @@ class TahfidzSetoranController extends Controller
         } elseif ($request->user()->role !== 'super_admin') {
             abort(403, 'Anda tidak memiliki akses menghapus setoran ini.');
         }
+
+        $this->workspace->ensureRaportEditable($setoran->semester_id, $setoran->santri_id, 'setoran harian');
 
         DB::transaction(function () use ($setoran, $request): void {
             $semesterId = $setoran->semester_id;
@@ -382,13 +400,23 @@ class TahfidzSetoranController extends Controller
             return back()->with('error', 'Semester telah dikunci, kehadiran halaqah tidak dapat diubah.');
         }
 
-        DB::transaction(function () use ($halaqah, $semester, $validated, $request): void {
+        $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
+
+        $savedCount = 0;
+        $skippedLocked = 0;
+
+        DB::transaction(function () use ($halaqah, $semester, $validated, $request, &$savedCount, &$skippedLocked): void {
             $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $request->user()->id);
             $raportBySantri = $roster->mapWithKeys(fn (array $item) => [$item['santri']->id => $item['raport']]);
 
             foreach ($validated['entries'] as $entry) {
                 $raport = $raportBySantri->get((int) $entry['santri_id']);
                 if (! $raport) {
+                    continue;
+                }
+                if ($this->workspace->isRaportLocked($raport)) {
+                    $skippedLocked++;
+
                     continue;
                 }
 
@@ -405,8 +433,13 @@ class TahfidzSetoranController extends Controller
                         'updated_by' => $request->user()->id,
                     ]
                 );
+                $savedCount++;
             }
         });
+
+        if ($savedCount === 0 && $skippedLocked > 0) {
+            return back()->with('error', 'Raport tahfidz seluruh santri terpilih sudah difinalisasi/diterbitkan sehingga kehadiran tidak dapat diubah.');
+        }
 
         return back()->with('success', "Kehadiran halaqah {$halaqah->nama_halaqah} berhasil disimpan.");
     }
@@ -419,10 +452,10 @@ class TahfidzSetoranController extends Controller
         $rules = [
             'tanggal_setor' => ['required', 'date'],
             'jenis_setoran' => ['required', Rule::enum(JenisSetoranTahfidz::class)],
-            'juz_mulai' => ['nullable', 'integer', 'min:1', 'max:30'],
+            'juz_mulai' => ['nullable', 'required_with:juz_sampai', 'integer', 'min:1', 'max:30'],
             'juz_sampai' => ['nullable', 'integer', 'min:1', 'max:30', 'gte:juz_mulai'],
             'juz' => ['nullable', 'string', 'max:30'],
-            'halaman_mulai' => ['nullable', 'integer', 'min:1', 'max:604'],
+            'halaman_mulai' => ['nullable', 'required_with:halaman_sampai', 'integer', 'min:1', 'max:604'],
             'halaman_sampai' => ['nullable', 'integer', 'min:1', 'max:604', 'gte:halaman_mulai'],
             'no_halaman' => ['nullable', 'string', 'max:50'],
             'jumlah_halaman' => ['nullable', 'integer', 'min:1', 'max:604'],
@@ -436,7 +469,10 @@ class TahfidzSetoranController extends Controller
             $rules['santri_id'] = ['required', 'integer', 'exists:santris,id'];
         }
 
-        return $request->validate($rules);
+        return $request->validate($rules, [
+            'juz_mulai.required_with' => 'Juz mulai wajib diisi apabila juz sampai diisi.',
+            'halaman_mulai.required_with' => 'Halaman mulai wajib diisi apabila halaman sampai diisi.',
+        ]);
     }
 
     /**
