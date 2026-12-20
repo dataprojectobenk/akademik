@@ -128,7 +128,7 @@ class TahfidzAbsensiService
             return $sesi->fresh(['ketidakhadirans']);
         });
 
-        // Otomatis perbarui rekap kehadiran bulanan di tahfidz_raport_kehadirans
+        // Otomatis perbarui rekap kehadiran bulanan di tahfidz_raport_kehadirans (tanpa menimpa impor Excel)
         $parsedDate = Carbon::parse($tanggal);
         $this->syncMonthToRaport(
             $halaqah,
@@ -137,6 +137,7 @@ class TahfidzAbsensiService
             (int) $parsedDate->year,
             $actorId,
             $pengaturan,
+            respectImportExcel: true,
         );
 
         return $sesi;
@@ -361,6 +362,7 @@ class TahfidzAbsensiService
         int $tahun,
         int $actorId,
         ?TahfidzPengaturan $pengaturan = null,
+        bool $respectImportExcel = false,
     ): int {
         $pengaturan ??= $this->workspace->resolvePengaturan();
         $terlambatDihitungHadir = (bool) $pengaturan->terlambat_dihitung_hadir;
@@ -402,14 +404,25 @@ class TahfidzAbsensiService
             $terlambatDihitungHadir,
             $totalSesi,
             $dailyStats,
+            $respectImportExcel,
             &$synced
         ): void {
             $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $actorId);
+            $existingByRaportId = TahfidzRaportKehadiran::query()
+                ->whereIn('tahfidz_raport_id', $roster->pluck('raport.id')->all() ?: [0])
+                ->where('tahun', $tahun)
+                ->where('bulan', $bulan)
+                ->get()
+                ->keyBy('tahfidz_raport_id');
 
             foreach ($roster as $item) {
                 $santri = $item['santri'];
                 $raport = $item['raport'];
                 if ($this->workspace->isRaportLocked($raport)) {
+                    continue;
+                }
+                $existing = $existingByRaportId->get($raport->id);
+                if ($respectImportExcel && $existing && $existing->sumber_data === 'import_excel') {
                     continue;
                 }
                 $stat = $dailyStats[$santri->id] ?? ['sakit' => 0, 'izin' => 0, 'alpa' => 0, 'terlambat' => 0];

@@ -184,23 +184,31 @@ export default function PrintTahfidzRaport({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {tahsinRows.map((row) => (
-                                            <tr key={row.no}>
-                                                <td className="border border-black px-1.5 py-[5px] text-center">{row.no}</td>
-                                                <td className="border border-black px-2 py-[5px]">{row.label}</td>
-                                                <td className="border border-black px-2 py-[5px] text-center">{formatScore(doc.kkm, pembulatan)}</td>
-                                                <td className="border border-black px-2 py-[5px] text-center font-semibold">
-                                                    {formatScore(row.nilai, pembulatan)}
-                                                </td>
-                                                <td className="border border-black px-2 py-[5px] text-center">
-                                                    {row.nilai !== null && row.nilai !== undefined
-                                                        ? Number(row.nilai) >= Number(doc.kkm)
-                                                            ? 'TUNTAS'
-                                                            : 'PERLU LATIHAN'
-                                                        : '-'}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {tahsinRows.map((row) => {
+                                            const hasNilai = row.nilai !== null && row.nilai !== undefined && row.nilai !== '';
+                                            const comparableNilai = hasNilai
+                                                ? (pembulatan === 'round_integer' ? Math.round(Number(row.nilai)) : Number(row.nilai))
+                                                : null;
+                                            const comparableKkm = pembulatan === 'round_integer' ? Math.round(Number(doc.kkm)) : Number(doc.kkm);
+
+                                            return (
+                                                <tr key={row.no}>
+                                                    <td className="border border-black px-1.5 py-[5px] text-center">{row.no}</td>
+                                                    <td className="border border-black px-2 py-[5px]">{row.label}</td>
+                                                    <td className="border border-black px-2 py-[5px] text-center">{formatScore(doc.kkm, pembulatan)}</td>
+                                                    <td className="border border-black px-2 py-[5px] text-center font-semibold">
+                                                        {formatScore(row.nilai, pembulatan)}
+                                                    </td>
+                                                    <td className="border border-black px-2 py-[5px] text-center">
+                                                        {comparableNilai !== null
+                                                            ? comparableNilai >= comparableKkm
+                                                                ? 'TUNTAS'
+                                                                : 'PERLU LATIHAN'
+                                                            : '-'}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                         <tr className="bg-slate-50 font-bold">
                                             <td colSpan={3} className="border border-black px-2 py-[5px] text-right uppercase">
                                                 Nilai Akhir / Predikat
@@ -326,6 +334,16 @@ export default function PrintTahfidzRaport({
                                             </tr>
                                         </tbody>
                                     </table>
+
+                                    {doc.ringkasan_nilai?.rekomendasi_kenaikan_mustawa !== null
+                                        && doc.ringkasan_nilai?.rekomendasi_kenaikan_mustawa !== undefined && (
+                                        <div className="mt-2 border border-black px-2.5 py-1.5 text-[10px]">
+                                            <span className="font-bold">Rekomendasi Kenaikan Mustawa: </span>
+                                            {doc.ringkasan_nilai.rekomendasi_kenaikan_mustawa
+                                                ? 'Naik ke Mustawa Berikutnya'
+                                                : 'Pemantapan di Mustawa Saat Ini'}
+                                        </div>
+                                    )}
                                 </div>
                             </>
                         )}

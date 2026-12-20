@@ -46,7 +46,7 @@ export const NAV_GROUPS = [
             { id: 'tahfidz-absensi', label: 'Absensi Halaqah', href: '/tahfidz/absensi', icon: 'check', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['ustadz', 'musyrif', 'pengampu_tahfidz'], hiddenForRoles: ['super_admin', 'mudir', 'pj_tahfidz'] },
             { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', href: '/tahfidz/penilaian', icon: 'table', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
             { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', href: '/tahfidz/sertifikasi', icon: 'award', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', href: '/tahfidz/cetak', icon: 'printer', permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif'] },
+            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', href: '/tahfidz/cetak', icon: 'printer', permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif', 'pengampu_tahfidz', 'ustadz'] },
         ],
     },
     {
@@ -58,6 +58,7 @@ export const NAV_GROUPS = [
             { id: 'asatidz', label: 'Pengguna & Asatidz', href: '/asatidz', icon: 'user-check', permissions: ['asatidz.view', 'asatidz.manage'], roles: ['super_admin'] },
             { id: 'jabatan-akses', label: 'Jabatan & Hak Akses', href: '/jabatan-akses', icon: 'key', permissions: ['asatidz.manage'], roles: ['super_admin'] },
             { id: 'rombel', label: 'Rombel & Wali Kelas', href: '/rombel', icon: 'layers', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
+            { id: 'kenaikan-kelas', label: 'Kenaikan Kelas Massal', href: '/kenaikan-kelas', icon: 'transfer', permissions: ['kurikulum.manage', 'santri.manage'], roles: ['super_admin'] },
             { id: 'kurikulum', label: 'Kurikulum & KKM', href: '/kurikulum', icon: 'book', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
             { id: 'impor-ekspor', label: 'Impor & Ekspor Data', href: '/impor-ekspor', icon: 'transfer', permissions: ['data_transfer.manage'], roles: ['super_admin'] },
         ],

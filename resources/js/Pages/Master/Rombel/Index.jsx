@@ -38,6 +38,7 @@ export default function RombelIndex({
     const user = auth?.user;
 
     const [kelasModalOpen, setKelasModalOpen] = useState(false);
+    const [cloneRombelModalOpen, setCloneRombelModalOpen] = useState(false);
     const [editingKelas, setEditingKelas] = useState(null);
     const [genderFilter, setGenderFilter] = useState('all');
     const kelasFormRef = useRef(null);
@@ -61,6 +62,30 @@ export default function RombelIndex({
         wali_kelas_id: '',
         kkm_default: 60,
     });
+
+    const otherTahunAjarans = tahunAjarans.filter((ta) => String(ta.id) !== defaultTaId);
+    const cloneRombelForm = useForm({
+        source_tahun_ajaran_id: otherTahunAjarans[0]?.id ? String(otherTahunAjarans[0].id) : '',
+        target_tahun_ajaran_id: defaultTaId,
+        include_mapels: true,
+    });
+
+    const openCloneRombelModal = () => {
+        cloneRombelForm.clearErrors();
+        cloneRombelForm.setData({
+            source_tahun_ajaran_id: otherTahunAjarans[0]?.id ? String(otherTahunAjarans[0].id) : '',
+            target_tahun_ajaran_id: defaultTaId,
+            include_mapels: true,
+        });
+        setCloneRombelModalOpen(true);
+    };
+
+    const submitCloneRombel = (e) => {
+        e.preventDefault();
+        cloneRombelForm.post(appUrl('/kurikulum/rombel/clone'), {
+            onSuccess: () => setCloneRombelModalOpen(false),
+        });
+    };
 
     const handleChangeTahunAjaran = (taId) => {
         router.get(
@@ -141,7 +166,22 @@ export default function RombelIndex({
                             </p>
                         </div>
 
-                        <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+                        <div className="flex flex-wrap shrink-0 items-center justify-between gap-2 sm:justify-end">
+                            <Link
+                                href={appUrl('/kenaikan-kelas')}
+                                className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            >
+                                Kenaikan Kelas Massal
+                            </Link>
+                            {otherTahunAjarans.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={openCloneRombelModal}
+                                    className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200 dark:hover:bg-gray-800"
+                                >
+                                    Salin Rombel TA Lalu
+                                </button>
+                            )}
                             <Link
                                 href={appUrl('/kurikulum')}
                                 className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200 dark:hover:bg-gray-800"
@@ -490,6 +530,88 @@ export default function RombelIndex({
                                 {kelasForm.processing ? 'Menyimpan...' : 'Simpan Rombel'}
                             </button>
                         </div>
+                    </div>
+                </form>
+            </ModalDialog>
+
+            {/* Modal Salin Rombel dari TA Sebelumnya */}
+            <ModalDialog
+                open={cloneRombelModalOpen}
+                onClose={() => setCloneRombelModalOpen(false)}
+                titleId="clone-rombel-title"
+                title="Salin Struktur Rombel & Mapel Antar Tahun Ajaran"
+                maxWidthClass="max-w-md"
+            >
+                <form onSubmit={submitCloneRombel} className="space-y-4">
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
+                        Salin seluruh kelas (Wustha/Ulya, Wali Kelas, KKM) dari Tahun Ajaran sumber ke Tahun Ajaran tujuan. Santri dipindahkan secara terpisah melalui menu Kenaikan Kelas Massal.
+                    </p>
+
+                    <div>
+                        <label htmlFor="cr-src" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                            Tahun Ajaran Sumber
+                        </label>
+                        <select
+                            id="cr-src"
+                            value={cloneRombelForm.data.source_tahun_ajaran_id}
+                            onChange={(e) => cloneRombelForm.setData('source_tahun_ajaran_id', e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                        >
+                            {otherTahunAjarans.map((ta) => (
+                                <option key={ta.id} value={String(ta.id)}>
+                                    {ta.nama}
+                                </option>
+                            ))}
+                        </select>
+                        <FieldError message={cloneRombelForm.errors.source_tahun_ajaran_id} />
+                    </div>
+
+                    <div>
+                        <label htmlFor="cr-dst" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                            Tahun Ajaran Tujuan
+                        </label>
+                        <select
+                            id="cr-dst"
+                            value={cloneRombelForm.data.target_tahun_ajaran_id}
+                            onChange={(e) => cloneRombelForm.setData('target_tahun_ajaran_id', e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                        >
+                            {tahunAjarans.map((ta) => (
+                                <option key={ta.id} value={String(ta.id)}>
+                                    {ta.nama} {ta.is_active ? '(Aktif)' : ''}
+                                </option>
+                            ))}
+                        </select>
+                        <FieldError message={cloneRombelForm.errors.target_tahun_ajaran_id} />
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
+                        <input
+                            type="checkbox"
+                            checked={cloneRombelForm.data.include_mapels}
+                            onChange={(e) => cloneRombelForm.setData('include_mapels', e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                        />
+                        Sekaligus salin plotting mata pelajaran, pengampu, &amp; KKM
+                    </label>
+
+                    <FormErrorAlert errors={cloneRombelForm.errors} />
+
+                    <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-[#1F2937]">
+                        <button
+                            type="button"
+                            onClick={() => setCloneRombelModalOpen(false)}
+                            className="min-h-9 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 dark:border-gray-700 dark:text-gray-300"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={cloneRombelForm.processing || !cloneRombelForm.data.source_tahun_ajaran_id}
+                            className="min-h-9 rounded-lg bg-[#059669] px-4 text-xs font-semibold text-white hover:bg-[#047857] disabled:opacity-50"
+                        >
+                            {cloneRombelForm.processing ? 'Menyalin...' : 'Salin Rombel'}
+                        </button>
                     </div>
                 </form>
             </ModalDialog>

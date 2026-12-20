@@ -408,8 +408,10 @@ class TahfidzAbsensiController extends Controller
     private function authorizeAdminImport(Request $request): void
     {
         $user = $request->user();
-        $isAllowed = in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)
-            || $user->hasPermission('tahfidz.halaqah.manage');
+        $isAllowed = $user->role !== 'mudir' && (
+            in_array($user->role, ['super_admin', 'pj_tahfidz'], true)
+            || $user->hasPermission('tahfidz.halaqah.manage')
+        );
 
         if (! $isAllowed) {
             abort(403, 'Hanya Admin atau Koordinator Tahfidz yang dapat mengimpor rekap kehadiran Excel.');

@@ -12,6 +12,7 @@ use App\Models\TahfidzRaport;
 use App\Models\TahfidzRaportJuz;
 use App\Models\TahfidzRaportTahsin;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -311,6 +312,7 @@ class TahfidzPenilaianImportService
                 'total_juz' => $this->findColumnIndex($headers, ['total hafalan (juz)', 'total hafalan', 'total_juz_akhir']),
                 'rincian' => $this->findColumnIndex($headers, ['rincian hafalan', 'rincian']),
                 'rekomendasi' => $this->findColumnIndex($headers, ['naik mustawa (ya/tidak)', 'naik mustawa', 'rekomendasi']),
+                'catatan_raport' => $this->findColumnIndex($headers, ['catatan raport', 'catatan muhaffizh']),
                 'catatan' => $this->findColumnIndex($headers, ['catatan', 'catatan muhaffizh']),
             ];
 
@@ -412,36 +414,26 @@ class TahfidzPenilaianImportService
                     : null;
 
                 $tglRaw = $colIdx['tanggal'] !== null ? trim((string) ($cells[$colIdx['tanggal']] ?? '')) : '';
-                $tglUjian = null;
-                if ($tglRaw !== '') {
-                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglRaw)) {
-                        $tglUjian = $tglRaw;
-                    } else {
-                        $ts = strtotime($tglRaw);
-                        if ($ts === false) {
-                            $errors[] = "Format tanggal '{$tglRaw}' tidak valid (gunakan YYYY-MM-DD).";
-                        } else {
-                            $tglUjian = date('Y-m-d', $ts);
-                        }
-                    }
-                }
+                $tglUjian = $this->parseDateString($tglRaw, $errors);
 
                 $remedialRaw = $colIdx['remedial'] !== null ? trim((string) ($cells[$colIdx['remedial']] ?? '')) : '';
                 $isRemedial = $this->parseNullableBool($remedialRaw) ?? false;
 
                 $totalJuzRaw = $colIdx['total_juz'] !== null ? trim((string) ($cells[$colIdx['total_juz']] ?? '')) : '';
+                $totalJuzNormalized = str_replace(',', '.', $totalJuzRaw);
                 $totalJuzAkhir = null;
                 if ($totalJuzRaw !== '') {
-                    if (! is_numeric($totalJuzRaw) || (float) $totalJuzRaw < 0 || (float) $totalJuzRaw > 30) {
+                    if (! is_numeric($totalJuzNormalized) || (float) $totalJuzNormalized < 0 || (float) $totalJuzNormalized > 30) {
                         $errors[] = "Total Hafalan '{$totalJuzRaw}' harus angka 0–30.";
                     } else {
-                        $totalJuzAkhir = round((float) $totalJuzRaw, 1);
+                        $totalJuzAkhir = round((float) $totalJuzNormalized, 1);
                     }
                 }
 
                 $rincian = $colIdx['rincian'] !== null ? trim((string) ($cells[$colIdx['rincian']] ?? '')) : '';
+                $catatanRaport = $colIdx['catatan_raport'] !== null ? trim((string) ($cells[$colIdx['catatan_raport']] ?? '')) : '';
 
-                if ($juzKe === null && $totalJuzAkhir === null && $rincian === '' && $catatan === '' && $rekomendasi === null) {
+                if ($juzKe === null && $totalJuzAkhir === null && $rincian === '' && $catatan === '' && $catatanRaport === '' && $rekomendasi === null) {
                     $errors[] = 'Baris tidak memiliki data ujian juz maupun rekap Tahfizh.';
                 }
 
@@ -470,6 +462,7 @@ class TahfidzPenilaianImportService
                     'total_juz_akhir' => $totalJuzAkhir,
                     'rincian_hafalan_snapshot' => $rincian !== '' ? $rincian : null,
                     'rekomendasi_kenaikan_mustawa' => $rekomendasi,
+                    'catatan_muhaffizh' => $catatanRaport !== '' ? $catatanRaport : null,
                     'catatan' => $catatan !== '' ? $catatan : null,
                 ];
             }
@@ -649,7 +642,9 @@ class TahfidzPenilaianImportService
                     if (array_key_exists('rekomendasi_kenaikan_mustawa', $row) && $row['rekomendasi_kenaikan_mustawa'] !== null) {
                         $updates['rekomendasi_kenaikan_mustawa'] = (bool) $row['rekomendasi_kenaikan_mustawa'];
                     }
-                    if (empty($row['juz_ke']) && ($row['catatan'] ?? '') !== '' && $row['catatan'] !== null) {
+                    if (($row['catatan_muhaffizh'] ?? '') !== '' && $row['catatan_muhaffizh'] !== null) {
+                        $updates['catatan_muhaffizh'] = trim((string) $row['catatan_muhaffizh']);
+                    } elseif (empty($row['juz_ke']) && ($row['catatan'] ?? '') !== '' && $row['catatan'] !== null) {
                         $updates['catatan_muhaffizh'] = trim((string) $row['catatan']);
                     }
 
@@ -657,7 +652,7 @@ class TahfidzPenilaianImportService
                         $updates['updated_by'] = $actorId;
                         $raport->update($updates);
 
-                        if (isset($updates['total_juz_akhir']) || isset($updates['rincian_hafalan_snapshot'])) {
+                        if ($semester->is_active && (isset($updates['total_juz_akhir']) || isset($updates['rincian_hafalan_snapshot']))) {
                             $profil = TahfidzProfil::query()->firstOrNew(['santri_id' => $santriId]);
                             if (isset($updates['total_juz_akhir'])) {
                                 $profil->total_hafalan_juz = min(30.0, max(0.0, $updates['total_juz_akhir']));
@@ -723,6 +718,38 @@ class TahfidzPenilaianImportService
         }
 
         return null;
+    }
+
+    /**
+     * @param  list<string>  $errors
+     */
+    private function parseDateString(string $raw, array &$errors): ?string
+    {
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+            return $raw;
+        }
+
+        if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $raw, $matches)) {
+            $day = (int) $matches[1];
+            $month = (int) $matches[2];
+            $year = (int) $matches[3];
+            if (checkdate($month, $day, $year)) {
+                return Carbon::createFromDate($year, $month, $day)->format('Y-m-d');
+            }
+        }
+
+        $ts = strtotime($raw);
+        if ($ts === false) {
+            $errors[] = "Format tanggal '{$raw}' tidak valid (gunakan YYYY-MM-DD).";
+
+            return null;
+        }
+
+        return date('Y-m-d', $ts);
     }
 
     /**

@@ -44,13 +44,21 @@ function previewTahsinScore(entry, calc) {
     if (filled.length === 0) return null;
 
     if (calc?.tahsin_mode_hitung === 'bobot_persen') {
-        const b1 = Number(calc.tahsin_bobot_acak ?? 34);
-        const b2 = Number(calc.tahsin_bobot_talaqqi ?? 33);
-        const b3 = Number(calc.tahsin_bobot_lainnya ?? 33);
-        const totalB = b1 + b2 + b3;
-        if (totalB > 0) {
-            const val = (((nums[0] ?? 0) * b1) + ((nums[1] ?? 0) * b2) + ((nums[2] ?? 0) * b3)) / totalB;
-            return applyCalcRounding(val, calc.pembulatan_nilai);
+        const pairs = [
+            [nums[0], Number(calc.tahsin_bobot_acak ?? 34)],
+            [nums[1], Number(calc.tahsin_bobot_talaqqi ?? 33)],
+            [nums[2], Number(calc.tahsin_bobot_lainnya ?? 33)],
+        ];
+        let weightedSum = 0;
+        let filledWeight = 0;
+        pairs.forEach(([val, weight]) => {
+            if (val !== null && !Number.isNaN(val) && weight > 0) {
+                weightedSum += val * weight;
+                filledWeight += weight;
+            }
+        });
+        if (filledWeight > 0) {
+            return applyCalcRounding(weightedSum / filledWeight, calc.pembulatan_nilai);
         }
     }
 
@@ -84,7 +92,7 @@ export default function TahfidzPenilaianIndex({
     isMonitorOnly = false,
     periodeAktif = null,
 }) {
-    const { auth } = usePage().props;
+    const { auth, errors: pageErrors = {} } = usePage().props;
     const user = auth?.user;
 
     const [searchText, setSearchText] = useState(filters.q ?? '');
@@ -94,27 +102,46 @@ export default function TahfidzPenilaianIndex({
     const [tahsinMap, setTahsinMap] = useState({});
     // State rekap Tahfizh (Mustawa 2-6)
     const [tahfizhMap, setTahfizhMap] = useState({});
+    const dirtySantriRef = useRef(new Set());
 
     useEffect(() => {
-        const nextTahsin = {};
-        const nextTahfizh = {};
-        rows.forEach((r) => {
-            nextTahsin[r.santri_id] = {
-                nilai_bacaan_halaman_acak: r.tahsin?.nilai_bacaan_halaman_acak ?? '',
-                nilai_halaman_talaqqi: r.tahsin?.nilai_halaman_talaqqi ?? '',
-                nilai_lainnya: r.tahsin?.nilai_lainnya ?? '',
-                catatan: r.tahsin?.catatan ?? '',
-                rekomendasi_kenaikan_mustawa: r.rekomendasi_kenaikan_mustawa,
-            };
-            nextTahfizh[r.santri_id] = {
-                total_juz_akhir: r.total_juz_akhir !== null && r.total_juz_akhir !== undefined ? String(r.total_juz_akhir) : '',
-                rincian_hafalan_snapshot: r.rincian_hafalan ?? '',
-                catatan_muhaffizh: r.catatan_muhaffizh ?? '',
-                rekomendasi_kenaikan_mustawa: r.rekomendasi_kenaikan_mustawa,
-            };
+        dirtySantriRef.current.clear();
+    }, [selectedSemester?.id, activeHalaqah?.id]);
+
+    useEffect(() => {
+        setTahsinMap((prev) => {
+            const next = {};
+            rows.forEach((r) => {
+                if (dirtySantriRef.current.has(r.santri_id) && prev[r.santri_id]) {
+                    next[r.santri_id] = prev[r.santri_id];
+                    return;
+                }
+                next[r.santri_id] = {
+                    nilai_bacaan_halaman_acak: r.tahsin?.nilai_bacaan_halaman_acak ?? '',
+                    nilai_halaman_talaqqi: r.tahsin?.nilai_halaman_talaqqi ?? '',
+                    nilai_lainnya: r.tahsin?.nilai_lainnya ?? '',
+                    catatan: r.tahsin?.catatan ?? '',
+                    rekomendasi_kenaikan_mustawa: r.rekomendasi_kenaikan_mustawa,
+                };
+            });
+            return next;
         });
-        setTahsinMap(nextTahsin);
-        setTahfizhMap(nextTahfizh);
+        setTahfizhMap((prev) => {
+            const next = {};
+            rows.forEach((r) => {
+                if (dirtySantriRef.current.has(r.santri_id) && prev[r.santri_id]) {
+                    next[r.santri_id] = prev[r.santri_id];
+                    return;
+                }
+                next[r.santri_id] = {
+                    total_juz_akhir: r.total_juz_akhir !== null && r.total_juz_akhir !== undefined ? String(r.total_juz_akhir) : '',
+                    rincian_hafalan_snapshot: r.rincian_hafalan ?? '',
+                    catatan_muhaffizh: r.catatan_muhaffizh ?? '',
+                    rekomendasi_kenaikan_mustawa: r.rekomendasi_kenaikan_mustawa,
+                };
+            });
+            return next;
+        });
     }, [rows]);
 
     // Modal Juz Ujian (Tahfizh)
@@ -172,6 +199,7 @@ export default function TahfidzPenilaianIndex({
     };
 
     const setTahsinField = (santriId, field, value) => {
+        dirtySantriRef.current.add(santriId);
         setTahsinMap((prev) => ({
             ...prev,
             [santriId]: {
@@ -182,6 +210,7 @@ export default function TahfidzPenilaianIndex({
     };
 
     const setTahfizhField = (santriId, field, value) => {
+        dirtySantriRef.current.add(santriId);
         setTahfizhMap((prev) => ({
             ...prev,
             [santriId]: {
@@ -218,6 +247,7 @@ export default function TahfidzPenilaianIndex({
             {
                 preserveScroll: true,
                 onStart: () => setSavingBulk(true),
+                onSuccess: () => dirtySantriRef.current.clear(),
                 onFinish: () => setSavingBulk(false),
             },
         );
@@ -249,6 +279,7 @@ export default function TahfidzPenilaianIndex({
             {
                 preserveScroll: true,
                 onStart: () => setSavingBulk(true),
+                onSuccess: () => dirtySantriRef.current.clear(),
                 onFinish: () => setSavingBulk(false),
             },
         );
@@ -368,6 +399,7 @@ export default function TahfidzPenilaianIndex({
         const validRows = importRows.filter((r) => r.is_valid);
         if (validRows.length === 0) return;
 
+        setImportError('');
         router.post(
             appUrl('/tahfidz/penilaian/impor/commit'),
             {
@@ -379,6 +411,10 @@ export default function TahfidzPenilaianIndex({
                 preserveScroll: true,
                 onStart: () => setCommittingImport(true),
                 onFinish: () => setCommittingImport(false),
+                onError: (errors) => {
+                    const firstMsg = Object.values(errors ?? {})[0];
+                    setImportError(firstMsg || 'Gagal menyimpan data impor penilaian.');
+                },
                 onSuccess: () => {
                     setImportModalOpen(false);
                     setImportFile(null);
@@ -442,6 +478,8 @@ export default function TahfidzPenilaianIndex({
                             )}
                         </div>
                     </div>
+
+                    {!juzModalOpen && <FormErrorAlert errors={pageErrors} />}
 
                     {isMonitorOnly && (
                         <div className="rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-sky-800 sm:px-3.5 sm:py-2 sm:text-xs dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">

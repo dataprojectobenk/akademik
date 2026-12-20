@@ -1,6 +1,7 @@
 // resources/js/Pages/Tahfidz/Cetak/Index.jsx
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import ModalDialog from '../../../Components/ModalDialog';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -31,6 +32,7 @@ export default function TahfidzCetakIndex({
     const { auth } = usePage().props;
     const user = auth?.user;
     const [processing, setProcessing] = useState(false);
+    const [confirmBatchStatus, setConfirmBatchStatus] = useState(null);
 
     const navigateFilters = (overrides = {}) => {
         const params = {
@@ -65,7 +67,13 @@ export default function TahfidzCetakIndex({
         router.patch(
             appUrl(`/tahfidz/cetak/${activeHalaqah.id}/status`),
             { semester_id: selectedSemester.id, status },
-            { preserveScroll: true, onFinish: () => setProcessing(false) },
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setProcessing(false);
+                    setConfirmBatchStatus(null);
+                },
+            },
         );
     };
 
@@ -114,7 +122,7 @@ export default function TahfidzCetakIndex({
                                         <button
                                             type="button"
                                             disabled={processing}
-                                            onClick={() => handleBatchStatus('final')}
+                                            onClick={() => setConfirmBatchStatus('final')}
                                             className="h-8 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60 sm:h-9 sm:px-3 sm:text-xs dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
                                         >
                                             Finalisasi
@@ -124,7 +132,7 @@ export default function TahfidzCetakIndex({
                                                 <button
                                                     type="button"
                                                     disabled={processing}
-                                                    onClick={() => handleBatchStatus('published')}
+                                                    onClick={() => setConfirmBatchStatus('published')}
                                                     className="h-8 rounded-lg bg-[#0B1713] px-2.5 text-[11px] font-semibold text-white hover:bg-[#162C24] disabled:opacity-60 sm:h-9 sm:px-3 sm:text-xs dark:bg-emerald-500 dark:text-slate-950"
                                                 >
                                                     Publikasikan
@@ -132,7 +140,7 @@ export default function TahfidzCetakIndex({
                                                 <button
                                                     type="button"
                                                     disabled={processing}
-                                                    onClick={() => handleBatchStatus('draft')}
+                                                    onClick={() => setConfirmBatchStatus('draft')}
                                                     className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 sm:h-9 sm:px-3 sm:text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-gray-300"
                                                 >
                                                     Buka Draft
@@ -473,6 +481,47 @@ export default function TahfidzCetakIndex({
                     )}
                 </div>
             </ZenithShell>
+
+            <ModalDialog
+                open={Boolean(confirmBatchStatus)}
+                onClose={() => !processing && setConfirmBatchStatus(null)}
+                title={
+                    confirmBatchStatus === 'published'
+                        ? 'Publikasikan Raport Halaqah?'
+                        : confirmBatchStatus === 'final'
+                          ? 'Finalisasi Raport Halaqah?'
+                          : 'Kembalikan ke Status Draft?'
+                }
+                maxWidthClass="max-w-md"
+            >
+                <div className="space-y-4">
+                    <p className="text-xs text-slate-600 dark:text-gray-300">
+                        {confirmBatchStatus === 'published'
+                            ? `Publikasikan seluruh raport santri di ${activeHalaqah?.nama_halaqah ?? 'halaqah ini'}? Raport yang dipublikasikan akan tampil di Portal Wali.`
+                            : confirmBatchStatus === 'final'
+                              ? `Finalisasi seluruh raport draft di ${activeHalaqah?.nama_halaqah ?? 'halaqah ini'}? Nilai dan absensi santri akan dikunci dari perubahan pengampu (raport yang sudah published tetap dipertahankan).`
+                              : `Kembalikan seluruh raport di ${activeHalaqah?.nama_halaqah ?? 'halaqah ini'} menjadi Draft agar dapat diedit kembali?`}
+                    </p>
+                    <div className="flex justify-end gap-2">
+                        <button
+                            type="button"
+                            disabled={processing}
+                            onClick={() => setConfirmBatchStatus(null)}
+                            className="h-8 rounded border border-slate-200 px-3 text-xs font-medium text-slate-700 dark:border-gray-700 dark:text-gray-200"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            disabled={processing}
+                            onClick={() => handleBatchStatus(confirmBatchStatus)}
+                            className="h-8 rounded bg-[#0B1713] px-3.5 text-xs font-semibold text-white hover:bg-[#162C24] disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                        >
+                            {processing ? 'Memproses...' : 'Ya, Lanjutkan'}
+                        </button>
+                    </div>
+                </div>
+            </ModalDialog>
         </>
     );
 }

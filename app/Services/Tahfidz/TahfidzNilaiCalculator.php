@@ -80,17 +80,23 @@ class TahfidzNilaiCalculator
         }
 
         if ($pengaturan->tahsin_mode_hitung === 'bobot_persen') {
-            $bAcak = (int) $pengaturan->tahsin_bobot_acak;
-            $bTalaqqi = (int) $pengaturan->tahsin_bobot_talaqqi;
-            $bLainnya = (int) $pengaturan->tahsin_bobot_lainnya;
-            $totalBobot = $bAcak + $bTalaqqi + $bLainnya;
+            $pairs = [
+                [$bacaanAcak, (int) $pengaturan->tahsin_bobot_acak],
+                [$talaqqi, (int) $pengaturan->tahsin_bobot_talaqqi],
+                [$lainnya, (int) $pengaturan->tahsin_bobot_lainnya],
+            ];
 
-            if ($totalBobot > 0) {
-                $raw = ((($bacaanAcak ?? 0.0) * $bAcak)
-                    + (($talaqqi ?? 0.0) * $bTalaqqi)
-                    + (($lainnya ?? 0.0) * $bLainnya)) / $totalBobot;
+            $weightedSum = 0.0;
+            $filledWeight = 0;
+            foreach ($pairs as [$val, $weight]) {
+                if ($val !== null && $weight > 0) {
+                    $weightedSum += $val * $weight;
+                    $filledWeight += $weight;
+                }
+            }
 
-                return $this->applyRounding($raw, $pengaturan);
+            if ($filledWeight > 0) {
+                return $this->applyRounding($weightedSum / $filledWeight, $pengaturan);
             }
         }
 

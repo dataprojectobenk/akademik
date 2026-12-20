@@ -78,7 +78,21 @@ class TahfidzPengaturan extends Model
     public function resolvedBulanAktif(int $kodeSemester = 1): array
     {
         if (is_array($this->bulan_kehadiran_aktif) && $this->bulan_kehadiran_aktif !== []) {
-            return array_values(array_map('intval', $this->bulan_kehadiran_aktif));
+            $filtered = array_values(array_filter(
+                array_unique(array_map('intval', $this->bulan_kehadiran_aktif)),
+                static fn (int $b): bool => $kodeSemester === 2 ? ($b >= 1 && $b <= 6) : ($b >= 7 && $b <= 12)
+            ));
+
+            if ($filtered !== []) {
+                usort($filtered, static function (int $a, int $b): int {
+                    $orderA = $a >= 7 ? $a - 6 : $a + 6;
+                    $orderB = $b >= 7 ? $b - 6 : $b + 6;
+
+                    return $orderA <=> $orderB;
+                });
+
+                return $filtered;
+            }
         }
 
         if ($this->mode_periode_kehadiran === 'triwulan') {

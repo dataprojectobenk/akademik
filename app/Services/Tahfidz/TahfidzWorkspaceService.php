@@ -88,8 +88,11 @@ class TahfidzWorkspaceService
      *
      * @return Collection<int, TahfidzHalaqah>
      */
-    public function resolveAccessibleHalaqahs(User $user, ?Semester $semester): Collection
-    {
+    public function resolveAccessibleHalaqahs(
+        User $user,
+        ?Semester $semester,
+        bool $includeInactiveWithRaports = false,
+    ): Collection {
         if (! $semester) {
             return collect();
         }
@@ -101,10 +104,19 @@ class TahfidzWorkspaceService
             ])
             ->withCount(['halaqahSantris' => fn ($q) => $q->where('is_active', true)->whereHas('santri')])
             ->where('tahun_ajaran_id', $semester->tahun_ajaran_id)
-            ->where('is_active', true)
+            ->orderByDesc('is_active')
             ->orderBy('jenis_kelamin')
             ->orderBy('mustawa_id')
             ->orderBy('nama_halaqah');
+
+        if ($includeInactiveWithRaports) {
+            $query->where(function ($q) use ($semester): void {
+                $q->where('is_active', true)
+                    ->orWhereHas('raports', fn ($rq) => $rq->where('semester_id', $semester->id));
+            });
+        } else {
+            $query->where('is_active', true);
+        }
 
         if (! in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
             $query->where('muhaffizh_id', $user->id);
@@ -232,35 +244,49 @@ class TahfidzWorkspaceService
             ->keyBy('santri_id');
 
         $muhaffizhNama = $halaqah->muhaffizh?->nama_lengkap;
+        $halaqah->loadMissing('mustawa');
+        $pengaturan = $this->resolvePengaturan();
+        $calculator = app(TahfidzNilaiCalculator::class);
 
         return $members->map(function (TahfidzHalaqahSantri $hs) use (
             $existingRaports,
             $semester,
             $halaqah,
             $muhaffizhNama,
-            $actorId
+            $actorId,
+            $pengaturan,
+            $calculator
         ) {
             $santri = $hs->santri;
             $raport = $existingRaports->get($santri->id);
 
             if (! $raport) {
                 $profil = $santri->tahfidzProfil;
-                $raport = TahfidzRaport::query()->create([
-                    'semester_id' => $semester->id,
-                    'santri_id' => $santri->id,
-                    'mustawa_id' => $halaqah->mustawa_id,
-                    'halaqah_id' => $halaqah->id,
-                    'muhaffizh_id' => $halaqah->muhaffizh_id,
-                    'muhaffizh_nama_snapshot' => $muhaffizhNama,
-                    'total_juz_awal' => $profil?->total_hafalan_juz,
-                    'total_juz_akhir' => $profil?->total_hafalan_juz,
-                    'rincian_hafalan_snapshot' => $profil?->rincian_hafalan,
-                    'status' => 'draft',
-                    'updated_by' => $actorId,
-                ]);
+                $raport = TahfidzRaport::query()->firstOrCreate(
+                    [
+                        'semester_id' => $semester->id,
+                        'santri_id' => $santri->id,
+                    ],
+                    [
+                        'mustawa_id' => $halaqah->mustawa_id,
+                        'halaqah_id' => $halaqah->id,
+                        'muhaffizh_id' => $halaqah->muhaffizh_id,
+                        'muhaffizh_nama_snapshot' => $muhaffizhNama,
+                        'total_juz_awal' => $profil?->total_hafalan_juz,
+                        'total_juz_akhir' => $profil?->total_hafalan_juz,
+                        'rincian_hafalan_snapshot' => $profil?->rincian_hafalan,
+                        'status' => 'draft',
+                        'updated_by' => $actorId,
+                    ]
+                );
             } elseif (! $this->isRaportLocked($raport)) {
                 $updates = [];
-                if ((int) $raport->mustawa_id !== (int) $halaqah->mustawa_id) {
+                $mustawaChanged = (int) $raport->mustawa_id !== (int) $halaqah->mustawa_id;
+                $prevIsTahsin = $raport->mustawa?->isTahsin();
+                $nextIsTahsin = $halaqah->mustawa?->isTahsin();
+                $modeSwitched = $mustawaChanged && $prevIsTahsin !== null && $nextIsTahsin !== null && $prevIsTahsin !== $nextIsTahsin;
+
+                if ($mustawaChanged) {
                     $updates['mustawa_id'] = $halaqah->mustawa_id;
                 }
                 if ((int) $raport->halaqah_id !== (int) $halaqah->id) {
@@ -273,9 +299,17 @@ class TahfidzWorkspaceService
                     $updates['muhaffizh_nama_snapshot'] = $muhaffizhNama;
                 }
 
+                if ($modeSwitched) {
+                    $updates['rekomendasi_kenaikan_mustawa'] = null;
+                }
+
                 if ($updates !== []) {
                     $updates['updated_by'] = $actorId ?? $raport->updated_by;
                     $raport->update($updates);
+                }
+
+                if ($mustawaChanged) {
+                    $raport = $calculator->recalculateRaport($raport->fresh(), $pengaturan, $actorId);
                 }
             }
 
@@ -448,10 +482,40 @@ class TahfidzWorkspaceService
             ];
         }, $bulanHeaders);
 
+        $eligibleSemesterIds = null;
+        if ($semester) {
+            $semester->loadMissing('tahunAjaran');
+            $targetTahunMulai = (int) ($semester->tahunAjaran?->tahun_mulai ?? 0);
+            $targetKode = (int) $semester->kode_angka;
+            if ($targetTahunMulai > 0) {
+                $eligibleSemesterIds = Semester::query()
+                    ->with('tahunAjaran:id,tahun_mulai')
+                    ->get(['id', 'tahun_ajaran_id', 'kode_angka'])
+                    ->filter(function (Semester $s) use ($targetTahunMulai, $targetKode): bool {
+                        $tm = (int) ($s->tahunAjaran?->tahun_mulai ?? 0);
+
+                        return $tm < $targetTahunMulai || ($tm === $targetTahunMulai && (int) $s->kode_angka <= $targetKode);
+                    })
+                    ->pluck('id')
+                    ->all();
+            }
+        }
+
         $sertifikats = $santri
             ? TahfidzSertifikat::query()
                 ->where('santri_id', $santri->id)
                 ->where('status', StatusSertifikatTahfidz::Terbit->value)
+                ->when($eligibleSemesterIds !== null, function ($q) use ($eligibleSemesterIds, $semester): void {
+                    $q->where(function ($sub) use ($eligibleSemesterIds, $semester): void {
+                        $sub->whereIn('semester_id', $eligibleSemesterIds === [] ? [0] : $eligibleSemesterIds);
+                        if ($semester?->titimangsa_raport) {
+                            $sub->orWhere(function ($oq) use ($semester): void {
+                                $oq->whereNull('semester_id')
+                                    ->whereDate('tanggal_sertifikat', '<=', $semester->titimangsa_raport);
+                            });
+                        }
+                    });
+                })
                 ->orderByDesc('tanggal_sertifikat')
                 ->orderByDesc('id')
                 ->get()
@@ -469,6 +533,10 @@ class TahfidzWorkspaceService
             : [];
 
         $nilaiAkhir = $raport->nilai_akhir !== null ? (float) $raport->nilai_akhir : null;
+        $statusVal = $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status;
+        $rincianHafalan = ($raport->rincian_hafalan_snapshot !== null && $raport->rincian_hafalan_snapshot !== '')
+            ? $raport->rincian_hafalan_snapshot
+            : ($statusVal === StatusRaportTahfidz::Draft->value ? ($profil?->rincian_hafalan ?? '-') : '-');
 
         return [
             'id' => $raport->id,
@@ -476,7 +544,7 @@ class TahfidzWorkspaceService
             'judul_dokumen' => $mode === 'tahsin'
                 ? $pengaturan->judul_raport_tahsin
                 : $pengaturan->judul_raport_tahfidz,
-            'status' => $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status,
+            'status' => $statusVal,
             'finalized_at' => $raport->finalized_at?->toIso8601String(),
             'lembaga' => [
                 'nama_mahad' => $lembaga?->nama_mahad ?? 'Pesantren Mafatih',
@@ -490,7 +558,9 @@ class TahfidzWorkspaceService
                 'semester' => $semester?->nama ?? '-',
                 'kode_angka' => $semester?->kode_angka,
                 'kota_titimangsa' => $semester?->kota_titimangsa ?? ($lembaga?->kota ?? 'Purwakarta'),
-                'titimangsa' => $semester?->titimangsa_raport?->translatedFormat('d F Y') ?? now()->translatedFormat('d F Y'),
+                'titimangsa' => $semester?->titimangsa_raport?->translatedFormat('d F Y')
+                    ?? $raport->finalized_at?->translatedFormat('d F Y')
+                    ?? now()->translatedFormat('d F Y'),
             ],
             'santri' => [
                 'nis' => $santri?->nis ?? '-',
@@ -508,7 +578,7 @@ class TahfidzWorkspaceService
             'rekap_hafalan' => [
                 'total_juz_awal' => $raport->total_juz_awal !== null ? (float) $raport->total_juz_awal : ($profil?->total_hafalan_juz !== null ? (float) $profil->total_hafalan_juz : 0.0),
                 'total_juz_akhir' => $raport->total_juz_akhir !== null ? (float) $raport->total_juz_akhir : ($profil?->total_hafalan_juz !== null ? (float) $profil->total_hafalan_juz : 0.0),
-                'rincian_hafalan' => $raport->rincian_hafalan_snapshot ?: ($profil?->rincian_hafalan ?? '-'),
+                'rincian_hafalan' => $rincianHafalan,
                 'juz_saat_ini' => $profil?->juz_saat_ini,
                 'halaman_saat_ini' => $profil?->halaman_saat_ini,
                 'is_khatam' => (bool) ($profil?->is_khatam ?? false),

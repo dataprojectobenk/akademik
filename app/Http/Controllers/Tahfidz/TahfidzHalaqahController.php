@@ -10,9 +10,12 @@ use App\Models\TahfidzHalaqahSantri;
 use App\Models\TahfidzMustawa;
 use App\Models\TahfidzPengaturan;
 use App\Models\TahfidzProfil;
+use App\Models\TahfidzRaport;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\Tahfidz\TahfidzNilaiCalculator;
 use App\Services\Tahfidz\TahfidzSheetImportService;
+use App\Services\Tahfidz\TahfidzWorkspaceService;
 use Database\Seeders\TahfidzMustawaSeeder;
 use Database\Seeders\TahfidzPengaturanSeeder;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +31,8 @@ class TahfidzHalaqahController extends Controller
 {
     public function __construct(
         private readonly TahfidzSheetImportService $importService,
+        private readonly TahfidzWorkspaceService $workspace,
+        private readonly TahfidzNilaiCalculator $calculator,
     ) {}
 
     public function index(Request $request): Response
@@ -251,7 +256,10 @@ class TahfidzHalaqahController extends Controller
             'is_active' => ['boolean'],
         ]);
 
-        DB::transaction(function () use ($halaqah, $validated): void {
+        DB::transaction(function () use ($halaqah, $validated, $request): void {
+            $mustawaChanged = (int) $halaqah->mustawa_id !== (int) $validated['mustawa_id'];
+            $muhaffizhChanged = (int) ($halaqah->muhaffizh_id ?? 0) !== (int) ($validated['muhaffizh_id'] ?? 0);
+
             $halaqah->update([
                 'mustawa_id' => $validated['mustawa_id'],
                 'nama_halaqah' => trim($validated['nama_halaqah']),
@@ -271,6 +279,31 @@ class TahfidzHalaqahController extends Controller
                         'mustawa_aktif_id' => $halaqah->mustawa_id,
                         'muhaffizh_aktif_id' => $halaqah->muhaffizh_id,
                     ]);
+            }
+
+            if ($mustawaChanged || $muhaffizhChanged) {
+                $muhaffizhNama = $halaqah->muhaffizh_id
+                    ? User::query()->find($halaqah->muhaffizh_id)?->nama_lengkap
+                    : null;
+                $pengaturan = $this->workspace->resolvePengaturan();
+
+                TahfidzRaport::query()
+                    ->where('halaqah_id', $halaqah->id)
+                    ->where('status', 'draft')
+                    ->whereHas('semester', fn ($q) => $q->where('tahun_ajaran_id', $halaqah->tahun_ajaran_id)->where('is_locked', false))
+                    ->get()
+                    ->each(function (TahfidzRaport $raport) use ($halaqah, $muhaffizhNama, $mustawaChanged, $pengaturan, $request): void {
+                        $raport->update([
+                            'mustawa_id' => $halaqah->mustawa_id,
+                            'muhaffizh_id' => $halaqah->muhaffizh_id,
+                            'muhaffizh_nama_snapshot' => $muhaffizhNama,
+                            'updated_by' => $request->user()->id,
+                        ]);
+
+                        if ($mustawaChanged) {
+                            $this->calculator->recalculateRaport($raport, $pengaturan, $request->user()->id);
+                        }
+                    });
             }
         });
 

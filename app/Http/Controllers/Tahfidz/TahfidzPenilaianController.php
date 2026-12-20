@@ -40,7 +40,7 @@ class TahfidzPenilaianController extends Controller
         $period = $this->workspace->resolvePeriod($request);
         $semester = $period['selectedSemester'];
 
-        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester);
+        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester, includeInactiveWithRaports: true);
         $requestedHalaqahId = $request->integer('halaqah_id');
         $activeHalaqah = $requestedHalaqahId
             ? ($halaqahOptions->firstWhere('id', $requestedHalaqahId) ?? $halaqahOptions->first())
@@ -53,6 +53,7 @@ class TahfidzPenilaianController extends Controller
 
         $canEditHalaqah = $semester !== null
             && $activeHalaqah !== null
+            && $activeHalaqah->is_active
             && ! $semester->is_locked
             && $this->canEditPenilaianDirect($user, $activeHalaqah);
         $canImportExcel = $this->canImportPenilaian($user);
@@ -389,7 +390,8 @@ class TahfidzPenilaianController extends Controller
                     continue;
                 }
 
-                $totalJuzAkhir = $this->toNullableFloat($entry['total_juz_akhir'] ?? null);
+                $totalJuzRaw = $this->toNullableFloat($entry['total_juz_akhir'] ?? null);
+                $totalJuzAkhir = $totalJuzRaw !== null ? round($totalJuzRaw, 1) : null;
                 $rincian = trim((string) ($entry['rincian_hafalan_snapshot'] ?? '')) ?: null;
                 $catatan = trim((string) ($entry['catatan_muhaffizh'] ?? '')) ?: null;
 
@@ -403,13 +405,13 @@ class TahfidzPenilaianController extends Controller
                     'updated_by' => $request->user()->id,
                 ]);
 
-                if ($totalJuzAkhir !== null || $rincian !== null) {
+                if ($semester->is_active && ($totalJuzAkhir !== null || array_key_exists('rincian_hafalan_snapshot', $entry))) {
                     $profil = TahfidzProfil::query()->firstOrNew(['santri_id' => $raport->santri_id]);
                     if ($totalJuzAkhir !== null) {
                         $profil->total_hafalan_juz = min(30.0, max(0.0, $totalJuzAkhir));
                         $profil->is_khatam = $totalJuzAkhir >= 30.0;
                     }
-                    if ($rincian !== null) {
+                    if (array_key_exists('rincian_hafalan_snapshot', $entry)) {
                         $profil->rincian_hafalan = $rincian;
                     }
                     $profil->updated_by = $request->user()->id;
@@ -475,8 +477,14 @@ class TahfidzPenilaianController extends Controller
 
         DB::transaction(function () use ($halaqah, $semester, $validated, $request, $pengaturan): void {
             $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $request->user()->id);
+            $rosterItem = $roster->firstWhere('santri.id', (int) $validated['santri_id']);
+            if (! $rosterItem) {
+                throw ValidationException::withMessages([
+                    'santri_id' => 'Santri tidak terdaftar aktif pada halaqah ini.',
+                ]);
+            }
             /** @var TahfidzRaport $raport */
-            $raport = $roster->firstWhere('santri.id', (int) $validated['santri_id'])['raport'];
+            $raport = $rosterItem['raport'];
 
             $exists = TahfidzRaportJuz::query()
                 ->where('tahfidz_raport_id', $raport->id)
@@ -693,6 +701,7 @@ class TahfidzPenilaianController extends Controller
             'rows.*.total_juz_akhir' => ['nullable', 'numeric', 'min:0', 'max:30'],
             'rows.*.rincian_hafalan_snapshot' => ['nullable', 'string', 'max:1000'],
             'rows.*.rekomendasi_kenaikan_mustawa' => ['nullable', 'boolean'],
+            'rows.*.catatan_muhaffizh' => ['nullable', 'string', 'max:1000'],
             'rows.*.catatan' => ['nullable', 'string', 'max:1000'],
         ]);
 

@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Master\AccessControlController;
 use App\Http\Controllers\Master\AsatidzController;
 use App\Http\Controllers\Master\DataTransferController;
+use App\Http\Controllers\Master\KenaikanKelasController;
 use App\Http\Controllers\Master\KurikulumController;
 use App\Http\Controllers\Master\SantriController;
 use App\Http\Controllers\Rapor\AbsensiPrestasiController;
@@ -118,8 +119,10 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::put('/kurikulum/lembaga', [KurikulumController::class, 'updateLembaga'])->name('kurikulum.lembaga.update');
         Route::post('/kurikulum/periode', [KurikulumController::class, 'storePeriode'])->name('kurikulum.periode.store');
         Route::patch('/kurikulum/semester/{semester}/activate', [KurikulumController::class, 'activateSemester'])->name('kurikulum.semester.activate');
+        Route::post('/kurikulum/semester/{semester}/clone-mapel', [KurikulumController::class, 'cloneSemesterMapel'])->name('kurikulum.semester.clone-mapel');
         Route::put('/kurikulum/semester/{semester}', [KurikulumController::class, 'updateSemester'])->name('kurikulum.semester.update');
 
+        Route::post('/kurikulum/rombel/clone', [KurikulumController::class, 'cloneRombelFromTahunAjaran'])->name('kurikulum.rombel.clone');
         Route::post('/kurikulum/kelas', [KurikulumController::class, 'storeKelas'])->name('kurikulum.kelas.store');
         Route::put('/kurikulum/kelas/{kelas}', [KurikulumController::class, 'updateKelas'])->name('kurikulum.kelas.update');
         Route::post('/kurikulum/kelas/{kelas}/sync-mapel', [KurikulumController::class, 'syncKelasMapel'])->name('kurikulum.kelas.sync-mapel');
@@ -131,6 +134,11 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
 
         Route::post('/kurikulum/ekskul', [KurikulumController::class, 'storeEkskul'])->name('kurikulum.ekskul.store');
         Route::put('/kurikulum/ekskul/{ekstrakurikuler}', [KurikulumController::class, 'updateEkskul'])->name('kurikulum.ekskul.update');
+    });
+
+    Route::middleware('permission:kurikulum.manage,santri.manage')->group(function () {
+        Route::get('/kenaikan-kelas', [KenaikanKelasController::class, 'index'])->name('kenaikan-kelas.index');
+        Route::post('/kenaikan-kelas/execute', [KenaikanKelasController::class, 'execute'])->name('kenaikan-kelas.execute');
     });
 
     // Tahap 5 — Modul Penilaian & E-Rapor

@@ -11,6 +11,7 @@ use App\Models\PengaturanLembaga;
 use App\Models\Semester;
 use App\Models\TahunAjaran;
 use App\Models\User;
+use App\Services\Master\AcademicTransitionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,10 @@ use Inertia\Response;
 
 class KurikulumController extends Controller
 {
+    public function __construct(
+        private readonly AcademicTransitionService $transition,
+    ) {}
+
     public function index(Request $request): Response
     {
         $lembaga = PengaturanLembaga::query()->with('mudirAktif:id,nama_lengkap,niy')->first();
@@ -98,9 +103,25 @@ class KurikulumController extends Controller
                 'tahun_ajaran_id' => $selectedSemester->tahun_ajaran_id,
                 'tahun_ajaran' => $selectedSemester->tahunAjaran?->nama ?? '-',
                 'nama' => $selectedSemester->nama,
+                'kode_angka' => $selectedSemester->kode_angka,
                 'is_active' => $selectedSemester->is_active,
                 'is_locked' => $selectedSemester->is_locked,
             ] : null,
+            'sourceCloneSemesters' => Semester::query()
+                ->with('tahunAjaran:id,nama,tahun_mulai')
+                ->whereHas('kelasMataPelajarans')
+                ->when($selectedSemester, fn ($q) => $q->where('id', '!=', $selectedSemester->id))
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (Semester $s) => [
+                    'id' => $s->id,
+                    'tahun_ajaran_id' => $s->tahun_ajaran_id,
+                    'nama' => $s->nama,
+                    'kode_angka' => $s->kode_angka,
+                    'tahun_ajaran' => $s->tahunAjaran?->nama ?? '-',
+                    'label' => "{$s->nama} · {$s->tahunAjaran?->nama}",
+                ])
+                ->values(),
             'selectedKelasId' => $selectedKelasId,
             'kelasList' => $kelasList->map(function (Kelas $k) use ($kelasMapelMap) {
                 $items = $kelasMapelMap->get($k->id, collect());
@@ -266,13 +287,19 @@ class KurikulumController extends Controller
             'titimangsa_raport' => ['nullable', 'date'],
             'kota_titimangsa' => ['required', 'string', 'max:100'],
             'set_active' => ['boolean'],
+            'source_tahun_ajaran_id' => ['nullable', 'integer', 'exists:tahun_ajarans,id'],
+            'clone_rombel' => ['boolean'],
+            'auto_clone_from_ganjil' => ['boolean'],
         ]);
 
         $namaTa = "{$validated['tahun_mulai']} - {$validated['tahun_selesai']}";
         $kodeAngka = $validated['semester_nama'] === 'Ganjil' ? 1 : 2;
         $setActive = (bool) ($validated['set_active'] ?? false);
+        $autoCloneGanjil = (bool) ($validated['auto_clone_from_ganjil'] ?? true);
 
-        DB::transaction(function () use ($validated, $namaTa, $kodeAngka, $setActive) {
+        $summaryNotes = [];
+
+        DB::transaction(function () use ($validated, $namaTa, $kodeAngka, $setActive, $autoCloneGanjil, &$summaryNotes) {
             $ta = TahunAjaran::query()->firstOrCreate(
                 ['nama' => $namaTa],
                 [
@@ -294,19 +321,114 @@ class KurikulumController extends Controller
                 ]
             );
 
+            if (! empty($validated['clone_rombel']) && ! empty($validated['source_tahun_ajaran_id'])) {
+                $sourceTa = TahunAjaran::query()->find($validated['source_tahun_ajaran_id']);
+                if ($sourceTa && $sourceTa->id !== $ta->id) {
+                    $res = $this->transition->cloneRombelAndMapelToTahunAjaran($sourceTa, $ta, includeMapels: true, targetSemester: $semester);
+                    if ($res['kelas_created'] > 0 || $res['mapels_added'] > 0) {
+                        $summaryNotes[] = "{$res['kelas_created']} rombel & {$res['mapels_added']} plotting mapel disalin dari TA {$sourceTa->nama}";
+                    }
+                }
+            }
+
+            if ($kodeAngka === 2 && $autoCloneGanjil && ! $semester->is_locked) {
+                $ganjil = Semester::query()
+                    ->where('tahun_ajaran_id', $ta->id)
+                    ->where('kode_angka', 1)
+                    ->first();
+                if ($ganjil) {
+                    $cloned = $this->transition->cloneMapelBetweenSemesters($ganjil, $semester);
+                    if ($cloned['added'] > 0) {
+                        $summaryNotes[] = "{$cloned['added']} plotting mapel disalin otomatis dari Semester Ganjil";
+                    }
+                }
+            }
+
             if ($setActive) {
                 $this->activateSemesterRecord($semester);
             }
         });
 
-        return back()->with('success', "Periode {$namaTa} ({$validated['semester_nama']}) berhasil disimpan.");
+        $extra = $summaryNotes !== [] ? ' ('.implode('; ', $summaryNotes).').' : '.';
+
+        return back()->with('success', "Periode {$namaTa} ({$validated['semester_nama']}) berhasil disimpan{$extra}");
     }
 
     public function activateSemester(Semester $semester): RedirectResponse
     {
-        DB::transaction(fn () => $this->activateSemesterRecord($semester));
+        $clonedAdded = 0;
+        $clonedKelas = 0;
 
-        return back()->with('success', "Semester {$semester->nama} ({$semester->tahunAjaran?->nama}) ditetapkan sebagai periode aktif.");
+        DB::transaction(function () use ($semester, &$clonedAdded, &$clonedKelas) {
+            $this->activateSemesterRecord($semester);
+
+            if ((int) $semester->kode_angka === 2 && ! $semester->is_locked) {
+                $ganjil = Semester::query()
+                    ->where('tahun_ajaran_id', $semester->tahun_ajaran_id)
+                    ->where('kode_angka', 1)
+                    ->first();
+
+                if ($ganjil) {
+                    $res = $this->transition->cloneMapelBetweenSemesters($ganjil, $semester);
+                    $clonedAdded = $res['added'];
+                    $clonedKelas = $res['kelas_count'];
+                }
+            }
+        });
+
+        $suffix = $clonedAdded > 0
+            ? " {$clonedAdded} plotting mapel dari {$clonedKelas} kelas disalin otomatis dari Semester Ganjil."
+            : '';
+
+        return back()->with('success', "Semester {$semester->nama} ({$semester->tahunAjaran?->nama}) ditetapkan sebagai periode aktif.{$suffix}");
+    }
+
+    public function cloneSemesterMapel(Request $request, Semester $semester): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'kelas_id' => ['nullable', 'integer', 'exists:kelas,id'],
+            'sync_unstarted' => ['boolean'],
+        ]);
+
+        $source = Semester::query()->findOrFail($validated['source_semester_id']);
+        $kelasId = ! empty($validated['kelas_id']) ? (int) $validated['kelas_id'] : null;
+        $syncUnstarted = (bool) ($validated['sync_unstarted'] ?? false);
+
+        $res = $this->transition->cloneMapelBetweenSemesters($source, $semester, $kelasId, $syncUnstarted);
+
+        if ($res['added'] === 0 && $res['updated'] === 0) {
+            return back()->with('success', 'Seluruh plotting mapel dari semester sumber sudah tersedia pada semester target.');
+        }
+
+        return back()->with(
+            'success',
+            "Berhasil menyalin {$res['added']} mapel baru dan memperbarui {$res['updated']} mapel (status belum mulai) pada {$res['kelas_count']} kelas."
+        );
+    }
+
+    public function cloneRombelFromTahunAjaran(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_tahun_ajaran_id' => ['required', 'integer', 'exists:tahun_ajarans,id'],
+            'target_tahun_ajaran_id' => ['required', 'integer', 'exists:tahun_ajarans,id', 'different:source_tahun_ajaran_id'],
+            'include_mapels' => ['boolean'],
+        ]);
+
+        $sourceTa = TahunAjaran::query()->findOrFail($validated['source_tahun_ajaran_id']);
+        $targetTa = TahunAjaran::query()->findOrFail($validated['target_tahun_ajaran_id']);
+        $includeMapels = (bool) ($validated['include_mapels'] ?? true);
+
+        $res = $this->transition->cloneRombelAndMapelToTahunAjaran($sourceTa, $targetTa, $includeMapels);
+
+        if ($res['kelas_created'] === 0 && $res['mapels_added'] === 0) {
+            return back()->with('success', "Seluruh rombel dari TA {$sourceTa->nama} sudah ada pada TA {$targetTa->nama}.");
+        }
+
+        return back()->with(
+            'success',
+            "Berhasil menyalin {$res['kelas_created']} rombel dan {$res['mapels_added']} plotting mapel dari TA {$sourceTa->nama} ke TA {$targetTa->nama}."
+        );
     }
 
     public function updateSemester(Request $request, Semester $semester): RedirectResponse
@@ -366,13 +488,25 @@ class KurikulumController extends Controller
             $shouldAutoSync = (bool) ($validated['auto_sync_mapel'] ?? false);
 
             if ($selectedMapelIds !== [] || $shouldAutoSync) {
-                $semester = Semester::query()
+                $targetSemesters = Semester::query()
                     ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+                    ->where('is_locked', false)
                     ->orderByDesc('is_active')
                     ->orderBy('kode_angka')
-                    ->first();
+                    ->get();
 
-                if ($semester) {
+                if ($targetSemesters->isEmpty()) {
+                    $fallbackSemester = Semester::query()
+                        ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+                        ->orderByDesc('is_active')
+                        ->orderBy('kode_angka')
+                        ->first();
+                    if ($fallbackSemester) {
+                        $targetSemesters = collect([$fallbackSemester]);
+                    }
+                }
+
+                foreach ($targetSemesters as $semester) {
                     $this->syncMapelForKelasAndSemester(
                         $kelas,
                         $semester,
@@ -484,7 +618,7 @@ class KurikulumController extends Controller
             $sum = (int) $item['bobot_uh'] + (int) $item['bobot_pts'] + (int) $item['bobot_pas'];
             if ($sum !== 100) {
                 return back()->withErrors([
-                    "items.{$idx}.bobot_uh" => "Total bobot UH + PTS + PAS pada baris ke-".($idx + 1)." harus 100% (saat ini {$sum}%).",
+                    "items.{$idx}.bobot_uh" => 'Total bobot UH + PTS + PAS pada baris ke-'.($idx + 1)." harus 100% (saat ini {$sum}%).",
                 ]);
             }
         }

@@ -34,6 +34,18 @@ class TahfidzNilaiCalculatorTest extends TestCase
 
         // (90*40 + 80*40 + 70*20) / 100 = (3600 + 3200 + 1400) / 100 = 82.00
         $this->assertSame(82.0, $calc->calculateTahsinNilai(90.0, 80.0, 70.0, $pengaturanBobot));
+
+        // Partial filled components in bobot_persen normalize over filled weights (not treating null as 0)
+        // (90*40 + 80*40) / 80 = 85.00
+        $this->assertSame(85.0, $calc->calculateTahsinNilai(90.0, 80.0, null, $pengaturanBobot));
+
+        // Custom bulan_kehadiran_aktif sorts chronologically and respects Ganjil vs Genap
+        $pengaturanBulan = new TahfidzPengaturan([
+            'mode_periode_kehadiran' => 'semester',
+            'bulan_kehadiran_aktif' => [10, 7, 8],
+        ]);
+        $this->assertSame([7, 8, 10], $pengaturanBulan->resolvedBulanAktif(1));
+        $this->assertSame([1, 2, 3, 4, 5, 6], $pengaturanBulan->resolvedBulanAktif(2));
     }
 
     public function test_pam_6_juz_and_empty_slots_never_produce_div_zero(): void

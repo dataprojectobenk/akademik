@@ -34,7 +34,7 @@ class TahfidzCetakController extends Controller
         $period = $this->workspace->resolvePeriod($request);
         $semester = $period['selectedSemester'];
 
-        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester);
+        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester, includeInactiveWithRaports: true);
         $requestedHalaqahId = $request->integer('halaqah_id');
         $activeHalaqah = $requestedHalaqahId
             ? ($halaqahOptions->firstWhere('id', $requestedHalaqahId) ?? $halaqahOptions->first())
@@ -50,7 +50,7 @@ class TahfidzCetakController extends Controller
             $santriIds = $roster->pluck('santri.id')->all();
 
             $raportsById = TahfidzRaport::query()
-                ->with(['tahsin', 'juzs', 'kehadirans'])
+                ->with(['mustawa', 'tahsin', 'juzs', 'kehadirans'])
                 ->whereIn('id', $raportIds === [] ? [0] : $raportIds)
                 ->get()
                 ->keyBy('id');
@@ -81,6 +81,7 @@ class TahfidzCetakController extends Controller
                 /** @var TahfidzRaport $r */
                 $r = $raportsById->get($item['raport']->id) ?? $item['raport'];
                 $status = $r->status instanceof StatusRaportTahfidz ? $r->status->value : (string) $r->status;
+                $rowIsTahsin = $r->mustawa ? $r->mustawa->isTahsin() : $isTahsin;
 
                 $hasNilai = $r->nilai_akhir !== null;
                 if ($hasNilai) {
@@ -110,7 +111,7 @@ class TahfidzCetakController extends Controller
                     'nis' => $s->nis,
                     'nama_lengkap' => $s->nama_lengkap,
                     'kelas_label' => $kelasLabel,
-                    'mode' => $isTahsin ? 'tahsin' : 'tahfizh',
+                    'mode' => $rowIsTahsin ? 'tahsin' : 'tahfizh',
                     'total_juz_akhir' => $r->total_juz_akhir !== null ? (float) $r->total_juz_akhir : null,
                     'juz_count' => $r->juzs->count(),
                     'total_ziyadah' => (int) $r->total_halaman_ziyadah,
@@ -155,6 +156,7 @@ class TahfidzCetakController extends Controller
         }
 
         $canManageHalaqah = $activeHalaqah !== null
+            && $activeHalaqah->is_active
             && $semester !== null
             && ! $semester->is_locked
             && $this->canManageCetak($user, $activeHalaqah);
@@ -258,13 +260,27 @@ class TahfidzCetakController extends Controller
         DB::transaction(function () use ($halaqah, $semester, $validated, $user, $pengaturan, $muhaffizhSnapshot): void {
             $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $user->id);
             foreach ($roster as $item) {
+                /** @var TahfidzRaport $raport */
+                $raport = $item['raport'];
+                $currentStatus = $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status;
+
+                // Pengampu/batch finalisasi tidak boleh menurunkan raport yang sudah published kembali ke final.
+                if ($validated['status'] === StatusRaportTahfidz::Final->value && $currentStatus === StatusRaportTahfidz::Published->value) {
+                    continue;
+                }
+
+                // Skip jika status sudah sama dan sudah finalized/published agar finalized_at tetap stabil.
+                if ($currentStatus === $validated['status'] && $currentStatus !== StatusRaportTahfidz::Draft->value) {
+                    continue;
+                }
+
                 $this->workspace->syncSetoranAggregates($semester->id, $item['santri']->id, $user->id);
-                $raport = $this->calculator->recalculateRaport($item['raport']->fresh(), $pengaturan, $user->id);
+                $raport = $this->calculator->recalculateRaport($raport->fresh(), $pengaturan, $user->id);
 
                 $raport->update([
                     'status' => $validated['status'],
                     'muhaffizh_nama_snapshot' => $muhaffizhSnapshot ?: $raport->muhaffizh_nama_snapshot,
-                    'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : now(),
+                    'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : ($raport->finalized_at ?? now()),
                     'updated_by' => $user->id,
                 ]);
             }
@@ -302,6 +318,11 @@ class TahfidzCetakController extends Controller
             abort(403, 'Hanya Admin atau PJ Tahfidz yang berhak mempublikasikan atau membuka kembali status raport Tahfidz.');
         }
 
+        $currentStatus = $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status;
+        if ($validated['status'] === StatusRaportTahfidz::Final->value && $currentStatus === StatusRaportTahfidz::Published->value && ! in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+            abort(403, 'Raport yang sudah dipublikasikan tidak dapat diturunkan statusnya.');
+        }
+
         $pengaturan = $this->workspace->resolvePengaturan();
         $this->workspace->syncSetoranAggregates($raport->semester_id, $raport->santri_id, $user->id);
         $raport = $this->calculator->recalculateRaport($raport->fresh(), $pengaturan, $user->id);
@@ -309,7 +330,7 @@ class TahfidzCetakController extends Controller
         $raport->update([
             'status' => $validated['status'],
             'muhaffizh_nama_snapshot' => $raport->halaqah?->muhaffizh?->nama_lengkap ?: $raport->muhaffizh_nama_snapshot,
-            'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : now(),
+            'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : ($raport->finalized_at ?? now()),
             'updated_by' => $user->id,
         ]);
 
@@ -345,15 +366,23 @@ class TahfidzCetakController extends Controller
         $semester = $period['selectedSemester'];
         abort_if(! $semester, 404, 'Periode semester belum tersedia.');
 
-        $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
+        if ((int) $halaqah->tahun_ajaran_id !== (int) $semester->tahun_ajaran_id) {
+            abort(422, "Halaqah {$halaqah->nama_halaqah} tidak berada pada tahun ajaran yang sesuai dengan semester terpilih.");
+        }
 
         $pengaturan = $this->workspace->resolvePengaturan();
         $lembaga = PengaturanLembaga::query()->with('mudirAktif:id,nama_lengkap,niy')->first();
         $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $user->id);
 
-        $documents = $roster->map(
-            fn (array $entry) => $this->workspace->buildPrintableRaportDocument($entry['raport'], $pengaturan, $lembaga)
-        )->values();
+        $documents = $roster->map(function (array $entry) use ($pengaturan, $lembaga, $semester, $user) {
+            $raport = $entry['raport'];
+            if ($raport->wasRecentlyCreated) {
+                $this->workspace->syncSetoranAggregates($semester->id, $entry['santri']->id, $user->id);
+                $raport = $this->calculator->recalculateRaport($raport->fresh(), $pengaturan, $user->id);
+            }
+
+            return $this->workspace->buildPrintableRaportDocument($raport, $pengaturan, $lembaga);
+        })->values();
 
         return Inertia::render('Tahfidz/Cetak/PrintRaport', [
             'title' => "E-Rapor Tahfidz — {$halaqah->nama_halaqah}",

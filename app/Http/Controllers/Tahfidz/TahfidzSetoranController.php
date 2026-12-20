@@ -270,8 +270,8 @@ class TahfidzSetoranController extends Controller
             'initialTab' => in_array((string) $request->query('tab', 'log'), ['log', 'rekap', 'kehadiran'], true)
                 ? (string) $request->query('tab', 'log')
                 : 'log',
-            'canImportExcel' => in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)
-                || $user->hasPermission('tahfidz.halaqah.manage'),
+            'canImportExcel' => in_array($user->role, ['super_admin', 'pj_tahfidz'], true)
+                || ($user->role !== 'mudir' && $user->hasPermission('tahfidz.halaqah.manage')),
             'isPengampu' => in_array($user->role, ['musyrif', 'ustadz', 'pengampu_tahfidz'], true),
             'canEdit' => $canEditHalaqah,
             'periodeAktif' => $period['activeSemester'] ? [
@@ -408,6 +408,12 @@ class TahfidzSetoranController extends Controller
         DB::transaction(function () use ($halaqah, $semester, $validated, $request, &$savedCount, &$skippedLocked): void {
             $roster = $this->workspace->ensureHalaqahRosterWithRaports($halaqah, $semester, $request->user()->id);
             $raportBySantri = $roster->mapWithKeys(fn (array $item) => [$item['santri']->id => $item['raport']]);
+            $raportIds = $raportBySantri->pluck('id')->all();
+
+            $existingMap = TahfidzRaportKehadiran::query()
+                ->whereIn('tahfidz_raport_id', $raportIds === [] ? [0] : $raportIds)
+                ->get()
+                ->keyBy(fn (TahfidzRaportKehadiran $kh) => "{$kh->tahfidz_raport_id}-{$kh->tahun}-{$kh->bulan}");
 
             foreach ($validated['entries'] as $entry) {
                 $raport = $raportBySantri->get((int) $entry['santri_id']);
@@ -420,18 +426,31 @@ class TahfidzSetoranController extends Controller
                     continue;
                 }
 
+                $tahun = (int) $entry['tahun'];
+                $bulan = (int) $entry['bulan'];
                 $predikat = ($entry['predikat'] ?? '') !== '' ? $entry['predikat'] : null;
+                $existing = $existingMap->get("{$raport->id}-{$tahun}-{$bulan}");
+                $existingPredikat = $existing?->predikat?->value;
+
+                if ($existing && $existingPredikat === $predikat) {
+                    continue;
+                }
+
+                $payload = [
+                    'predikat' => $predikat,
+                    'updated_by' => $request->user()->id,
+                ];
+                if (! $existing || $existing->total_sesi === null) {
+                    $payload['sumber_data'] = 'manual';
+                }
 
                 TahfidzRaportKehadiran::query()->updateOrCreate(
                     [
                         'tahfidz_raport_id' => $raport->id,
-                        'tahun' => (int) $entry['tahun'],
-                        'bulan' => (int) $entry['bulan'],
+                        'tahun' => $tahun,
+                        'bulan' => $bulan,
                     ],
-                    [
-                        'predikat' => $predikat,
-                        'updated_by' => $request->user()->id,
-                    ]
+                    $payload
                 );
                 $savedCount++;
             }

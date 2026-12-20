@@ -339,6 +339,7 @@ export default function TahfidzSetoranIndex({
         const validRows = importRows.filter((r) => r.is_valid);
         if (validRows.length === 0) return;
 
+        setImportError('');
         router.post(
             appUrl('/tahfidz/absensi/impor/commit'),
             {
@@ -349,6 +350,10 @@ export default function TahfidzSetoranIndex({
                 preserveScroll: true,
                 onStart: () => setCommittingImport(true),
                 onFinish: () => setCommittingImport(false),
+                onError: (errors) => {
+                    const firstMsg = Object.values(errors ?? {})[0];
+                    setImportError(firstMsg || 'Gagal menyimpan data impor kehadiran.');
+                },
                 onSuccess: () => {
                     setImportModalOpen(false);
                     setImportFile(null);

@@ -57,6 +57,7 @@ export default function KurikulumIndex({
     lembaga = null,
     tahunAjarans = [],
     selectedSemester = null,
+    sourceCloneSemesters = [],
     selectedKelasId = null,
     kelasList = [],
     mataPelajarans = [],
@@ -84,6 +85,7 @@ export default function KurikulumIndex({
 
     // Modals state
     const [selectMapelModalOpen, setSelectMapelModalOpen] = useState(false);
+    const [cloneMapelModalOpen, setCloneMapelModalOpen] = useState(false);
     const [detachingId, setDetachingId] = useState(null);
     const [periodeModalOpen, setPeriodeModalOpen] = useState(false);
     const [editingSemester, setEditingSemester] = useState(null);
@@ -114,6 +116,20 @@ export default function KurikulumIndex({
         mata_pelajaran_ids: [],
     });
 
+    const defaultSourceCloneSem = useMemo(() => {
+        if (!sourceCloneSemesters.length) return '';
+        const sameTaGanjil = sourceCloneSemesters.find(
+            (s) => Number(s.tahun_ajaran_id) === Number(selectedSemester?.tahun_ajaran_id) && Number(s.kode_angka) === 1,
+        );
+        return String((sameTaGanjil ?? sourceCloneSemesters[0]).id);
+    }, [sourceCloneSemesters, selectedSemester]);
+
+    const cloneMapelForm = useForm({
+        source_semester_id: defaultSourceCloneSem,
+        kelas_id: '',
+        sync_unstarted: false,
+    });
+
     const periodeForm = useForm({
         tahun_mulai: new Date().getFullYear(),
         tahun_selesai: new Date().getFullYear() + 1,
@@ -121,6 +137,9 @@ export default function KurikulumIndex({
         titimangsa_raport: '',
         kota_titimangsa: lembaga?.kota ?? 'Purwakarta',
         set_active: true,
+        clone_rombel: false,
+        source_tahun_ajaran_id: tahunAjarans[0]?.id ? String(tahunAjarans[0].id) : '',
+        auto_clone_from_ganjil: true,
     });
 
     const semesterMetaForm = useForm({
@@ -208,6 +227,25 @@ export default function KurikulumIndex({
             mata_pelajaran_ids: [],
         });
         setSelectMapelModalOpen(true);
+    };
+
+    const openCloneMapelModal = () => {
+        cloneMapelForm.clearErrors();
+        cloneMapelForm.setData({
+            source_semester_id: defaultSourceCloneSem,
+            kelas_id: '',
+            sync_unstarted: false,
+        });
+        setCloneMapelModalOpen(true);
+    };
+
+    const submitCloneMapel = (e) => {
+        e.preventDefault();
+        if (!selectedSemester) return;
+        cloneMapelForm.post(appUrl(`/kurikulum/semester/${selectedSemester.id}/clone-mapel`), {
+            preserveScroll: true,
+            onSuccess: () => setCloneMapelModalOpen(false),
+        });
     };
 
     const toggleSelectMapelId = (mapelId) => {
@@ -387,25 +425,62 @@ export default function KurikulumIndex({
                             >
                                 {/* Integrated Class Selector & Action Bar */}
                                 <div className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/60 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937] dark:bg-[#0B0F17]/60">
-                                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                                        <label htmlFor="kur-kelas-select" className="text-xs font-semibold text-slate-700 dark:text-gray-200">
-                                            Kelas:
-                                        </label>
-                                        <select
-                                            id="kur-kelas-select"
-                                            value={activeKelas ? String(activeKelas.id) : ''}
-                                            onChange={(e) => setActiveKelasId(Number(e.target.value))}
-                                            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:min-w-64 dark:border-gray-700 dark:bg-[#111827] dark:text-white"
-                                        >
-                                            {kelasList.map((k) => (
-                                                <option key={k.id} value={String(k.id)}>
-                                                    {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'}) · Wali: {k.wali_kelas_nama} ({k.mapels.length} mapel)
-                                                </option>
-                                            ))}
-                                        </select>
+                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                                        <div className="flex items-center gap-2">
+                                            <label htmlFor="kur-sem-select" className="text-xs font-semibold text-slate-700 dark:text-gray-200">
+                                                Semester:
+                                            </label>
+                                            <select
+                                                id="kur-sem-select"
+                                                value={selectedSemester?.id ? String(selectedSemester.id) : ''}
+                                                onChange={(e) =>
+                                                    router.get(
+                                                        appUrl('/kurikulum'),
+                                                        { semester_id: e.target.value },
+                                                        { preserveState: true, replace: true },
+                                                    )
+                                                }
+                                                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                            >
+                                                {tahunAjarans.flatMap((ta) =>
+                                                    ta.semesters.map((sem) => (
+                                                        <option key={sem.id} value={String(sem.id)}>
+                                                            {sem.nama} · {ta.nama} {sem.is_active ? '(Aktif)' : ''}
+                                                        </option>
+                                                    )),
+                                                )}
+                                            </select>
+                                        </div>
+
+                                        <div className="flex items-center gap-2">
+                                            <label htmlFor="kur-kelas-select" className="text-xs font-semibold text-slate-700 dark:text-gray-200">
+                                                Kelas:
+                                            </label>
+                                            <select
+                                                id="kur-kelas-select"
+                                                value={activeKelas ? String(activeKelas.id) : ''}
+                                                onChange={(e) => setActiveKelasId(Number(e.target.value))}
+                                                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 focus:border-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:min-w-56 dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                            >
+                                                {kelasList.map((k) => (
+                                                    <option key={k.id} value={String(k.id)}>
+                                                        {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'}) · Wali: {k.wali_kelas_nama} ({k.mapels.length} mapel)
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
+                                        {sourceCloneSemesters.length > 0 && !selectedSemester?.is_locked && (
+                                            <button
+                                                type="button"
+                                                onClick={openCloneMapelModal}
+                                                className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                            >
+                                                Salin dari Semester...
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={openSelectMapelModal}
@@ -1240,15 +1315,56 @@ export default function KurikulumIndex({
                         </div>
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
-                        <input
-                            type="checkbox"
-                            checked={periodeForm.data.set_active}
-                            onChange={(e) => periodeForm.setData('set_active', e.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
-                        />
-                        Langsung jadikan periode aktif
-                    </label>
+                    <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-gray-800 dark:bg-[#0B0F17]">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
+                            <input
+                                type="checkbox"
+                                checked={periodeForm.data.set_active}
+                                onChange={(e) => periodeForm.setData('set_active', e.target.checked)}
+                                className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                            />
+                            Langsung jadikan periode aktif
+                        </label>
+
+                        {periodeForm.data.semester_nama === 'Genap' && (
+                            <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
+                                <input
+                                    type="checkbox"
+                                    checked={periodeForm.data.auto_clone_from_ganjil}
+                                    onChange={(e) => periodeForm.setData('auto_clone_from_ganjil', e.target.checked)}
+                                    className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                                />
+                                Salin otomatis plotting mapel dari Semester Ganjil pada TA yang sama
+                            </label>
+                        )}
+
+                        {tahunAjarans.length > 0 && (
+                            <div className="space-y-2 border-t border-slate-200 pt-2 dark:border-gray-800">
+                                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
+                                    <input
+                                        type="checkbox"
+                                        checked={periodeForm.data.clone_rombel}
+                                        onChange={(e) => periodeForm.setData('clone_rombel', e.target.checked)}
+                                        className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                                    />
+                                    Salin struktur rombel &amp; plotting mapel dari TA sebelumnya (untuk TA baru)
+                                </label>
+                                {periodeForm.data.clone_rombel && (
+                                    <select
+                                        value={periodeForm.data.source_tahun_ajaran_id}
+                                        onChange={(e) => periodeForm.setData('source_tahun_ajaran_id', e.target.value)}
+                                        className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                    >
+                                        {tahunAjarans.map((ta) => (
+                                            <option key={ta.id} value={String(ta.id)}>
+                                                Sumber: TA {ta.nama}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                            </div>
+                        )}
+                    </div>
 
                     <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-[#1F2937]">
                         <FormErrorAlert errors={periodeForm.errors} fieldIds={PERIODE_FIELD_IDS} formRef={periodeFormRef} />
@@ -1523,6 +1639,88 @@ export default function KurikulumIndex({
                                 Simpan Ekskul
                             </button>
                         </div>
+                    </div>
+                </form>
+            </ModalDialog>
+
+            {/* Modal Salin Plotting Mapel dari Semester Lain */}
+            <ModalDialog
+                open={cloneMapelModalOpen}
+                onClose={() => setCloneMapelModalOpen(false)}
+                titleId="clone-mapel-title"
+                title={`Salin Plotting Mapel ke ${selectedSemester?.nama ?? ''} (${selectedSemester?.tahun_ajaran ?? ''})`}
+                maxWidthClass="max-w-md"
+            >
+                <form onSubmit={submitCloneMapel} className="space-y-4">
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
+                        Salin daftar mata pelajaran, guru pengampu, KKM, bobot UH/PTS/PAS, dan urutan dari semester sebelumnya tanpa menimpa mapel yang sudah dinilai.
+                    </p>
+
+                    <div>
+                        <label htmlFor="cm-src" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                            Semester Sumber
+                        </label>
+                        <select
+                            id="cm-src"
+                            value={cloneMapelForm.data.source_semester_id}
+                            onChange={(e) => cloneMapelForm.setData('source_semester_id', e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                        >
+                            {sourceCloneSemesters.map((s) => (
+                                <option key={s.id} value={String(s.id)}>
+                                    {s.label}
+                                </option>
+                            ))}
+                        </select>
+                        <FieldError message={cloneMapelForm.errors.source_semester_id} />
+                    </div>
+
+                    <div>
+                        <label htmlFor="cm-scope" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                            Cakupan Kelas
+                        </label>
+                        <select
+                            id="cm-scope"
+                            value={cloneMapelForm.data.kelas_id}
+                            onChange={(e) => cloneMapelForm.setData('kelas_id', e.target.value)}
+                            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                        >
+                            <option value="">Semua Kelas ({kelasList.length} rombel)</option>
+                            {activeKelas && (
+                                <option value={String(activeKelas.id)}>Hanya Kelas: {activeKelas.nama_kelas}</option>
+                            )}
+                        </select>
+                    </div>
+
+                    <label className="flex cursor-pointer items-start gap-2 text-xs text-slate-700 dark:text-gray-300">
+                        <input
+                            type="checkbox"
+                            checked={cloneMapelForm.data.sync_unstarted}
+                            onChange={(e) => cloneMapelForm.setData('sync_unstarted', e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                        />
+                        <span>
+                            Perbarui pengampu, KKM &amp; bobot untuk mapel yang sudah ada namun statusnya masih <strong>Belum Mulai</strong>
+                        </span>
+                    </label>
+
+                    <FormErrorAlert errors={cloneMapelForm.errors} />
+
+                    <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-[#1F2937]">
+                        <button
+                            type="button"
+                            onClick={() => setCloneMapelModalOpen(false)}
+                            className="min-h-9 rounded-lg border border-slate-300 px-4 text-xs font-semibold text-slate-700 dark:border-gray-700 dark:text-gray-300"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={cloneMapelForm.processing || !cloneMapelForm.data.source_semester_id}
+                            className="min-h-9 rounded-lg bg-[#059669] px-4 text-xs font-semibold text-white hover:bg-[#047857] disabled:opacity-50"
+                        >
+                            {cloneMapelForm.processing ? 'Menyalin...' : 'Salin Plotting'}
+                        </button>
                     </div>
                 </form>
             </ModalDialog>

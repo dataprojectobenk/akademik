@@ -119,13 +119,14 @@ class RaportWorkspaceService
     }
 
     /**
-     * Pastikan setiap santri aktif dalam kelas memiliki record Raport pada semester terkait.
+     * Pastikan setiap santri aktif dalam kelas memiliki record Raport pada semester terkait,
+     * serta pertahankan santri historis yang sudah memiliki record Raport pada (semester_id, kelas_id).
      *
-     * @return Collection<int, array{kelas_santri: KelasSantri, santri: \App\Models\Santri, raport: Raport}>
+     * @return Collection<int, array{kelas_santri: ?KelasSantri, santri: Santri, raport: Raport}>
      */
     public function ensureKelasRosterWithRaports(Kelas $kelas, Semester $semester, ?int $actingUserId = null): Collection
     {
-        $roster = KelasSantri::query()
+        $activeRoster = KelasSantri::query()
             ->with(['santri.orangTua'])
             ->where('kelas_id', $kelas->id)
             ->where('status', 'aktif')
@@ -137,44 +138,86 @@ class RaportWorkspaceService
             ])
             ->values();
 
-        if ($roster->isEmpty()) {
+        $activeSantriIds = $activeRoster->pluck('santri_id')->all();
+
+        $historicalRaports = Raport::query()
+            ->with('santri.orangTua')
+            ->where('semester_id', $semester->id)
+            ->where('kelas_id', $kelas->id)
+            ->when($activeSantriIds !== [], fn ($q) => $q->whereNotIn('santri_id', $activeSantriIds))
+            ->whereHas('santri')
+            ->get();
+
+        if ($activeRoster->isEmpty() && $historicalRaports->isEmpty()) {
             return collect();
         }
 
-        $santriIds = $roster->pluck('santri_id')->all();
         $existingRaports = Raport::query()
             ->where('semester_id', $semester->id)
-            ->whereIn('santri_id', $santriIds)
+            ->whereIn('santri_id', $activeSantriIds === [] ? [0] : $activeSantriIds)
             ->get()
             ->keyBy('santri_id');
 
-        DB::transaction(function () use ($roster, $existingRaports, $kelas, $semester, $actingUserId): void {
-            foreach ($roster as $ks) {
-                $existing = $existingRaports->get($ks->santri_id);
-                if (! $existing) {
-                    $created = Raport::query()->create([
-                        'semester_id' => $semester->id,
-                        'kelas_id' => $kelas->id,
-                        'santri_id' => $ks->santri_id,
-                        'status' => 'draft',
-                        'wali_kelas_nama_snapshot' => $kelas->waliKelas?->nama_lengkap,
-                        'updated_by' => $actingUserId,
-                    ]);
-                    $existingRaports->put($ks->santri_id, $created);
-                } elseif ($existing->kelas_id !== $kelas->id && $existing->status === 'draft') {
-                    $existing->update([
-                        'kelas_id' => $kelas->id,
-                        'wali_kelas_nama_snapshot' => $kelas->waliKelas?->nama_lengkap,
-                    ]);
+        if ($activeRoster->isNotEmpty()) {
+            DB::transaction(function () use ($activeRoster, $existingRaports, $kelas, $semester, $actingUserId): void {
+                foreach ($activeRoster as $ks) {
+                    $existing = $existingRaports->get($ks->santri_id);
+                    if (! $existing) {
+                        $created = Raport::query()->create([
+                            'semester_id' => $semester->id,
+                            'kelas_id' => $kelas->id,
+                            'santri_id' => $ks->santri_id,
+                            'status' => 'draft',
+                            'wali_kelas_nama_snapshot' => $kelas->waliKelas?->nama_lengkap,
+                            'updated_by' => $actingUserId,
+                        ]);
+                        $existingRaports->put($ks->santri_id, $created);
+                    } elseif ($existing->kelas_id !== $kelas->id && $existing->status === 'draft') {
+                        $existing->update([
+                            'kelas_id' => $kelas->id,
+                            'wali_kelas_nama_snapshot' => $kelas->waliKelas?->nama_lengkap,
+                        ]);
+                    }
                 }
-            }
-        });
+            });
+        }
 
-        return $roster->map(fn (KelasSantri $ks) => [
+        $entries = $activeRoster->map(fn (KelasSantri $ks) => [
             'kelas_santri' => $ks,
             'santri' => $ks->santri,
             'raport' => $existingRaports->get($ks->santri_id),
+            'sort_urutan' => $ks->no_urut ?? 9999,
         ]);
+
+        if ($historicalRaports->isNotEmpty()) {
+            $historicalKsBySantri = KelasSantri::query()
+                ->where('kelas_id', $kelas->id)
+                ->whereIn('santri_id', $historicalRaports->pluck('santri_id')->all())
+                ->get()
+                ->keyBy('santri_id');
+
+            foreach ($historicalRaports as $histRaport) {
+                $histKs = $historicalKsBySantri->get($histRaport->santri_id);
+                $entries->push([
+                    'kelas_santri' => $histKs,
+                    'santri' => $histRaport->santri,
+                    'raport' => $histRaport,
+                    'sort_urutan' => $histKs?->no_urut ?? 9999,
+                ]);
+            }
+        }
+
+        return $entries
+            ->sortBy(fn (array $entry) => [
+                $entry['sort_urutan'],
+                mb_strtolower((string) $entry['santri']?->nama_lengkap),
+            ])
+            ->values()
+            ->map(fn (array $entry) => [
+                'kelas_santri' => $entry['kelas_santri'],
+                'santri' => $entry['santri'],
+                'raport' => $entry['raport'],
+            ]);
     }
 
     /**

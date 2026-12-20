@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Semester;
 use App\Models\TahfidzMustawa;
 use App\Models\TahfidzPengaturan;
+use App\Models\TahfidzRaport;
 use App\Models\User;
+use App\Services\Tahfidz\TahfidzNilaiCalculator;
 use Database\Seeders\TahfidzMustawaSeeder;
 use Database\Seeders\TahfidzPengaturanSeeder;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +20,10 @@ use Inertia\Response;
 
 class TahfidzPengaturanController extends Controller
 {
+    public function __construct(
+        private readonly TahfidzNilaiCalculator $calculator,
+    ) {}
+
     public function index(): Response
     {
         if (! TahfidzPengaturan::query()->exists()) {
@@ -205,6 +211,8 @@ class TahfidzPengaturanController extends Controller
         ]);
         $pengaturan->save();
 
+        $this->recalculateOpenDraftRaports($pengaturan, $request->user()->id);
+
         return back()->with('success', 'Pengaturan modul Tahfidz & Tahsin berhasil disimpan.');
     }
 
@@ -230,6 +238,22 @@ class TahfidzPengaturanController extends Controller
             }
         });
 
+        $pengaturan = TahfidzPengaturan::query()->first();
+        if ($pengaturan) {
+            $this->recalculateOpenDraftRaports($pengaturan, $request->user()->id);
+        }
+
         return back()->with('success', 'Master Mustawa dan KKM per Mustawa berhasil diperbarui.');
+    }
+
+    private function recalculateOpenDraftRaports(TahfidzPengaturan $pengaturan, int $actorId): void
+    {
+        TahfidzRaport::query()
+            ->where('status', 'draft')
+            ->whereHas('semester', fn ($q) => $q->where('is_locked', false))
+            ->get()
+            ->each(function (TahfidzRaport $raport) use ($pengaturan, $actorId): void {
+                $this->calculator->recalculateRaport($raport, $pengaturan, $actorId);
+            });
     }
 }

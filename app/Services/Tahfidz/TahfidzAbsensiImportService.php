@@ -187,12 +187,25 @@ class TahfidzAbsensiImportService
         ];
 
         $santrisByNis = Santri::query()
+            ->where('status_santri', 'aktif')
             ->get(['id', 'nis', 'nama_lengkap'])
             ->keyBy(fn (Santri $s) => trim((string) $s->nis));
 
         $santrisByName = Santri::query()
+            ->where('status_santri', 'aktif')
             ->get(['id', 'nis', 'nama_lengkap'])
             ->keyBy(fn (Santri $s) => strtolower(trim($s->nama_lengkap)));
+
+        $placementsBySantri = TahfidzHalaqahSantri::query()
+            ->with('halaqah:id,mustawa_id')
+            ->where('tahun_ajaran_id', $semester->tahun_ajaran_id)
+            ->where('is_active', true)
+            ->get()
+            ->keyBy('santri_id');
+
+        $profilsBySantri = TahfidzProfil::query()
+            ->get(['santri_id', 'mustawa_aktif_id'])
+            ->keyBy('santri_id');
 
         $raportsBySantri = TahfidzRaport::query()
             ->where('semester_id', $semester->id)
@@ -251,11 +264,16 @@ class TahfidzAbsensiImportService
                 $santri = $santrisByName->get(strtolower($nama));
             }
             if (! $santri) {
-                $errors[] = 'Santri tidak ditemukan berdasarkan NIS/Nama.';
+                $errors[] = 'Santri aktif tidak ditemukan berdasarkan NIS/Nama.';
             } else {
                 $raport = $raportsBySantri->get($santri->id);
+                $placement = $placementsBySantri->get($santri->id);
+                $profil = $profilsBySantri->get($santri->id);
+
                 if ($raport && $this->workspace->isRaportLocked($raport)) {
                     $errors[] = 'Raport santri sudah difinalisasi/diterbitkan sehingga kehadiran terkunci.';
+                } elseif (! $raport && ! $placement?->halaqah?->mustawa_id && ! $profil?->mustawa_aktif_id) {
+                    $errors[] = 'Santri belum ditempatkan pada halaqah/mustawa di tahun ajaran ini.';
                 }
             }
 

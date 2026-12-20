@@ -1,5 +1,5 @@
 // resources/js/Pages/Master/Santri/Index.jsx
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import {
     FieldError,
@@ -292,13 +292,21 @@ export default function SantriIndex({
                                 </button>
 
                                 {!isArchive && (
-                                    <button
-                                        type="button"
-                                        onClick={openCreateModal}
-                                        className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-                                    >
-                                        + Tambah Santri
-                                    </button>
+                                    <>
+                                        <Link
+                                            href={appUrl('/kenaikan-kelas')}
+                                            className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                        >
+                                            Naik Kelas Massal
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={openCreateModal}
+                                            className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                                        >
+                                            + Tambah Santri
+                                        </button>
+                                    </>
                                 )}
                             </div>
                         )}
