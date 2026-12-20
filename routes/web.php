@@ -49,7 +49,7 @@ Route::middleware('guest')->group(function () {
         ->name('login.store');
 });
 
-Route::middleware('auth:web')->group(function () {
+Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware('permission:dashboard.view')
@@ -191,64 +191,87 @@ Route::middleware('auth:web')->group(function () {
     // Modul Tahfidz & Tahsin — Fase 2 (Pengaturan Fleksibel, Mustawa, Halaqah & Impor Sheet)
     Route::middleware('permission:tahfidz.halaqah.manage')->group(function () {
         Route::get('/tahfidz/pengaturan', [TahfidzPengaturanController::class, 'index'])->name('tahfidz.pengaturan.index');
-        Route::put('/tahfidz/pengaturan', [TahfidzPengaturanController::class, 'update'])->name('tahfidz.pengaturan.update');
-        Route::put('/tahfidz/pengaturan/mustawa', [TahfidzPengaturanController::class, 'updateMustawas'])->name('tahfidz.pengaturan.mustawa');
-
         Route::get('/tahfidz/halaqah', [TahfidzHalaqahController::class, 'index'])->name('tahfidz.halaqah.index');
-        Route::post('/tahfidz/halaqah', [TahfidzHalaqahController::class, 'store'])->name('tahfidz.halaqah.store');
-        Route::put('/tahfidz/halaqah/{halaqah}', [TahfidzHalaqahController::class, 'update'])->name('tahfidz.halaqah.update');
-        Route::delete('/tahfidz/halaqah/{halaqah}', [TahfidzHalaqahController::class, 'destroy'])->name('tahfidz.halaqah.destroy');
-        Route::post('/tahfidz/halaqah/{halaqah}/santri', [TahfidzHalaqahController::class, 'assignSantris'])->name('tahfidz.halaqah.santri.assign');
-        Route::delete('/tahfidz/halaqah/{halaqah}/santri/{santri}', [TahfidzHalaqahController::class, 'removeSantri'])->name('tahfidz.halaqah.santri.remove');
-        Route::put('/tahfidz/profil/{santri}', [TahfidzHalaqahController::class, 'updateProfil'])->name('tahfidz.profil.update');
 
-        Route::get('/tahfidz/impor/template', [TahfidzHalaqahController::class, 'downloadTemplate'])->name('tahfidz.impor.template');
-        Route::post('/tahfidz/impor/preview', [TahfidzHalaqahController::class, 'previewImport'])->name('tahfidz.impor.preview');
-        Route::post('/tahfidz/impor/commit', [TahfidzHalaqahController::class, 'commitImport'])->name('tahfidz.impor.commit');
+        Route::middleware('throttle:tahfidz-write')->group(function () {
+            Route::put('/tahfidz/pengaturan', [TahfidzPengaturanController::class, 'update'])->name('tahfidz.pengaturan.update');
+            Route::put('/tahfidz/pengaturan/mustawa', [TahfidzPengaturanController::class, 'updateMustawas'])->name('tahfidz.pengaturan.mustawa');
+
+            Route::post('/tahfidz/halaqah', [TahfidzHalaqahController::class, 'store'])->name('tahfidz.halaqah.store');
+            Route::put('/tahfidz/halaqah/{halaqah}', [TahfidzHalaqahController::class, 'update'])->name('tahfidz.halaqah.update');
+            Route::delete('/tahfidz/halaqah/{halaqah}', [TahfidzHalaqahController::class, 'destroy'])->name('tahfidz.halaqah.destroy');
+            Route::post('/tahfidz/halaqah/{halaqah}/santri', [TahfidzHalaqahController::class, 'assignSantris'])->name('tahfidz.halaqah.santri.assign');
+            Route::delete('/tahfidz/halaqah/{halaqah}/santri/{santri}', [TahfidzHalaqahController::class, 'removeSantri'])->name('tahfidz.halaqah.santri.remove');
+            Route::put('/tahfidz/profil/{santri}', [TahfidzHalaqahController::class, 'updateProfil'])->name('tahfidz.profil.update');
+        });
+
+        Route::middleware('throttle:tahfidz-heavy')->group(function () {
+            Route::get('/tahfidz/impor/template', [TahfidzHalaqahController::class, 'downloadTemplate'])->name('tahfidz.impor.template');
+            Route::post('/tahfidz/impor/preview', [TahfidzHalaqahController::class, 'previewImport'])->name('tahfidz.impor.preview');
+            Route::post('/tahfidz/impor/commit', [TahfidzHalaqahController::class, 'commitImport'])->name('tahfidz.impor.commit');
+        });
     });
 
     // Modul Tahfidz & Tahsin — Fase 3 & 3B (Mutaba'ah Setoran Harian & Absensi Halaqah)
     Route::middleware('permission:tahfidz.setoran,tahfidz.nilai')->group(function () {
         Route::get('/tahfidz/setoran', [TahfidzSetoranController::class, 'index'])->name('tahfidz.setoran.index');
-        Route::post('/tahfidz/setoran', [TahfidzSetoranController::class, 'store'])->name('tahfidz.setoran.store');
-        Route::put('/tahfidz/setoran/{setoran}', [TahfidzSetoranController::class, 'update'])->name('tahfidz.setoran.update');
-        Route::delete('/tahfidz/setoran/{setoran}', [TahfidzSetoranController::class, 'destroy'])->name('tahfidz.setoran.destroy');
-        Route::put('/tahfidz/setoran/{halaqah}/kehadiran', [TahfidzSetoranController::class, 'saveKehadiran'])->name('tahfidz.kehadiran.save');
-
         Route::get('/tahfidz/absensi', [TahfidzAbsensiController::class, 'index'])->name('tahfidz.absensi.index');
-        Route::post('/tahfidz/absensi/sesi', [TahfidzAbsensiController::class, 'storeSesi'])->name('tahfidz.absensi.sesi.store');
-        Route::post('/tahfidz/absensi/sync-raport', [TahfidzAbsensiController::class, 'syncRaport'])->name('tahfidz.absensi.sync-raport');
-        Route::get('/tahfidz/absensi/impor/template', [TahfidzAbsensiController::class, 'downloadTemplate'])->name('tahfidz.absensi.impor.template');
-        Route::post('/tahfidz/absensi/impor/preview', [TahfidzAbsensiController::class, 'previewImport'])->name('tahfidz.absensi.impor.preview');
-        Route::post('/tahfidz/absensi/impor/commit', [TahfidzAbsensiController::class, 'commitImport'])->name('tahfidz.absensi.impor.commit');
+
+        Route::middleware('throttle:tahfidz-write')->group(function () {
+            Route::post('/tahfidz/setoran', [TahfidzSetoranController::class, 'store'])->name('tahfidz.setoran.store');
+            Route::put('/tahfidz/setoran/{setoran}', [TahfidzSetoranController::class, 'update'])->name('tahfidz.setoran.update');
+            Route::delete('/tahfidz/setoran/{setoran}', [TahfidzSetoranController::class, 'destroy'])->name('tahfidz.setoran.destroy');
+            Route::put('/tahfidz/setoran/{halaqah}/kehadiran', [TahfidzSetoranController::class, 'saveKehadiran'])->name('tahfidz.kehadiran.save');
+
+            Route::post('/tahfidz/absensi/sesi', [TahfidzAbsensiController::class, 'storeSesi'])->name('tahfidz.absensi.sesi.store');
+            Route::post('/tahfidz/absensi/sync-raport', [TahfidzAbsensiController::class, 'syncRaport'])->name('tahfidz.absensi.sync-raport');
+        });
+
+        Route::middleware('throttle:tahfidz-heavy')->group(function () {
+            Route::get('/tahfidz/absensi/impor/template', [TahfidzAbsensiController::class, 'downloadTemplate'])->name('tahfidz.absensi.impor.template');
+            Route::post('/tahfidz/absensi/impor/preview', [TahfidzAbsensiController::class, 'previewImport'])->name('tahfidz.absensi.impor.preview');
+            Route::post('/tahfidz/absensi/impor/commit', [TahfidzAbsensiController::class, 'commitImport'])->name('tahfidz.absensi.impor.commit');
+        });
     });
 
     // Modul Tahfidz & Tahsin — Fase 4 (Penilaian Mustawa 1 Tahsin, Mustawa 2-6 Tahfizh & Sertifikasi PTM/PAM)
     Route::middleware('permission:tahfidz.nilai')->group(function () {
         Route::get('/tahfidz/penilaian', [TahfidzPenilaianController::class, 'index'])->name('tahfidz.penilaian.index');
-        Route::get('/tahfidz/penilaian/impor/template', [TahfidzPenilaianController::class, 'downloadTemplate'])->name('tahfidz.penilaian.impor.template');
-        Route::post('/tahfidz/penilaian/impor/preview', [TahfidzPenilaianController::class, 'previewImport'])->name('tahfidz.penilaian.impor.preview');
-        Route::post('/tahfidz/penilaian/impor/commit', [TahfidzPenilaianController::class, 'commitImport'])->name('tahfidz.penilaian.impor.commit');
-        Route::put('/tahfidz/penilaian/{halaqah}/tahsin', [TahfidzPenilaianController::class, 'saveTahsin'])->name('tahfidz.penilaian.tahsin.save');
-        Route::put('/tahfidz/penilaian/{halaqah}/tahfizh', [TahfidzPenilaianController::class, 'saveTahfizh'])->name('tahfidz.penilaian.tahfizh.save');
-        Route::post('/tahfidz/penilaian/{halaqah}/juz', [TahfidzPenilaianController::class, 'storeJuz'])->name('tahfidz.penilaian.juz.store');
-        Route::put('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'updateJuz'])->name('tahfidz.penilaian.juz.update');
-        Route::delete('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'destroyJuz'])->name('tahfidz.penilaian.juz.destroy');
-
         Route::get('/tahfidz/sertifikasi', [TahfidzSertifikasiController::class, 'index'])->name('tahfidz.sertifikasi.index');
-        Route::post('/tahfidz/sertifikasi', [TahfidzSertifikasiController::class, 'store'])->name('tahfidz.sertifikasi.store');
-        Route::put('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'update'])->name('tahfidz.sertifikasi.update');
-        Route::delete('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'destroy'])->name('tahfidz.sertifikasi.destroy');
+
+        Route::middleware('throttle:tahfidz-heavy')->group(function () {
+            Route::get('/tahfidz/penilaian/impor/template', [TahfidzPenilaianController::class, 'downloadTemplate'])->name('tahfidz.penilaian.impor.template');
+            Route::post('/tahfidz/penilaian/impor/preview', [TahfidzPenilaianController::class, 'previewImport'])->name('tahfidz.penilaian.impor.preview');
+            Route::post('/tahfidz/penilaian/impor/commit', [TahfidzPenilaianController::class, 'commitImport'])->name('tahfidz.penilaian.impor.commit');
+        });
+
+        Route::middleware('throttle:tahfidz-write')->group(function () {
+            Route::put('/tahfidz/penilaian/{halaqah}/tahsin', [TahfidzPenilaianController::class, 'saveTahsin'])->name('tahfidz.penilaian.tahsin.save');
+            Route::put('/tahfidz/penilaian/{halaqah}/tahfizh', [TahfidzPenilaianController::class, 'saveTahfizh'])->name('tahfidz.penilaian.tahfizh.save');
+            Route::post('/tahfidz/penilaian/{halaqah}/juz', [TahfidzPenilaianController::class, 'storeJuz'])->name('tahfidz.penilaian.juz.store');
+            Route::put('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'updateJuz'])->name('tahfidz.penilaian.juz.update');
+            Route::delete('/tahfidz/penilaian/juz/{raportJuz}', [TahfidzPenilaianController::class, 'destroyJuz'])->name('tahfidz.penilaian.juz.destroy');
+
+            Route::post('/tahfidz/sertifikasi', [TahfidzSertifikasiController::class, 'store'])->name('tahfidz.sertifikasi.store');
+            Route::put('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'update'])->name('tahfidz.sertifikasi.update');
+            Route::delete('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'destroy'])->name('tahfidz.sertifikasi.destroy');
+        });
     });
 
     // Modul Tahfidz & Tahsin — Fase 5 (Cetak E-Rapor Tahfidz A4 & Sertifikat Juz)
     Route::middleware('permission:tahfidz.cetak')->group(function () {
         Route::get('/tahfidz/cetak', [TahfidzCetakController::class, 'index'])->name('tahfidz.cetak.index');
-        Route::post('/tahfidz/cetak/{halaqah}/recalculate', [TahfidzCetakController::class, 'recalculate'])->name('tahfidz.cetak.recalculate');
-        Route::patch('/tahfidz/cetak/{halaqah}/status', [TahfidzCetakController::class, 'updateHalaqahStatus'])->name('tahfidz.cetak.status');
-        Route::patch('/tahfidz/cetak/santri/{raport}/status', [TahfidzCetakController::class, 'updateSingleStatus'])->name('tahfidz.cetak.santri.status');
-        Route::get('/tahfidz/cetak/santri/{raport}', [TahfidzCetakController::class, 'printRaport'])->name('tahfidz.cetak.santri');
-        Route::get('/tahfidz/cetak/halaqah/{halaqah}', [TahfidzCetakController::class, 'printHalaqahRaport'])->name('tahfidz.cetak.halaqah');
-        Route::get('/tahfidz/cetak/sertifikat/{sertifikat}', [TahfidzCetakController::class, 'printSertifikat'])->name('tahfidz.cetak.sertifikat');
+
+        Route::middleware('throttle:tahfidz-write')->group(function () {
+            Route::patch('/tahfidz/cetak/santri/{raport}/status', [TahfidzCetakController::class, 'updateSingleStatus'])->name('tahfidz.cetak.santri.status');
+        });
+
+        Route::middleware('throttle:tahfidz-heavy')->group(function () {
+            Route::post('/tahfidz/cetak/{halaqah}/recalculate', [TahfidzCetakController::class, 'recalculate'])->name('tahfidz.cetak.recalculate');
+            Route::patch('/tahfidz/cetak/{halaqah}/status', [TahfidzCetakController::class, 'updateHalaqahStatus'])->name('tahfidz.cetak.status');
+            Route::get('/tahfidz/cetak/santri/{raport}', [TahfidzCetakController::class, 'printRaport'])->name('tahfidz.cetak.santri');
+            Route::get('/tahfidz/cetak/halaqah/{halaqah}', [TahfidzCetakController::class, 'printHalaqahRaport'])->name('tahfidz.cetak.halaqah');
+            Route::get('/tahfidz/cetak/sertifikat/{sertifikat}', [TahfidzCetakController::class, 'printSertifikat'])->name('tahfidz.cetak.sertifikat');
+        });
     });
 });

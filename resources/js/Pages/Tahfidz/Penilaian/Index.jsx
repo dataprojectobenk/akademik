@@ -668,7 +668,7 @@ export default function TahfidzPenilaianIndex({
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-1 gap-2">
+                                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                                 <input
                                                     type="text"
                                                     placeholder="Catatan Tahsin..."
@@ -677,16 +677,26 @@ export default function TahfidzPenilaianIndex({
                                                     onChange={(e) => setTahsinField(r.santri_id, 'catatan', e.target.value)}
                                                     className="h-8 w-full rounded border border-slate-200 bg-white px-2.5 text-xs disabled:opacity-60 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                                 />
-                                                <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-gray-300">
-                                                    <input
-                                                        type="checkbox"
-                                                        disabled={rowDisabled}
-                                                        checked={entry.rekomendasi_kenaikan_mustawa === true}
-                                                        onChange={(e) => setTahsinField(r.santri_id, 'rekomendasi_kenaikan_mustawa', e.target.checked)}
-                                                        className="rounded border-slate-300 text-emerald-600"
-                                                    />
-                                                    Rekomendasi naik ke Mustawa 2
-                                                </label>
+                                                <select
+                                                    disabled={rowDisabled}
+                                                    aria-label={`Rekomendasi naik Mustawa 2 ${r.nama_lengkap}`}
+                                                    value={
+                                                        entry.rekomendasi_kenaikan_mustawa === true
+                                                            ? '1'
+                                                            : entry.rekomendasi_kenaikan_mustawa === false
+                                                              ? '0'
+                                                              : ''
+                                                    }
+                                                    onChange={(e) => {
+                                                        const v = e.target.value;
+                                                        setTahsinField(r.santri_id, 'rekomendasi_kenaikan_mustawa', v === '' ? null : v === '1');
+                                                    }}
+                                                    className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-[11px] disabled:opacity-60 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                                >
+                                                    <option value="">Naik M2: Otomatis</option>
+                                                    <option value="1">Naik M2: Ya</option>
+                                                    <option value="0">Naik M2: Belum</option>
+                                                </select>
                                             </div>
                                         </div>
                                     );
@@ -1015,7 +1025,7 @@ export default function TahfidzPenilaianIndex({
                 subtitle={targetSantri ? `${targetSantri.nama_lengkap} (NIS ${targetSantri.nis})` : null}
                 maxWidthClass="max-w-lg"
             >
-                <form ref={juzFormRef} onSubmit={handleSaveJuz} className="space-y-3 p-6">
+                <form ref={juzFormRef} onSubmit={handleSaveJuz} className="space-y-3">
                     <FormErrorAlert errors={juzForm.errors} />
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1158,7 +1168,7 @@ export default function TahfidzPenilaianIndex({
                 title="Hapus Ujian Kenaikan Juz?"
                 maxWidthClass="max-w-md"
             >
-                <div className="space-y-4 p-6">
+                <div className="space-y-4">
                     <p className="text-xs text-slate-600 dark:text-gray-300">
                         Hapus nilai ujian <strong>Juz {deletingJuz?.juz_ke}</strong>? Rata-rata Tasmi&apos;, Munaqosyah, dan Nilai Akhir raport akan dihitung ulang secara otomatis.
                     </p>
@@ -1189,7 +1199,7 @@ export default function TahfidzPenilaianIndex({
                 subtitle="Khusus Admin & PJ Tahfidz untuk mengimpor nilai Tahsin (Mustawa 1) atau Tahfizh (Mustawa 2–6)."
                 maxWidthClass="max-w-4xl"
             >
-                <div className="space-y-3 p-6">
+                <div className="space-y-3">
                     <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 sm:items-end dark:border-gray-800 dark:bg-[#0B0F17]">
                         <div className="sm:col-span-4">
                             <label className="block text-[11px] font-medium text-slate-600 dark:text-gray-300">

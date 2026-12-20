@@ -110,6 +110,13 @@ export default function TahfidzSetoranIndex({
         setGridValues(map);
     }, [kehadiranRows]);
 
+    useEffect(() => {
+        const first = bulanHeaders[0];
+        if (!first) return;
+        const validKeys = bulanHeaders.map((bh) => `${bh.tahun}-${bh.bulan}`);
+        setImportBulanKey((prev) => (validKeys.includes(prev) ? prev : `${first.tahun}-${first.bulan}`));
+    }, [bulanHeaders]);
+
     const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
     const form = useForm({
@@ -1026,7 +1033,7 @@ export default function TahfidzSetoranIndex({
                 open={modalOpen}
                 onClose={() => setModalOpen(false)}
                 title={editingSetoran ? 'Edit Setoran Harian' : 'Catat Setoran Harian'}
-                maxWidth="max-w-lg"
+                maxWidthClass="max-w-lg"
             >
                 <form ref={formRef} onSubmit={handleSaveSetoran} className="space-y-3">
                     <FormErrorAlert errors={form.errors} />
@@ -1221,7 +1228,7 @@ export default function TahfidzSetoranIndex({
                 open={Boolean(deletingSetoran)}
                 onClose={() => setDeletingSetoran(null)}
                 title="Hapus Data Setoran?"
-                maxWidth="max-w-md"
+                maxWidthClass="max-w-md"
             >
                 <p className="text-xs text-slate-600 dark:text-gray-300">
                     Hapus catatan setoran <strong>{deletingSetoran?.santri_nama}</strong> ({deletingSetoran?.tanggal_setor})? Total rekap halaman akan otomatis dihitung ulang.
@@ -1249,7 +1256,7 @@ export default function TahfidzSetoranIndex({
                 open={importModalOpen}
                 onClose={() => setImportModalOpen(false)}
                 title="Impor Rekap Kehadiran Halaqah (Excel / CSV)"
-                maxWidth="max-w-3xl"
+                maxWidthClass="max-w-3xl"
             >
                 <div className="space-y-3">
                     <p className="text-[11px] text-slate-500 dark:text-gray-400">

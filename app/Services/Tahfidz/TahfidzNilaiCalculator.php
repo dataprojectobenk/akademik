@@ -164,7 +164,7 @@ class TahfidzNilaiCalculator
         TahfidzPengaturan $pengaturan,
         ?int $actorId = null,
     ): TahfidzRaport {
-        $raport->loadMissing(['mustawa', 'tahsin', 'juzs']);
+        $raport->load(['mustawa', 'tahsin', 'juzs']);
         $mustawa = $raport->mustawa;
         $kkm = $this->resolveKkm($mustawa, $pengaturan);
 
@@ -230,7 +230,7 @@ class TahfidzNilaiCalculator
         TahfidzPengaturan $pengaturan,
         ?int $actorId = null,
     ): TahfidzSertifikat {
-        $sertifikat->loadMissing('juzs');
+        $sertifikat->load('juzs');
         $juzs = $sertifikat->juzs->sortBy('urutan')->values();
 
         $paketJuz = $juzs->pluck('juz_ke')

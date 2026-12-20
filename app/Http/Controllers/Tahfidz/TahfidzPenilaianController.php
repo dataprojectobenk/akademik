@@ -326,7 +326,7 @@ class TahfidzPenilaianController extends Controller
 
                 $raport->update([
                     'rekomendasi_kenaikan_mustawa' => $rekomendasi,
-                    'catatan_muhaffizh' => $catatan ?? $raport->catatan_muhaffizh,
+                    'catatan_muhaffizh' => $catatan,
                 ]);
 
                 $this->calculator->recalculateRaport($raport, $pengaturan, $request->user()->id);

@@ -141,12 +141,14 @@ export default function TahfidzCetakIndex({
                                         )}
                                     </>
                                 )}
-                                <Link
-                                    href={appUrl(`/tahfidz/cetak/halaqah/${activeHalaqah.id}?semester_id=${selectedSemester?.id ?? ''}`)}
-                                    className="inline-flex h-8 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3.5 sm:text-xs dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                >
-                                    Cetak Semua Raport
-                                </Link>
+                                {raportRows.length > 0 && (
+                                    <Link
+                                        href={appUrl(`/tahfidz/cetak/halaqah/${activeHalaqah.id}?semester_id=${selectedSemester?.id ?? ''}`)}
+                                        className="inline-flex h-8 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 sm:h-9 sm:px-3.5 sm:text-xs dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                    >
+                                        Cetak Semua Raport
+                                    </Link>
+                                )}
                             </div>
                         )}
                     </div>
@@ -295,6 +297,16 @@ export default function TahfidzCetakIndex({
                                                     className="rounded bg-[#0B1713] px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-emerald-500 dark:text-slate-950"
                                                 >
                                                     Publish
+                                                </button>
+                                            )}
+                                            {canManageHalaqah && canPublishOrReopen && r.status !== 'draft' && (
+                                                <button
+                                                    type="button"
+                                                    disabled={processing}
+                                                    onClick={() => handleSingleStatus(r.raport_id, 'draft')}
+                                                    className="rounded border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-gray-700 dark:text-gray-300"
+                                                >
+                                                    Draft
                                                 </button>
                                             )}
                                             <Link

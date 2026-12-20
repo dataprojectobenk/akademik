@@ -59,13 +59,19 @@ class TahfidzCetakController extends Controller
             $kehadiranFilled = 0;
             $finalCount = 0;
             $publishedCount = 0;
-            $bulanCount = count($this->workspace->resolveKehadiranMonths($semester, $pengaturan));
+            $bulanHeaders = $this->workspace->resolveKehadiranMonths($semester, $pengaturan);
+            $activeMonthKeys = array_flip(array_map(
+                static fn (array $bh): string => "{$bh['tahun']}-{$bh['bulan']}",
+                $bulanHeaders
+            ));
+            $bulanCount = count($bulanHeaders);
             $isTahsin = (bool) $activeHalaqah->mustawa?->isTahsin();
 
             $rows = $roster->values()->map(function (array $item, int $idx) use (
                 $raportsById,
                 $isTahsin,
                 $bulanCount,
+                $activeMonthKeys,
                 &$nilaiFilled,
                 &$kehadiranFilled,
                 &$finalCount,
@@ -81,7 +87,9 @@ class TahfidzCetakController extends Controller
                     $nilaiFilled++;
                 }
 
-                $filledMonths = $r->kehadirans->filter(fn ($k) => $k->predikat !== null)->count();
+                $filledMonths = $r->kehadirans
+                    ->filter(fn ($k) => $k->predikat !== null && isset($activeMonthKeys["{$k->tahun}-{$k->bulan}"]))
+                    ->count();
                 if ($filledMonths > 0) {
                     $kehadiranFilled++;
                 }
@@ -255,7 +263,7 @@ class TahfidzCetakController extends Controller
 
                 $raport->update([
                     'status' => $validated['status'],
-                    'muhaffizh_nama_snapshot' => $raport->muhaffizh_nama_snapshot ?: $muhaffizhSnapshot,
+                    'muhaffizh_nama_snapshot' => $muhaffizhSnapshot ?: $raport->muhaffizh_nama_snapshot,
                     'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : now(),
                     'updated_by' => $user->id,
                 ]);
@@ -300,7 +308,7 @@ class TahfidzCetakController extends Controller
 
         $raport->update([
             'status' => $validated['status'],
-            'muhaffizh_nama_snapshot' => $raport->muhaffizh_nama_snapshot ?: $raport->halaqah?->muhaffizh?->nama_lengkap,
+            'muhaffizh_nama_snapshot' => $raport->halaqah?->muhaffizh?->nama_lengkap ?: $raport->muhaffizh_nama_snapshot,
             'finalized_at' => $validated['status'] === StatusRaportTahfidz::Draft->value ? null : now(),
             'updated_by' => $user->id,
         ]);
@@ -366,6 +374,7 @@ class TahfidzCetakController extends Controller
             $hasAccess = TahfidzHalaqahSantri::query()
                 ->where('santri_id', $sertifikat->santri_id)
                 ->where('is_active', true)
+                ->when($sertifikat->semester?->tahun_ajaran_id, fn ($q, $taId) => $q->where('tahun_ajaran_id', $taId))
                 ->whereHas('halaqah', fn ($q) => $q->where('muhaffizh_id', $user->id))
                 ->exists();
 

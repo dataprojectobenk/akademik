@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -94,6 +95,54 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Terlalu banyak permintaan pada endpoint sensitif. Silakan coba lagi nanti.',
                 ], 429, $headers));
         });
+
+        RateLimiter::for('web', function (Request $request) {
+            $key = $request->user()?->id ? 'web-user:'.$request->user()->id : 'web-ip:'.$request->ip();
+
+            return Limit::perMinute(120)
+                ->by($key)
+                ->response(fn (Request $req, array $headers) => $this->rateLimitResponse(
+                    $req,
+                    $headers,
+                    'Terlalu banyak permintaan. Silakan tunggu sebentar sebelum mencoba lagi.'
+                ));
+        });
+
+        RateLimiter::for('tahfidz-write', function (Request $request) {
+            $key = $request->user()?->id ? 'tahfidz-write-user:'.$request->user()->id : 'tahfidz-write-ip:'.$request->ip();
+
+            return Limit::perMinute(60)
+                ->by($key)
+                ->response(fn (Request $req, array $headers) => $this->rateLimitResponse(
+                    $req,
+                    $headers,
+                    'Terlalu banyak permintaan penyimpanan data Tahfidz. Silakan tunggu sebentar.'
+                ));
+        });
+
+        RateLimiter::for('tahfidz-heavy', function (Request $request) {
+            $key = $request->user()?->id ? 'tahfidz-heavy-user:'.$request->user()->id : 'tahfidz-heavy-ip:'.$request->ip();
+
+            return Limit::perMinute(20)
+                ->by($key)
+                ->response(fn (Request $req, array $headers) => $this->rateLimitResponse(
+                    $req,
+                    $headers,
+                    'Terlalu banyak permintaan impor, ekspor, atau cetak raport Tahfidz. Silakan coba lagi nanti.'
+                ));
+        });
+    }
+
+    /**
+     * @param  array<string, string|array<int, string>>  $headers
+     */
+    private function rateLimitResponse(Request $request, array $headers, string $message): Response
+    {
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return response()->json(['message' => $message], 429, $headers);
+        }
+
+        return response($message, 429, $headers);
     }
 
     protected function configureSanctum(): void

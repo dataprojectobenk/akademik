@@ -523,7 +523,7 @@ export default function TahfidzSertifikasiIndex({
                 title={editingRow ? `Edit Ujian ${editingRow.jenis_ujian} — ${editingRow.santri_nama}` : 'Catat Ujian PTM / PAM'}
                 maxWidthClass="max-w-3xl"
             >
-                <form ref={formRef} onSubmit={handleSave} className="space-y-4 p-6">
+                <form ref={formRef} onSubmit={handleSave} className="space-y-4">
                     <FormErrorAlert errors={form.errors} />
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -771,7 +771,7 @@ export default function TahfidzSertifikasiIndex({
                 title="Hapus Data PTM / PAM?"
                 maxWidthClass="max-w-md"
             >
-                <div className="space-y-4 p-6">
+                <div className="space-y-4">
                     <p className="text-xs text-slate-600 dark:text-gray-300">
                         Hapus data ujian <strong>{deletingRow?.jenis_ujian}</strong> milik <strong>{deletingRow?.santri_nama}</strong> (Juz {deletingRow?.paket_juz})?
                     </p>

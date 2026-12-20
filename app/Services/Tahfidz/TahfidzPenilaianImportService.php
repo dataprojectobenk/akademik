@@ -571,9 +571,9 @@ class TahfidzPenilaianImportService
                         continue;
                     }
 
-                    $acak = $row['nilai_bacaan_halaman_acak'] !== null ? (float) $row['nilai_bacaan_halaman_acak'] : null;
-                    $talaqqi = $row['nilai_halaman_talaqqi'] !== null ? (float) $row['nilai_halaman_talaqqi'] : null;
-                    $lainnya = $row['nilai_lainnya'] !== null ? (float) $row['nilai_lainnya'] : null;
+                    $acak = ($row['nilai_bacaan_halaman_acak'] ?? null) !== null ? (float) $row['nilai_bacaan_halaman_acak'] : null;
+                    $talaqqi = ($row['nilai_halaman_talaqqi'] ?? null) !== null ? (float) $row['nilai_halaman_talaqqi'] : null;
+                    $lainnya = ($row['nilai_lainnya'] ?? null) !== null ? (float) $row['nilai_lainnya'] : null;
                     $catatan = ($row['catatan'] ?? '') !== '' ? trim((string) $row['catatan']) : null;
                     $nilaiRata = $this->calculator->calculateTahsinNilai($acak, $talaqqi, $lainnya, $pengaturan);
 
@@ -605,8 +605,8 @@ class TahfidzPenilaianImportService
 
                     if (! empty($row['juz_ke'])) {
                         $juzKe = (int) $row['juz_ke'];
-                        $tasmi = $row['nilai_tasmi'] !== null ? (float) $row['nilai_tasmi'] : null;
-                        $munaqosyah = $row['nilai_munaqosyah'] !== null ? (float) $row['nilai_munaqosyah'] : null;
+                        $tasmi = ($row['nilai_tasmi'] ?? null) !== null ? (float) $row['nilai_tasmi'] : null;
+                        $munaqosyah = ($row['nilai_munaqosyah'] ?? null) !== null ? (float) $row['nilai_munaqosyah'] : null;
                         $pengujiId = ! empty($row['penguji_id']) ? (int) $row['penguji_id'] : null;
                         $pengujiNama = ($row['penguji_nama'] ?? '') !== '' ? trim((string) $row['penguji_nama']) : null;
 
@@ -640,7 +640,7 @@ class TahfidzPenilaianImportService
                     }
 
                     $updates = [];
-                    if ($row['total_juz_akhir'] !== null) {
+                    if (($row['total_juz_akhir'] ?? null) !== null) {
                         $updates['total_juz_akhir'] = round((float) $row['total_juz_akhir'], 1);
                     }
                     if (($row['rincian_hafalan_snapshot'] ?? '') !== '' && $row['rincian_hafalan_snapshot'] !== null) {

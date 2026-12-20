@@ -279,8 +279,13 @@ class TahfidzHalaqahController extends Controller
 
     public function destroy(TahfidzHalaqah $halaqah): RedirectResponse
     {
-        if ($halaqah->halaqahSantris()->where('is_active', true)->exists() || $halaqah->setorans()->exists()) {
-            return back()->with('error', "Halaqah {$halaqah->nama_halaqah} masih memiliki santri aktif atau riwayat setoran. Nonaktifkan saja.");
+        if (
+            $halaqah->halaqahSantris()->where('is_active', true)->exists()
+            || $halaqah->setorans()->exists()
+            || $halaqah->absensiSesis()->exists()
+            || $halaqah->raports()->exists()
+        ) {
+            return back()->with('error', "Halaqah {$halaqah->nama_halaqah} masih memiliki santri aktif atau riwayat setoran/absensi/raport. Nonaktifkan saja.");
         }
 
         $nama = $halaqah->nama_halaqah;

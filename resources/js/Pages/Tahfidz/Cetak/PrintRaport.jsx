@@ -99,7 +99,12 @@ export default function PrintTahfidzRaport({
                 ];
 
                 const juzRows = doc.juz_ujians ?? [];
-                const signatureCols = showKoordinator ? 4 : 3;
+                const signatureCols = 2 + (showMudir ? 1 : 0) + (showKoordinator ? 1 : 0);
+                const signatureGridClass = {
+                    2: 'grid-cols-2',
+                    3: 'grid-cols-3',
+                    4: 'grid-cols-4',
+                }[signatureCols] ?? 'grid-cols-3';
 
                 return (
                     <A4Sheet key={doc.id ?? idx} breakBefore={idx > 0}>
@@ -406,7 +411,7 @@ export default function PrintTahfidzRaport({
                                 {doc.periode?.kota_titimangsa || 'Purwakarta'}, {doc.periode?.titimangsa || ''}
                             </div>
 
-                            <div className={`grid gap-4 text-center ${signatureCols === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                            <div className={`grid gap-4 text-center ${signatureGridClass}`}>
                                 <div className="flex flex-col justify-between">
                                     <div className="pt-3">
                                         <p>Orang Tua / Wali</p>

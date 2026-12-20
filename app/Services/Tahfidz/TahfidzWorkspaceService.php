@@ -258,6 +258,25 @@ class TahfidzWorkspaceService
                     'status' => 'draft',
                     'updated_by' => $actorId,
                 ]);
+            } elseif (! $this->isRaportLocked($raport)) {
+                $updates = [];
+                if ((int) $raport->mustawa_id !== (int) $halaqah->mustawa_id) {
+                    $updates['mustawa_id'] = $halaqah->mustawa_id;
+                }
+                if ((int) $raport->halaqah_id !== (int) $halaqah->id) {
+                    $updates['halaqah_id'] = $halaqah->id;
+                }
+                if ((int) ($raport->muhaffizh_id ?? 0) !== (int) ($halaqah->muhaffizh_id ?? 0)) {
+                    $updates['muhaffizh_id'] = $halaqah->muhaffizh_id;
+                    $updates['muhaffizh_nama_snapshot'] = $muhaffizhNama;
+                } elseif (empty($raport->muhaffizh_nama_snapshot) && $muhaffizhNama) {
+                    $updates['muhaffizh_nama_snapshot'] = $muhaffizhNama;
+                }
+
+                if ($updates !== []) {
+                    $updates['updated_by'] = $actorId ?? $raport->updated_by;
+                    $raport->update($updates);
+                }
             }
 
             return [

@@ -3,7 +3,6 @@
 namespace App\Services\Tahfidz;
 
 use App\Enums\Tahfidz\StatusAbsensiHalaqah;
-use Carbon\Carbon;
 use App\Models\Semester;
 use App\Models\TahfidzAbsensiKetidakhadiran;
 use App\Models\TahfidzAbsensiSesi;
@@ -12,6 +11,7 @@ use App\Models\TahfidzHalaqahSantri;
 use App\Models\TahfidzPengaturan;
 use App\Models\TahfidzRaport;
 use App\Models\TahfidzRaportKehadiran;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -409,6 +409,9 @@ class TahfidzAbsensiService
             foreach ($roster as $item) {
                 $santri = $item['santri'];
                 $raport = $item['raport'];
+                if ($this->workspace->isRaportLocked($raport)) {
+                    continue;
+                }
                 $stat = $dailyStats[$santri->id] ?? ['sakit' => 0, 'izin' => 0, 'alpa' => 0, 'terlambat' => 0];
 
                 $tidakHadir = $stat['sakit'] + $stat['izin'] + $stat['alpa'] + ($terlambatDihitungHadir ? 0 : $stat['terlambat']);

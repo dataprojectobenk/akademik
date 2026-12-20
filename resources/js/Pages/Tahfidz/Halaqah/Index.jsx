@@ -860,7 +860,7 @@ export default function TahfidzHalaqahIndex({
                 open={halaqahModalOpen}
                 onClose={() => setHalaqahModalOpen(false)}
                 title={editingHalaqah ? 'Edit Kelompok Halaqah' : 'Tambah Kelompok Halaqah'}
-                maxWidth="max-w-lg"
+                maxWidthClass="max-w-lg"
             >
                 <form ref={halaqahFormRef} onSubmit={handleSaveHalaqah} className="space-y-3">
                     <FormErrorAlert errors={halaqahForm.errors} />
@@ -959,7 +959,7 @@ export default function TahfidzHalaqahIndex({
                 open={assignModalOpen}
                 onClose={() => setAssignModalOpen(false)}
                 title={`Tempatkan Santri ke ${activeHalaqah?.nama_halaqah ?? ''}`}
-                maxWidth="max-w-xl"
+                maxWidthClass="max-w-xl"
             >
                 <form onSubmit={handleAssignSubmit} className="space-y-3">
                     {assignError && (
@@ -1051,7 +1051,7 @@ export default function TahfidzHalaqahIndex({
                 open={Boolean(profilModalSantri)}
                 onClose={() => setProfilModalSantri(null)}
                 title={`Profil Hafalan — ${profilModalSantri?.nama_lengkap ?? ''}`}
-                maxWidth="max-w-lg"
+                maxWidthClass="max-w-lg"
             >
                 <form onSubmit={handleSaveProfil} className="space-y-3">
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1156,7 +1156,7 @@ export default function TahfidzHalaqahIndex({
                 open={Boolean(deletingHalaqah)}
                 onClose={() => setDeletingHalaqah(null)}
                 title="Hapus Halaqah?"
-                maxWidth="max-w-md"
+                maxWidthClass="max-w-md"
             >
                 <p className="text-xs text-slate-600 dark:text-gray-300">
                     Anda yakin ingin menghapus halaqah <strong>{deletingHalaqah?.nama_halaqah}</strong>?
@@ -1184,7 +1184,7 @@ export default function TahfidzHalaqahIndex({
                 open={Boolean(removingMember)}
                 onClose={() => setRemovingMember(null)}
                 title="Keluarkan Santri dari Halaqah?"
-                maxWidth="max-w-md"
+                maxWidthClass="max-w-md"
             >
                 <p className="text-xs text-slate-600 dark:text-gray-300">
                     Keluarkan <strong>{removingMember?.nama_lengkap}</strong> dari {activeHalaqah?.nama_halaqah}?

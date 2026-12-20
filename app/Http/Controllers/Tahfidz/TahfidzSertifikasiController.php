@@ -78,7 +78,10 @@ class TahfidzSertifikasiController extends Controller
                 ->orderBy('nama_lengkap');
 
             if (! $pengaturan->sertakan_kelas_13_dan_khatam) {
-                $santriQuery->where('jenjang_aktif', '!=', 'pengabdian');
+                $santriQuery->where(function ($q): void {
+                    $q->whereNull('jenjang_aktif')
+                        ->orWhere('jenjang_aktif', '!=', 'pengabdian');
+                });
             }
 
             $santriOptions = $santriQuery->get()->map(function (Santri $s) use ($placementBySantri) {
