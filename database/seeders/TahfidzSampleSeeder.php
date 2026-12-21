@@ -48,8 +48,8 @@ class TahfidzSampleSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'THF-001',
                 'nama_lengkap' => 'Ust. Putra',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -61,8 +61,8 @@ class TahfidzSampleSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'THF-002',
                 'nama_lengkap' => 'Ust. Hadad',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -74,8 +74,8 @@ class TahfidzSampleSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'THF-003',
                 'nama_lengkap' => 'Ust. Syukron',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -87,8 +87,8 @@ class TahfidzSampleSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'THF-004',
                 'nama_lengkap' => 'Ustadzah Rifda Alfia Salam, Lc.',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]

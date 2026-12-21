@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Rapor;
 
 use App\Http\Controllers\Controller;
+use App\Models\KbmJurnalPertemuan;
 use App\Models\Kelas;
 use App\Models\Raport;
 use App\Models\RaportPrestasi;
+use App\Models\Santri;
 use App\Models\Semester;
+use App\Services\Kbm\KbmAbsensiService;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +19,10 @@ use Inertia\Response;
 
 class AbsensiPrestasiController extends Controller
 {
-    public function __construct(private readonly RaportWorkspaceService $workspace) {}
+    public function __construct(
+        private readonly RaportWorkspaceService $workspace,
+        private readonly KbmAbsensiService $kbmService,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -45,7 +51,7 @@ class AbsensiPrestasiController extends Controller
                 : collect();
 
             $rows = $roster->values()->map(function (array $item, int $idx) use ($prestasiMap) {
-                /** @var \App\Models\Santri $santri */
+                /** @var Santri $santri */
                 $santri = $item['santri'];
                 /** @var Raport $raport */
                 $raport = $item['raport'];
@@ -74,6 +80,20 @@ class AbsensiPrestasiController extends Controller
             && ! $semester->is_locked
             && $this->workspace->canEditWaliModule($user, $activeKelas);
 
+        $kbmStats = null;
+        if ($activeKelas && $semester) {
+            $jurnalCount = KbmJurnalPertemuan::query()
+                ->where('semester_id', $semester->id)
+                ->where('kelas_id', $activeKelas->id)
+                ->count();
+            $settings = $this->kbmService->resolveLembagaSettings($period['lembaga']);
+            $kbmStats = [
+                'jurnal_count' => $jurnalCount,
+                'jp_per_hari' => $settings['jp_per_hari'],
+                'ambang_jp_tidak_masuk' => $settings['ambang_jp_tidak_masuk'],
+            ];
+        }
+
         return Inertia::render('Rapor/Absensi/Index', [
             ...$this->workspace->serializePeriodProps($period['semesters'], $semester, $period['activeSemester']),
             'kelasOptions' => $kelasList->map(fn (Kelas $k) => [
@@ -85,7 +105,30 @@ class AbsensiPrestasiController extends Controller
             'activeKelasId' => $activeKelas?->id,
             'rows' => $rows->values(),
             'canEdit' => $canEdit,
+            'kbmStats' => $kbmStats,
         ]);
+    }
+
+    public function syncFromKbm(Request $request, Kelas $kelas): RedirectResponse
+    {
+        $user = $request->user();
+        $this->workspace->authorizeWaliOrAdmin($user, $kelas);
+
+        $validated = $request->validate([
+            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+        ]);
+
+        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        if ($semester->is_locked) {
+            return back()->with('error', 'Semester sudah dikunci.');
+        }
+
+        $synced = $this->kbmService->syncToRaport($kelas, $semester, $user->id);
+        if ($synced === 0) {
+            return back()->with('error', "Belum ada jurnal KBM atau raport draft di kelas {$kelas->nama_kelas}.");
+        }
+
+        return back()->with('success', "Berhasil menarik rekap absensi KBM (aturan >= 4 JP/hari) untuk {$synced} santri ke Raport {$kelas->nama_kelas}.");
     }
 
     public function saveAbsensi(Request $request, Kelas $kelas): RedirectResponse

@@ -64,4 +64,9 @@ class KelasMataPelajaran extends Model
     {
         return $this->hasMany(RaportNilai::class);
     }
+
+    public function kbmJurnalPertemuans(): HasMany
+    {
+        return $this->hasMany(KbmJurnalPertemuan::class);
+    }
 }

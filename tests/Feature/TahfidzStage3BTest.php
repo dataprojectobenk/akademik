@@ -77,8 +77,8 @@ class TahfidzStage3BTest extends TestCase
         $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
 
         $ustHadad = User::factory()->create([
-            'jabatan' => 'musyrif',
-            'role' => 'musyrif',
+            'jabatan' => 'pengampu_tahfidz',
+            'role' => 'pengampu_tahfidz',
             'nama_lengkap' => 'Ust. Hadad Test',
         ]);
 
@@ -218,8 +218,8 @@ class TahfidzStage3BTest extends TestCase
         $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
 
         $ustHadad = User::factory()->create([
-            'jabatan' => 'musyrif',
-            'role' => 'musyrif',
+            'jabatan' => 'pengampu_tahfidz',
+            'role' => 'pengampu_tahfidz',
             'nama_lengkap' => 'Ust. Hadad AdminTest',
         ]);
 

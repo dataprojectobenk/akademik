@@ -117,13 +117,13 @@ class TahfidzStage4Test extends TestCase
         $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
 
         $pengampu = User::factory()->create([
-            'jabatan' => 'musyrif',
-            'role' => 'musyrif',
+            'jabatan' => 'pengampu_tahfidz',
+            'role' => 'pengampu_tahfidz',
             'nama_lengkap' => 'Ust. Muhaffizh M2',
         ]);
         $otherMusyrif = User::factory()->create([
-            'jabatan' => 'musyrif',
-            'role' => 'musyrif',
+            'jabatan' => 'pengampu_tahfidz',
+            'role' => 'pengampu_tahfidz',
         ]);
         $penguji = User::factory()->create([
             'jabatan' => 'pengampu_tahfidz',

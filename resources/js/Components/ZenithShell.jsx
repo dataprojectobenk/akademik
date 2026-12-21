@@ -7,7 +7,7 @@ export const NAV_GROUPS = [
     {
         id: 'ringkasan',
         label: 'Ringkasan',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
         items: [
             {
                 id: 'overview',
@@ -15,7 +15,7 @@ export const NAV_GROUPS = [
                 href: '/dashboard',
                 icon: 'grid',
                 permissions: ['dashboard.view'],
-                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
+                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
             },
         ],
     },
@@ -25,11 +25,13 @@ export const NAV_GROUPS = [
         badge: 'Aktif',
         roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'],
         items: [
-            { id: 'leger-nilai', label: 'Leger Nilai Akademik', href: '/rapor/nilai', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
-            { id: 'leger-minat', label: 'Minat & Ekskul', href: '/rapor/minat', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'wali_kelas', 'ustadz'] },
-            { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'wali_kelas'] },
-            { id: 'absensi-prestasi', label: 'Absensi & Prestasi', href: '/rapor/absensi', icon: 'calendar', permissions: ['rapor.absensi'], roles: ['super_admin', 'wali_kelas'] },
-            { id: 'catatan', label: 'Catatan Asatidz', href: '/rapor/catatan', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'kbm-jurnal', label: 'Jurnal & Absensi KBM', href: '/kbm/jurnal', icon: 'note', permissions: ['kbm.jurnal'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'kbm-rekap', label: 'Rekap Absensi KBM', href: '/kbm/rekap', icon: 'check', permissions: ['kbm.rekap'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'leger-nilai', label: 'Leger Nilai Akademik', href: '/rapor/nilai', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'leger-minat', label: 'Minat & Ekskul', href: '/rapor/minat', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
+            { id: 'absensi-prestasi', label: 'Absensi & Prestasi', href: '/rapor/absensi', icon: 'calendar', permissions: ['rapor.absensi'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
+            { id: 'catatan', label: 'Catatan Asatidz', href: '/rapor/catatan', icon: 'note', permissions: ['rapor.catatan'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
             { id: 'rekap-remedial', label: 'Daftar Remedial', href: '/rapor/remedial', icon: 'alert', permissions: ['rapor.nilai', 'rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'cetak-raport', label: 'Cetak E-Rapor', href: '/rapor/cetak', icon: 'printer', permissions: ['rapor.cetak'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
         ],
@@ -38,27 +40,27 @@ export const NAV_GROUPS = [
         id: 'tahfidz-quran',
         label: 'Tahfidz & Tahsin',
         badge: 'Baru',
-        roles: ['super_admin', 'mudir', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz'],
+        roles: ['super_admin', 'mudir', 'pengampu_tahfidz', 'pj_tahfidz'],
         items: [
             { id: 'tahfidz-halaqah', label: 'Mustawa & Halaqah', href: '/tahfidz/halaqah', icon: 'layers', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
             { id: 'tahfidz-pengaturan', label: 'Pengaturan Tahfidz', href: '/tahfidz/pengaturan', icon: 'book', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
-            { id: 'tahfidz-setoran', label: 'Setoran & Kehadiran', href: '/tahfidz/setoran', icon: 'clock', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-absensi', label: 'Absensi Halaqah', href: '/tahfidz/absensi', icon: 'check', permissions: ['tahfidz.setoran', 'tahfidz.nilai'], roles: ['ustadz', 'musyrif', 'pengampu_tahfidz'], hiddenForRoles: ['super_admin', 'mudir', 'pj_tahfidz'] },
-            { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', href: '/tahfidz/penilaian', icon: 'table', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', href: '/tahfidz/sertifikasi', icon: 'award', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'ustadz', 'musyrif', 'pengampu_tahfidz'] },
-            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', href: '/tahfidz/cetak', icon: 'printer', permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'musyrif', 'pengampu_tahfidz', 'ustadz'] },
+            { id: 'tahfidz-setoran', label: 'Setoran & Kehadiran', href: '/tahfidz/setoran', icon: 'clock', permissions: ['tahfidz.setoran'], roles: ['super_admin', 'pj_tahfidz', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-absensi', label: 'Absensi Halaqah', href: '/tahfidz/absensi', icon: 'check', permissions: ['tahfidz.setoran'], roles: ['pengampu_tahfidz'], hiddenForRoles: ['super_admin', 'mudir', 'pj_tahfidz'], hiddenWithPermissions: ['tahfidz.halaqah.manage'] },
+            { id: 'tahfidz-penilaian', label: 'Penilaian Mustawa', href: '/tahfidz/penilaian', icon: 'table', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-sertifikat', label: 'PTM, PAM & Sertifikat', href: '/tahfidz/sertifikasi', icon: 'award', permissions: ['tahfidz.nilai'], roles: ['super_admin', 'pj_tahfidz', 'pengampu_tahfidz'] },
+            { id: 'tahfidz-cetak', label: 'Cetak Raport Tahfidz', href: '/tahfidz/cetak', icon: 'printer', permissions: ['tahfidz.cetak'], roles: ['super_admin', 'mudir', 'pj_tahfidz', 'pengampu_tahfidz'] },
         ],
     },
     {
         id: 'master-data',
         label: 'Master & Kurikulum',
-        roles: ['super_admin', 'mudir', 'wali_kelas'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
         items: [
-            { id: 'data-santri', label: 'Data Santri & Biodata', href: '/santri', icon: 'users', permissions: ['santri.view', 'santri.manage'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
+            { id: 'data-santri', label: 'Data Santri & Biodata', href: '/santri', icon: 'users', permissions: ['santri.view', 'santri.manage'], roles: ['super_admin', 'mudir', 'wali_kelas', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'] },
             { id: 'asatidz', label: 'Pengguna & Asatidz', href: '/asatidz', icon: 'user-check', permissions: ['asatidz.view', 'asatidz.manage'], roles: ['super_admin'] },
-            { id: 'jabatan-akses', label: 'Jabatan & Hak Akses', href: '/jabatan-akses', icon: 'key', permissions: ['asatidz.manage'], roles: ['super_admin'] },
+            { id: 'jabatan-akses', label: 'Jabatan & Hak Akses', href: '/jabatan-akses', icon: 'key', permissions: ['asatidz.manage'], roles: ['super_admin'], rolesOnly: ['super_admin'] },
             { id: 'rombel', label: 'Rombel & Wali Kelas', href: '/rombel', icon: 'layers', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
-            { id: 'kenaikan-kelas', label: 'Kenaikan Kelas Massal', href: '/kenaikan-kelas', icon: 'transfer', permissions: ['kurikulum.manage', 'santri.manage'], roles: ['super_admin'] },
+            { id: 'kenaikan-kelas', label: 'Kenaikan Kelas Massal', href: '/kenaikan-kelas', icon: 'transfer', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
             { id: 'kurikulum', label: 'Kurikulum & KKM', href: '/kurikulum', icon: 'book', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
             { id: 'impor-ekspor', label: 'Impor & Ekspor Data', href: '/impor-ekspor', icon: 'transfer', permissions: ['data_transfer.manage'], roles: ['super_admin'] },
         ],
@@ -66,8 +68,16 @@ export const NAV_GROUPS = [
     {
         id: 'pesantren-ops',
         label: 'Manajemen Pesantren',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'kesehatan'],
         items: [
+            {
+                id: 'kesehatan-uks',
+                label: 'Unit Kesehatan (UKS)',
+                href: '/kesehatan',
+                icon: 'heart',
+                permissions: ['kesehatan.view', 'kesehatan.manage'],
+                roles: ['super_admin', 'mudir', 'kesehatan'],
+            },
             {
                 id: 'absensi-harian',
                 label: 'Absensi Santri Harian',
@@ -195,6 +205,12 @@ function NavIcon({ name }) {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
             );
+        case 'heart':
+            return (
+                <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+            );
         case 'printer':
         default:
             return (
@@ -276,7 +292,18 @@ export default function ZenithShell({
     const userInitials = getInitials(user?.nama_lengkap ?? 'Tata Usaha');
 
     const canSeeItem = (item) => {
+        if (Array.isArray(item.rolesOnly) && !item.rolesOnly.includes(userRole)) {
+            return false;
+        }
         if (Array.isArray(item.hiddenForRoles) && item.hiddenForRoles.includes(userRole)) {
+            return false;
+        }
+        if (
+            userPermissions
+            && Array.isArray(item.hiddenWithPermissions)
+            && !['pengampu_tahfidz'].includes(userRole)
+            && item.hiddenWithPermissions.some((perm) => userPermissions.includes(perm))
+        ) {
             return false;
         }
         if (userRole === 'super_admin') {

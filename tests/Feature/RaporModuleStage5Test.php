@@ -13,13 +13,18 @@ use App\Models\RaportEkstrakurikuler;
 use App\Models\RaportNilai;
 use App\Models\RaportPrestasi;
 use App\Models\RaportSikapPerilaku;
+use App\Models\Role;
 use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Writer\XLSX\Writer;
 use Tests\TestCase;
 
 class RaporModuleStage5Test extends TestCase
@@ -371,31 +376,31 @@ class RaporModuleStage5Test extends TestCase
         KelasSantri::create(['kelas_id' => $kelas7Akhwat->id, 'santri_id' => $santriPutri->id, 'status' => 'aktif']);
 
         $xlsxPath = sys_get_temp_dir().'/test_nilai_'.uniqid().'.xlsx';
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
+        $writer = new Writer;
         $writer->openToFile($xlsxPath);
 
         $writer->getCurrentSheet()->setName('Kelas 7');
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['REKAP NILAI AKHIR']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['PESANTREN MAFATIH']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['SEMESTER GANJIL']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['No', 'Mata Pelajaran', 'Muhammad Syafiq Nashrulloh', '', '', '', '', '', '']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Aqidah', '80', '80', '80', '80', '80', '80', '=C7*30%']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['TAMBAHAN']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Matematika', '70', '80', '80', '80', '80', '90', '=C9*30%']));
+        $writer->addRow(Row::fromValues(['REKAP NILAI AKHIR']));
+        $writer->addRow(Row::fromValues(['PESANTREN MAFATIH']));
+        $writer->addRow(Row::fromValues(['SEMESTER GANJIL']));
+        $writer->addRow(Row::fromValues(['No', 'Mata Pelajaran', 'Muhammad Syafiq Nashrulloh', '', '', '', '', '', '']));
+        $writer->addRow(Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
+        $writer->addRow(Row::fromValues(['1', 'Aqidah', '80', '80', '80', '80', '80', '80', '=C7*30%']));
+        $writer->addRow(Row::fromValues(['TAMBAHAN']));
+        $writer->addRow(Row::fromValues(['1', 'Matematika', '70', '80', '80', '80', '80', '90', '=C9*30%']));
 
         $akhwatSheet = $writer->addNewSheetAndMakeItCurrent();
         $akhwatSheet->setName('Kelas 7 Akhwat');
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['REKAP NILAI AKHIR']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['PESANTREN MAFATIH']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['SEMESTER GANJIL']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['No', 'Mata Pelajaran', 'Afiyah Mustanirah', '', '', '', '', '', '']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(['1', 'Aqidah', '90', '90', '90', '90', '90', '90', '=C7*30%']));
+        $writer->addRow(Row::fromValues(['REKAP NILAI AKHIR']));
+        $writer->addRow(Row::fromValues(['PESANTREN MAFATIH']));
+        $writer->addRow(Row::fromValues(['SEMESTER GANJIL']));
+        $writer->addRow(Row::fromValues(['No', 'Mata Pelajaran', 'Afiyah Mustanirah', '', '', '', '', '', '']));
+        $writer->addRow(Row::fromValues(['POKOK', '', 'PTS', 'UH 1', 'UH 2', 'UH 3', 'UH 4', 'PAS', 'NA']));
+        $writer->addRow(Row::fromValues(['1', 'Aqidah', '90', '90', '90', '90', '90', '90', '=C7*30%']));
 
         $writer->close();
 
-        $upload = new \Illuminate\Http\UploadedFile(
+        $upload = new UploadedFile(
             $xlsxPath,
             'nilai.xlsx',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -417,7 +422,7 @@ class RaporModuleStage5Test extends TestCase
         $this->assertSame('90.00', (string) $raportPutri->rata_rata_nilai);
 
         // Re-impor ulang tidak membuat duplikasi baris RaportNilai
-        $upload2 = new \Illuminate\Http\UploadedFile(
+        $upload2 = new UploadedFile(
             $xlsxPath,
             'nilai.xlsx',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -474,7 +479,7 @@ class RaporModuleStage5Test extends TestCase
             ->get("/rapor/nilai/{$km->id}/template")
             ->assertOk();
 
-        $tplReader = new \OpenSpout\Reader\XLSX\Reader();
+        $tplReader = new Reader;
         $tplReader->open($tplResp->getFile()->getPathname());
         $sheetNames = [];
         foreach ($tplReader->getSheetIterator() as $s) {
@@ -485,19 +490,19 @@ class RaporModuleStage5Test extends TestCase
 
         // 2. Impor nilai mapel via Excel (termasuk nilai remedial -> cap KKM 60.00)
         $nilaiPath = sys_get_temp_dir().'/test_tpl_nilai_'.uniqid().'.xlsx';
-        $writer = new \OpenSpout\Writer\XLSX\Writer();
+        $writer = new Writer;
         $writer->openToFile($nilaiPath);
         $writer->getCurrentSheet()->setName('Nilai Mapel');
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([
+        $writer->addRow(Row::fromValues([
             'nis', 'nama_lengkap', 'nilai_pts', 'uh_1', 'uh_2', 'uh_3', 'uh_4', 'nilai_pas', 'nilai_remedial', 'predikat_minat',
         ]));
-        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues([
+        $writer->addRow(Row::fromValues([
             '261201', 'Santri Template Uji', 45, 50, 50, 50, 50, 45, 80, 'B',
         ]));
         $writer->close();
 
         $this->actingAs($admin, 'web')->post("/rapor/nilai/{$km->id}/import", [
-            'file' => new \Illuminate\Http\UploadedFile($nilaiPath, 'nilai-mapel.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+            'file' => new UploadedFile($nilaiPath, 'nilai-mapel.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertRedirect()->assertSessionHas('success');
         @unlink($nilaiPath);
 
@@ -515,7 +520,7 @@ class RaporModuleStage5Test extends TestCase
             ->get("/rapor/kelas/{$kelas->id}/non-akademik/template?semester_id={$semester->id}")
             ->assertOk();
 
-        $naReader = new \OpenSpout\Reader\XLSX\Reader();
+        $naReader = new Reader;
         $naReader->open($naResp->getFile()->getPathname());
         $naSheets = [];
         foreach ($naReader->getSheetIterator() as $s) {
@@ -525,37 +530,37 @@ class RaporModuleStage5Test extends TestCase
         $this->assertSame(['Absensi & Catatan', 'Sikap & Perilaku', 'Ekstrakurikuler', 'Prestasi', 'Contoh & Panduan'], $naSheets);
 
         $naPath = sys_get_temp_dir().'/test_na_'.uniqid().'.xlsx';
-        $naWriter = new \OpenSpout\Writer\XLSX\Writer();
+        $naWriter = new Writer;
         $naWriter->openToFile($naPath);
         $naWriter->getCurrentSheet()->setName('Absensi & Catatan');
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'sakit', 'izin', 'tanpa_keterangan', 'catatan_asatidz', 'tanggapan_orang_tua']));
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 2, 1, 0, 'Semangat belajar.', 'Baik']));
+        $naWriter->addRow(Row::fromValues(['nis', 'nama_lengkap', 'sakit', 'izin', 'tanpa_keterangan', 'catatan_asatidz', 'tanggapan_orang_tua']));
+        $naWriter->addRow(Row::fromValues(['261201', 'Santri Template Uji', 2, 1, 0, 'Semangat belajar.', 'Baik']));
 
         $s2 = $naWriter->addNewSheetAndMakeItCurrent();
         $s2->setName('Sikap & Perilaku');
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'Ketaatan kepada Allah dan Rasul', 'Beribadah']));
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 'A', 'A']));
+        $naWriter->addRow(Row::fromValues(['nis', 'nama_lengkap', 'Ketaatan kepada Allah dan Rasul', 'Beribadah']));
+        $naWriter->addRow(Row::fromValues(['261201', 'Santri Template Uji', 'A', 'A']));
 
         $s3 = $naWriter->addNewSheetAndMakeItCurrent();
         $s3->setName('Ekstrakurikuler');
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'ekstrakurikuler', 'nilai_minat', 'nilai_kesungguhan', 'nilai_inovasi']));
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', $ekskul->nama, 'A', 'B', 'A']));
+        $naWriter->addRow(Row::fromValues(['nis', 'nama_lengkap', 'ekstrakurikuler', 'nilai_minat', 'nilai_kesungguhan', 'nilai_inovasi']));
+        $naWriter->addRow(Row::fromValues(['261201', 'Santri Template Uji', $ekskul->nama, 'A', 'B', 'A']));
 
         $s4 = $naWriter->addNewSheetAndMakeItCurrent();
         $s4->setName('Prestasi');
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['nis', 'nama_lengkap', 'jenis_kegiatan', 'keterangan_nilai']));
-        $naWriter->addRow(\OpenSpout\Common\Entity\Row::fromValues(['261201', 'Santri Template Uji', 'MHQ 3 Juz', 'Mumtaz']));
+        $naWriter->addRow(Row::fromValues(['nis', 'nama_lengkap', 'jenis_kegiatan', 'keterangan_nilai']));
+        $naWriter->addRow(Row::fromValues(['261201', 'Santri Template Uji', 'MHQ 3 Juz', 'Mumtaz']));
         $naWriter->close();
 
         $this->actingAs($wali, 'web')->post("/rapor/kelas/{$kelas->id}/non-akademik/import", [
             'semester_id' => $semester->id,
-            'file' => new \Illuminate\Http\UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+            'file' => new UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertRedirect()->assertSessionHas('success');
 
         // Re-impor kedua tidak menggandakan prestasi
         $this->actingAs($wali, 'web')->post("/rapor/kelas/{$kelas->id}/non-akademik/import", [
             'semester_id' => $semester->id,
-            'file' => new \Illuminate\Http\UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
+            'file' => new UploadedFile($naPath, 'non-akademik.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertRedirect()->assertSessionHas('success');
         @unlink($naPath);
 
@@ -575,7 +580,7 @@ class RaporModuleStage5Test extends TestCase
         $admin = User::where('username', 'admin')->firstOrFail();
 
         // Role staf dengan data_transfer.manage non-super_admin tetap DILARANG ekspor/impor DB
-        \App\Models\Role::query()->create([
+        Role::query()->create([
             'kode' => 'operator_excel',
             'nama' => 'Operator Excel',
             'permissions' => ['dashboard.view', 'data_transfer.manage'],
@@ -621,12 +626,12 @@ class RaporModuleStage5Test extends TestCase
 
         // Tanpa kata konfirmasi PULIHKAN wajib gagal validasi
         $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
-            'file' => new \Illuminate\Http\UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
+            'file' => new UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
             'confirmation' => 'SALAH',
         ])->assertSessionHasErrors('confirmation');
 
         $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
-            'file' => new \Illuminate\Http\UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
+            'file' => new UploadedFile($jsonPath, 'backup.json', 'application/json', null, true),
             'confirmation' => 'PULIHKAN',
         ])->assertRedirect()->assertSessionHas('success');
         @unlink($jsonPath);
@@ -639,7 +644,7 @@ class RaporModuleStage5Test extends TestCase
         file_put_contents($sqlPath, $sqlContent);
 
         $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
-            'file' => new \Illuminate\Http\UploadedFile($sqlPath, 'backup.sql', 'text/plain', null, true),
+            'file' => new UploadedFile($sqlPath, 'backup.sql', 'text/plain', null, true),
             'confirmation' => 'PULIHKAN',
         ])->assertRedirect()->assertSessionHas('success');
         @unlink($sqlPath);
@@ -650,7 +655,7 @@ class RaporModuleStage5Test extends TestCase
         $badSqlPath = sys_get_temp_dir().'/bad_'.uniqid().'.sql';
         file_put_contents($badSqlPath, 'DROP DATABASE mysql;');
         $this->actingAs($admin, 'web')->post('/impor-ekspor/database/import', [
-            'file' => new \Illuminate\Http\UploadedFile($badSqlPath, 'bad.sql', 'text/plain', null, true),
+            'file' => new UploadedFile($badSqlPath, 'bad.sql', 'text/plain', null, true),
             'confirmation' => 'PULIHKAN',
         ])->assertRedirect()->assertSessionHas('error');
         @unlink($badSqlPath);
@@ -938,7 +943,7 @@ class RaporModuleStage5Test extends TestCase
         );
 
         $file = $exportResponse->getFile();
-        $reader = new \OpenSpout\Reader\XLSX\Reader();
+        $reader = new Reader;
         $reader->open($file->getPathname());
         $sheetNames = [];
         $matrixSheetRows = [];
@@ -976,5 +981,295 @@ class RaporModuleStage5Test extends TestCase
         $this->actingAs($ustadzPengampu, 'web')
             ->get("/rapor/remedial/export?semester_id={$semester->id}&kelas_id={$kelasLain->id}")
             ->assertForbidden();
+    }
+
+    public function test_mudir_assigned_as_guru_pengampu_can_input_and_submit_only_own_mapel_grades(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $mudir = User::where('username', 'mudir')->firstOrFail();
+        $ustadzLain = User::factory()->create([
+            'username' => 'ustadz_lain_mudir_test',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        // Sebelum mengampu mapel, Mudir tidak memiliki akses leger nilai / minat
+        $this->assertFalse($mudir->hasPermission('rapor.nilai'));
+        $this->actingAs($mudir, 'web')->get('/rapor/nilai')->assertForbidden();
+        $this->actingAs($mudir, 'web')->get('/rapor/minat')->assertForbidden();
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+
+        // Kelas tingkat 7 (urutan pertama di dropdown) yang tidak diampu Mudir
+        $kelas7 = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'nama_kelas' => '7 Wustha',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $ustadzLain->id,
+            'kkm_default' => 60,
+        ]);
+
+        $kelas12 = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+
+        $santri = Santri::create([
+            'nis' => '269701',
+            'nama_lengkap' => 'Santri Mapel Mudir',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        KelasSantri::create(['kelas_id' => $kelas12->id, 'santri_id' => $santri->id, 'status' => 'aktif']);
+
+        $kmList = KelasMataPelajaran::query()
+            ->where('kelas_id', $kelas12->id)
+            ->where('semester_id', $semester->id)
+            ->take(2)
+            ->get();
+
+        $kmMudir = $kmList[0];
+        $kmLain = $kmList[1];
+        $kmMudir->update(['guru_pengampu_id' => $mudir->id]);
+        $kmLain->update(['guru_pengampu_id' => $ustadzLain->id]);
+
+        $mudirFresh = $mudir->fresh();
+        $this->assertTrue($mudirFresh->hasPermission('rapor.nilai'));
+        $this->assertTrue($mudirFresh->hasPermission('rapor.minat'));
+
+        // Membuka /rapor/nilai tanpa kelas_id otomatis memilih kelas yang diampu Mudir (12 Ulya) & mapelnya
+        $nilaiPage = $this->actingAs($mudirFresh, 'web')
+            ->get('/rapor/nilai')
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame($kelas12->id, $nilaiPage['props']['activeKelasId']);
+        $this->assertSame($kmMudir->id, $nilaiPage['props']['activeMapel']['id']);
+        $this->assertTrue($nilaiPage['props']['canEditMapel']);
+
+        $raport = Raport::where('santri_id', $santri->id)->where('semester_id', $semester->id)->firstOrFail();
+
+        // Mudir dapat menyimpan nilai, mengunduh template, menandai selesai, dan mengisi minat mapel ampuannya
+        $this->actingAs($mudirFresh, 'web')->put("/rapor/nilai/{$kmMudir->id}", [
+            'entries' => [[
+                'raport_id' => $raport->id,
+                'nilai_pts' => 88,
+                'uh_1' => 85,
+                'uh_2' => 86,
+                'uh_3' => 87,
+                'uh_4' => 88,
+                'nilai_pas' => 90,
+                'predikat_minat' => 'A',
+            ]],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($mudirFresh, 'web')->patch("/rapor/nilai/{$kmMudir->id}/status", [
+            'status_input' => 'selesai',
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertSame('selesai', $kmMudir->fresh()->status_input);
+
+        $this->actingAs($mudirFresh, 'web')->get("/rapor/nilai/{$kmMudir->id}/template")->assertOk();
+
+        $this->actingAs($mudirFresh, 'web')->put("/rapor/minat/{$kelas12->id}/mapel", [
+            'kelas_mata_pelajaran_id' => $kmMudir->id,
+            'entries' => [[
+                'raport_id' => $raport->id,
+                'predikat_minat' => 'B',
+            ]],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertSame('B', RaportNilai::where('raport_id', $raport->id)->where('kelas_mata_pelajaran_id', $kmMudir->id)->value('predikat_minat'));
+
+        // Mudir tetap ditolak untuk mapel guru lain, penguncian mapel, finalisasi raport, dan modul wali
+        $this->actingAs($mudirFresh, 'web')->put("/rapor/nilai/{$kmLain->id}", [
+            'entries' => [['raport_id' => $raport->id, 'nilai_pts' => 70]],
+        ])->assertForbidden();
+
+        $this->actingAs($mudirFresh, 'web')->patch("/rapor/nilai/{$kmMudir->id}/status", [
+            'status_input' => 'terkunci',
+        ])->assertForbidden();
+
+        $this->actingAs($mudirFresh, 'web')->patch("/rapor/cetak/{$kelas12->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'final',
+        ])->assertForbidden();
+
+        $this->actingAs($mudirFresh, 'web')->get('/rapor/sikap')->assertForbidden();
+
+        // Dashboard menandai kelas yang diampu Mudir dengan can_entry_nilai = true
+        $dashboardPage = $this->actingAs($mudirFresh, 'web')->get('/dashboard')->assertOk()->viewData('page');
+        $kelasDash = collect($dashboardPage['props']['kelasList'])->keyBy('id');
+        $this->assertFalse($kelasDash->get($kelas7->id)['can_entry_nilai']);
+        $this->assertTrue($kelasDash->get($kelas12->id)['can_entry_nilai']);
+    }
+
+    public function test_ekskul_scores_are_isolated_to_assigned_pembina_wali_kelas_and_admin(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $ustadzMapel = User::factory()->create([
+            'username' => 'ustadz_non_ekskul',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+        $pembinaA = User::factory()->create([
+            'username' => 'pembina_ekskul_a',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+        $pembinaB = User::factory()->create([
+            'username' => 'pembina_ekskul_b',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $kelas12 = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+
+        $kelasLain = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 8,
+            'nama_kelas' => '8 Wustha Ekskul Test',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $pembinaB->id,
+            'kkm_default' => 60,
+        ]);
+
+        $mapelLain = MataPelajaran::where('kode', 'TRK')->firstOrFail();
+        KelasMataPelajaran::create([
+            'kelas_id' => $kelasLain->id,
+            'semester_id' => $semester->id,
+            'mata_pelajaran_id' => $mapelLain->id,
+            'guru_pengampu_id' => $wali->id,
+            'kkm' => 60,
+            'bobot_uh' => 40,
+            'bobot_pts' => 30,
+            'bobot_pas' => 30,
+            'urutan' => 1,
+        ]);
+
+        $kmKelas12 = KelasMataPelajaran::where('kelas_id', $kelas12->id)->where('semester_id', $semester->id)->take(2)->get();
+        $kmKelas12[0]->update(['guru_pengampu_id' => $ustadzMapel->id]);
+        $kmKelas12[1]->update(['guru_pengampu_id' => $pembinaB->id]);
+
+        $santri = Santri::create([
+            'nis' => '269801',
+            'nama_lengkap' => 'Santri Isolasi Ekskul',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'ulya',
+            'tingkat_kelas_aktif' => 12,
+            'status_santri' => 'aktif',
+        ]);
+        KelasSantri::create(['kelas_id' => $kelas12->id, 'santri_id' => $santri->id, 'status' => 'aktif']);
+
+        $raport = Raport::create([
+            'santri_id' => $santri->id,
+            'semester_id' => $semester->id,
+            'kelas_id' => $kelas12->id,
+            'status' => 'draft',
+        ]);
+
+        $ekskulA = Ekstrakurikuler::create(['nama' => 'Panahan Sunnah', 'pembina_id' => $pembinaA->id, 'is_active' => true]);
+        $ekskulB = Ekstrakurikuler::firstOrFail(); // pembina_id null
+        $ekskulC = Ekstrakurikuler::create(['nama' => 'Kaligrafi Arab', 'pembina_id' => $pembinaB->id, 'is_active' => true]);
+
+        RaportEkstrakurikuler::create([
+            'raport_id' => $raport->id,
+            'ekstrakurikuler_id' => $ekskulA->id,
+            'nilai_minat' => 'A',
+            'nilai_kesungguhan' => 'A',
+            'nilai_inovasi' => 'B',
+        ]);
+        RaportEkstrakurikuler::create([
+            'raport_id' => $raport->id,
+            'ekstrakurikuler_id' => $ekskulB->id,
+            'nilai_minat' => 'B',
+            'nilai_kesungguhan' => 'B',
+            'nilai_inovasi' => 'C',
+        ]);
+        RaportEkstrakurikuler::create([
+            'raport_id' => $raport->id,
+            'ekstrakurikuler_id' => $ekskulC->id,
+            'nilai_minat' => 'A',
+            'nilai_kesungguhan' => 'B',
+            'nilai_inovasi' => 'A',
+        ]);
+
+        // 1. Ustadz pengampu mapel (bukan pembina ekskul & bukan wali kelas) tidak melihat ekskul & nilainya sama sekali
+        $ustadzPage = $this->actingAs($ustadzMapel, 'web')
+            ->get("/rapor/minat?kelas_id={$kelas12->id}&ekstrakurikuler_id={$ekskulA->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame([], $ustadzPage['props']['ekskulOptions']);
+        $this->assertSame([], $ustadzPage['props']['ekskulRows']);
+        $this->assertFalse($ustadzPage['props']['canEditEkskul']);
+        $this->assertFalse($ustadzPage['props']['canManageNonAkademik']);
+        $this->assertCount(1, $ustadzPage['props']['mapelOptions']);
+        $this->assertSame($kmKelas12[0]->id, $ustadzPage['props']['mapelOptions'][0]['id']);
+
+        $this->actingAs($ustadzMapel, 'web')->put("/rapor/minat/{$kelas12->id}/ekskul", [
+            'semester_id' => $semester->id,
+            'ekstrakurikuler_id' => $ekskulA->id,
+            'entries' => [['raport_id' => $raport->id, 'nilai_minat' => 'C']],
+        ])->assertForbidden();
+
+        // 2. Pembina Ekskul A hanya melihat & dapat mengedit Ekskul A (tidak melihat Ekskul B / C)
+        $pembinaAPage = $this->actingAs($pembinaA, 'web')
+            ->get("/rapor/minat?kelas_id={$kelas12->id}&ekstrakurikuler_id={$ekskulC->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertCount(1, $pembinaAPage['props']['ekskulOptions']);
+        $this->assertSame($ekskulA->id, $pembinaAPage['props']['ekskulOptions'][0]['id']);
+        $this->assertSame($ekskulA->id, $pembinaAPage['props']['activeEkskulId']);
+        $this->assertTrue($pembinaAPage['props']['canEditEkskul']);
+        $this->assertFalse($pembinaAPage['props']['canManageNonAkademik']);
+
+        $this->actingAs($pembinaA, 'web')->put("/rapor/minat/{$kelas12->id}/ekskul", [
+            'semester_id' => $semester->id,
+            'ekstrakurikuler_id' => $ekskulA->id,
+            'entries' => [['raport_id' => $raport->id, 'nilai_minat' => 'A', 'nilai_kesungguhan' => 'A', 'nilai_inovasi' => 'A']],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($pembinaA, 'web')->put("/rapor/minat/{$kelas12->id}/ekskul", [
+            'semester_id' => $semester->id,
+            'ekstrakurikuler_id' => $ekskulC->id,
+            'entries' => [['raport_id' => $raport->id, 'nilai_minat' => 'D']],
+        ])->assertForbidden();
+
+        // 3. Wali kelas melihat semua ekskul di kelas perwaliannya, tetapi tidak di kelas lain yang bukan perwaliannya
+        $waliOwnPage = $this->actingAs($wali, 'web')
+            ->get("/rapor/minat?kelas_id={$kelas12->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertCount(3, $waliOwnPage['props']['ekskulOptions']);
+        $this->assertTrue($waliOwnPage['props']['canEditEkskul']);
+        $this->assertTrue($waliOwnPage['props']['canManageNonAkademik']);
+
+        $waliOtherPage = $this->actingAs($wali, 'web')
+            ->get("/rapor/minat?kelas_id={$kelasLain->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame([], $waliOtherPage['props']['ekskulOptions']);
+        $this->assertSame([], $waliOtherPage['props']['ekskulRows']);
+        $this->assertFalse($waliOtherPage['props']['canEditEkskul']);
+        $this->assertFalse($waliOtherPage['props']['canManageNonAkademik']);
     }
 }

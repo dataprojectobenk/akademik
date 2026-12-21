@@ -18,6 +18,7 @@ export default function MinatEkskulIndex({
     activeEkskulId = null,
     ekskulRows = [],
     canEditEkskul = false,
+    canManageNonAkademik = false,
     mapelOptions = [],
     activeKmId = null,
     mapelRows = [],
@@ -26,7 +27,7 @@ export default function MinatEkskulIndex({
     const { auth } = usePage().props;
     const user = auth?.user;
 
-    const [activeTab, setActiveTab] = useState('ekskul');
+    const [activeTab, setActiveTab] = useState(() => (ekskulOptions.length === 0 && mapelOptions.length > 0 ? 'mapel' : 'ekskul'));
     const [ekskulEntries, setEkskulEntries] = useState(ekskulRows);
     const [mapelEntries, setMapelEntries] = useState(mapelRows);
     const [saving, setSaving] = useState(false);
@@ -133,11 +134,15 @@ export default function MinatEkskulIndex({
                                         onChange={(e) => updateFilter({ ekstrakurikuler_id: e.target.value })}
                                         className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                     >
-                                        {ekskulOptions.map((ek) => (
-                                            <option key={ek.id} value={String(ek.id)}>
-                                                {ek.nama} (Pembina: {ek.pembina})
-                                            </option>
-                                        ))}
+                                        {ekskulOptions.length === 0 ? (
+                                            <option value="">Tidak ada ekskul yang diampu</option>
+                                        ) : (
+                                            ekskulOptions.map((ek) => (
+                                                <option key={ek.id} value={String(ek.id)}>
+                                                    {ek.nama} (Pembina: {ek.pembina}) {!ek.can_edit ? '[Baca Saja]' : ''}
+                                                </option>
+                                            ))
+                                        )}
                                     </select>
                                 </div>
                             ) : (
@@ -151,24 +156,28 @@ export default function MinatEkskulIndex({
                                         onChange={(e) => updateFilter({ kelas_mata_pelajaran_id: e.target.value })}
                                         className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                     >
-                                        {mapelOptions.map((m) => (
-                                            <option key={m.id} value={String(m.id)}>
-                                                {m.nama} ({m.pengampu})
-                                            </option>
-                                        ))}
+                                        {mapelOptions.length === 0 ? (
+                                            <option value="">Belum ada mapel tersedia</option>
+                                        ) : (
+                                            mapelOptions.map((m) => (
+                                                <option key={m.id} value={String(m.id)}>
+                                                    {m.nama} ({m.pengampu}) {!m.can_edit ? '[Baca Saja]' : ''}
+                                                </option>
+                                            ))
+                                        )}
                                     </select>
                                 </div>
                             )
                         }
                     />
 
-                    {activeKelasId && canEditEkskul && (
+                    {activeKelasId && canManageNonAkademik && (
                         <RaporExcelToolbar
                             title="Excel Ekstrakurikuler & Non-Akademik"
                             templateUrl={`/rapor/kelas/${activeKelasId}/non-akademik/template?semester_id=${selectedSemester?.id ?? ''}`}
                             importUrl={`/rapor/kelas/${activeKelasId}/non-akademik/import`}
                             semesterId={selectedSemester?.id}
-                            canEdit={canEditEkskul}
+                            canEdit={canManageNonAkademik}
                         />
                     )}
 
@@ -194,12 +203,21 @@ export default function MinatEkskulIndex({
                     </div>
 
                     {activeTab === 'ekskul' ? (
-                        ekskulEntries.length === 0 ? (
+                        ekskulOptions.length === 0 ? (
+                            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-[#1F2937] dark:bg-[#111827] dark:text-gray-400">
+                                Anda belum ditetapkan sebagai pengampu/pembina ekstrakurikuler pada sistem. Nilai ekskul hanya dapat dilihat dan diisi oleh pengampu ekskul terkait, wali kelas rombel, atau admin.
+                            </div>
+                        ) : ekskulEntries.length === 0 ? (
                             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-[#1F2937] dark:bg-[#111827] dark:text-gray-400">
                                 Belum ada santri aktif atau ekstrakurikuler aktif pada rombel ini.
                             </div>
                         ) : (
                             <form onSubmit={handleSaveEkskul} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
+                                {!canEditEkskul && (
+                                    <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                                        Mode baca saja — {selectedSemester?.is_locked ? 'semester dikunci' : 'hanya pengampu ekskul ini, wali kelas rombel, atau Super Admin yang dapat menyimpan nilai ekskul'}.
+                                    </div>
+                                )}
                                 <div className="overflow-x-auto">
                                     <table className="w-full border-collapse text-left text-xs">
                                         <thead className="bg-slate-50 dark:bg-[#0B0F17]">
@@ -274,6 +292,11 @@ export default function MinatEkskulIndex({
                         </div>
                     ) : (
                         <form onSubmit={handleSaveMapelMinat} className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
+                            {!canEditMapelMinat && (
+                                <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                                    Mode baca saja — {selectedSemester?.is_locked ? 'semester dikunci' : 'hanya pengampu mata pelajaran ini, wali kelas rombel, atau Super Admin yang dapat menyimpan predikat minat'}.
+                                </div>
+                            )}
                             <div className="overflow-x-auto">
                                 <table className="w-full border-collapse text-left text-xs">
                                     <thead className="bg-slate-50 dark:bg-[#0B0F17]">

@@ -26,6 +26,8 @@ const LEMBAGA_FIELD_IDS = {
     bobot_uh_default: 'lb-uh',
     bobot_pts_default: 'lb-pts',
     bobot_pas_default: 'lb-pas',
+    jp_per_hari: 'lb-jp-hari',
+    ambang_jp_tidak_masuk: 'lb-ambang-jp',
 };
 
 const PERIODE_FIELD_IDS = {
@@ -109,6 +111,9 @@ export default function KurikulumIndex({
         bobot_uh_default: lembaga?.bobot_uh_default ?? 40,
         bobot_pts_default: lembaga?.bobot_pts_default ?? 30,
         bobot_pas_default: lembaga?.bobot_pas_default ?? 30,
+        jp_per_hari: lembaga?.jp_per_hari ?? 6,
+        ambang_jp_tidak_masuk: lembaga?.ambang_jp_tidak_masuk ?? 4,
+        kbm_terlambat_dihitung_hadir: lembaga?.kbm_terlambat_dihitung_hadir ?? true,
     });
 
     const selectMapelForm = useForm({
@@ -983,6 +988,52 @@ export default function KurikulumIndex({
                                     <FieldError message={lembagaForm.errors.bobot_pts_default} />
                                     <FieldError message={lembagaForm.errors.bobot_pas_default} />
 
+                                    <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3 dark:border-gray-800 dark:bg-[#0B0F17]">
+                                        <p className="text-[11px] font-semibold text-slate-700 dark:text-gray-200">
+                                            Aturan Konversi Absensi KBM ke Raport
+                                        </p>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label htmlFor="lb-jp-hari" className="block text-[11px] font-medium text-slate-600 dark:text-gray-400">
+                                                    Standar JP / Hari
+                                                </label>
+                                                <input
+                                                    id="lb-jp-hari"
+                                                    type="number"
+                                                    min={1}
+                                                    max={12}
+                                                    value={lembagaForm.data.jp_per_hari}
+                                                    onChange={(e) => lembagaForm.setData('jp_per_hari', e.target.value)}
+                                                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-center font-mono text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label htmlFor="lb-ambang-jp" className="block text-[11px] font-medium text-slate-600 dark:text-gray-400">
+                                                    Ambang Tidak Masuk (JP)
+                                                </label>
+                                                <input
+                                                    id="lb-ambang-jp"
+                                                    type="number"
+                                                    min={1}
+                                                    max={12}
+                                                    value={lembagaForm.data.ambang_jp_tidak_masuk}
+                                                    onChange={(e) => lembagaForm.setData('ambang_jp_tidak_masuk', e.target.value)}
+                                                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-center font-mono text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                                />
+                                            </div>
+                                        </div>
+                                        <FieldError message={lembagaForm.errors.ambang_jp_tidak_masuk} />
+                                        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-600 dark:text-gray-300">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(lembagaForm.data.kbm_terlambat_dihitung_hadir)}
+                                                onChange={(e) => lembagaForm.setData('kbm_terlambat_dihitung_hadir', e.target.checked)}
+                                                className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+                                            />
+                                            Status Terlambat tetap dihitung hadir pada konversi raport
+                                        </label>
+                                    </div>
+
                                     <FormErrorAlert
                                         errors={lembagaForm.errors}
                                         fieldIds={LEMBAGA_FIELD_IDS}
@@ -1067,16 +1118,16 @@ export default function KurikulumIndex({
                                 <div className="flex items-center justify-between gap-2">
                                     <div>
                                         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                                            Ekstrakurikuler
+                                            Ekstrakurikuler &amp; Pengampu
                                         </h2>
                                         <p className="text-xs text-slate-500 dark:text-gray-400">
-                                            Daftar kegiatan ekskul pada leger minat.
+                                            Atur pembina/pengampu agar hanya guru terkait dan wali kelas yang melihat nilai ekskul.
                                         </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={openCreateEkskul}
-                                        className="min-h-9 rounded-lg bg-[#0B1713] px-3 text-xs font-semibold text-white hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950"
+                                        className="min-h-9 shrink-0 rounded-lg bg-[#0B1713] px-3 text-xs font-semibold text-white hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950"
                                     >
                                         + Ekskul
                                     </button>
@@ -1086,25 +1137,36 @@ export default function KurikulumIndex({
                                     {ekstrakurikulers.map((ek) => (
                                         <div
                                             key={ek.id}
-                                            className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-[#0B0F17]"
+                                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-[#0B0F17]"
                                         >
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-xs font-semibold text-slate-900 dark:text-white">
                                                     {ek.nama}
                                                     {!ek.is_active && (
                                                         <span className="ml-2 text-[10px] font-normal text-slate-400">(Nonaktif)</span>
                                                     )}
                                                 </p>
-                                                <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                                                    Pembina: {ek.pembina_nama}
-                                                </p>
+                                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                    <span className="text-slate-500 dark:text-gray-400">
+                                                        Pengampu / Pembina:
+                                                    </span>
+                                                    {ek.pembina_id ? (
+                                                        <span className="font-medium text-slate-800 dark:text-gray-200">
+                                                            {ek.pembina_nama}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                                            Pengampu belum diatur
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                             <button
                                                 type="button"
                                                 onClick={() => openEditEkskul(ek)}
-                                                className="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-300"
+                                                className="shrink-0 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-300"
                                             >
-                                                Edit
+                                                {ek.pembina_id ? 'Edit' : 'Atur Pengampu'}
                                             </button>
                                         </div>
                                     ))}
@@ -1602,7 +1664,7 @@ export default function KurikulumIndex({
                     </div>
                     <div>
                         <label htmlFor="ek-pembina" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                            Pembina
+                            Pembina / Pengampu Ekskul
                         </label>
                         <select
                             id="ek-pembina"
@@ -1619,6 +1681,9 @@ export default function KurikulumIndex({
                             ))}
                         </select>
                         <FieldError message={ekskulForm.errors.pembina_id} />
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-gray-400">
+                            Hanya pengampu yang dipilih di sini (beserta wali kelas rombel terkait dan Super Admin) yang dapat melihat serta menginput nilai ekskul ini.
+                        </p>
                     </div>
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-gray-300">
                         <input

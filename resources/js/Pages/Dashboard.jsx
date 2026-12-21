@@ -12,6 +12,7 @@ const ROLE_LABELS = {
     musyrif: 'Musyrif Asrama',
     pengampu_tahfidz: 'Pengampu Tahfidz',
     pj_tahfidz: 'PJ Tahfidz',
+    kesehatan: 'Divisi Kesehatan / UKS',
 };
 
 const STATUS_LABEL_MAP = {
@@ -125,6 +126,11 @@ export default function Dashboard({
     const { auth } = usePage().props;
     const user = auth?.user;
     const userRole = user?.role ?? 'super_admin';
+    const userPermissions = Array.isArray(user?.permissions) ? user.permissions : null;
+    const canEntryNilai = userRole === 'super_admin' || (userPermissions ? userPermissions.includes('rapor.nilai') : ['wali_kelas', 'ustadz'].includes(userRole));
+    const canCetakRaport = userRole === 'super_admin' || (userPermissions ? userPermissions.includes('rapor.cetak') : ['mudir', 'wali_kelas'].includes(userRole));
+    const hasAcademicAccess = canEntryNilai || canCetakRaport || (userPermissions ? ['rapor.minat', 'rapor.sikap', 'rapor.absensi', 'rapor.catatan'].some((p) => userPermissions.includes(p)) : ['mudir', 'wali_kelas', 'ustadz'].includes(userRole));
+    const primaryEntryKelas = kelasList.find((k) => k.can_entry_nilai) ?? kelasList[0] ?? null;
 
     const [activeNav, setActiveNav] = useState('overview');
     const [filterKelasId, setFilterKelasId] = useState('all');
@@ -216,14 +222,14 @@ export default function Dashboard({
                                     </p>
                                 </div>
 
-                                {kelasList.length > 0 && (
+                                {kelasList.length > 0 && (canEntryNilai || canCetakRaport) && (
                                     <div className="flex flex-wrap items-center gap-2">
                                         <button
                                             type="button"
-                                            onClick={() => handleOpenEntryContext(kelasList[0].id, 'leger-nilai')}
+                                            onClick={() => handleOpenEntryContext(canEntryNilai ? primaryEntryKelas?.id : kelasList[0].id, canEntryNilai ? 'leger-nilai' : 'cetak-raport')}
                                             className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#0B1713] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#162C24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1713] dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
                                         >
-                                            <span>Mulai Entry Nilai</span>
+                                            <span>{canEntryNilai ? 'Mulai Entry Nilai' : 'Buka Cetak E-Rapor'}</span>
                                             <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                                             </svg>
@@ -341,7 +347,8 @@ export default function Dashboard({
                             )}
 
                             {/* Rombel Readiness & Contextual Entry Points */}
-                            <section aria-label="Kesiapan Rombel untuk Entry Raport" className="space-y-3">
+                            {hasAcademicAccess && (
+                                <section aria-label="Kesiapan Rombel untuk Entry Raport" className="space-y-3">
                                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -414,13 +421,21 @@ export default function Dashboard({
                                                     </div>
 
                                                     <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-gray-800">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleOpenEntryContext(kelas.id, 'leger-nilai')}
-                                                            className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-                                                        >
-                                                            Isi Nilai Kelas
-                                                        </button>
+                                                        {(() => {
+                                                            const canEntryKelas = canEntryNilai && (kelas.can_entry_nilai ?? true);
+                                                            if (!canEntryKelas && !canCetakRaport) {
+                                                                return null;
+                                                            }
+                                                            return (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleOpenEntryContext(kelas.id, canEntryKelas ? 'leger-nilai' : 'cetak-raport')}
+                                                                    className="flex-1 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                                                                >
+                                                                    {canEntryKelas ? 'Isi Nilai Kelas' : 'Lihat Cetak Raport'}
+                                                                </button>
+                                                            );
+                                                        })()}
                                                         <button
                                                             type="button"
                                                             onClick={() =>
@@ -443,10 +458,12 @@ export default function Dashboard({
                                         })}
                                     </div>
                                 )}
-                            </section>
+                                </section>
+                            )}
 
                             {/* Mapel Progress Table with Local Contextual Filters */}
-                            <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
+                            {hasAcademicAccess && (
+                                <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-[#1F2937] dark:bg-[#111827]">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <h2 className="text-sm font-bold text-slate-900 dark:text-white">
@@ -550,7 +567,8 @@ export default function Dashboard({
                                         </tbody>
                                     </table>
                                 </div>
-                            </section>
+                                </section>
+                            )}
 
                             {/* Modular Pesantren Platform Roadmap */}
                             <section aria-label="Ekosistem Modul Sistem Manajemen Pesantren" className="space-y-3">
@@ -598,14 +616,14 @@ export default function Dashboard({
                                                     </p>
                                                 </div>
 
-                                                {isReady && kelasList.length > 0 && (
+                                                {isReady && kelasList.length > 0 && (canEntryNilai || canCetakRaport) && (
                                                     <div className="mt-4 pt-3 border-t border-emerald-200/70 dark:border-emerald-900/40">
                                                         <button
                                                             type="button"
-                                                            onClick={() => handleOpenEntryContext(kelasList[0].id, 'leger-nilai')}
+                                                            onClick={() => handleOpenEntryContext(kelasList[0].id, canEntryNilai ? 'leger-nilai' : 'cetak-raport')}
                                                             className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
                                                         >
-                                                            Buka Alur Entry Raport →
+                                                            {canEntryNilai ? 'Buka Alur Entry Raport →' : 'Buka Cetak E-Rapor →'}
                                                         </button>
                                                     </div>
                                                 )}

@@ -100,11 +100,31 @@ class PermissionCatalog
                         'label' => 'Cetak E-Rapor',
                         'description' => 'Memverifikasi kelengkapan dan mencetak E-Rapor resmi.',
                     ],
+                    [
+                        'key' => 'kbm.jurnal',
+                        'label' => 'Jurnal & Absensi KBM',
+                        'description' => 'Mengisi jurnal pembelajaran (materi & rencana) serta absensi pertemuan metode negative attendance.',
+                    ],
+                    [
+                        'key' => 'kbm.rekap',
+                        'label' => 'Rekap Absensi KBM',
+                        'description' => 'Melihat rekap absensi KBM bulanan/semester dan menyinkronkan ke absensi raport.',
+                    ],
                 ],
             ],
             [
-                'group' => 'Manajemen Pesantren',
+                'group' => 'Manajemen Pesantren & Kesehatan',
                 'items' => [
+                    [
+                        'key' => 'kesehatan.view',
+                        'label' => 'Lihat Status Kesehatan Santri',
+                        'description' => 'Melihat daftar santri yang sedang sakit atau dirawat oleh Divisi Kesehatan.',
+                    ],
+                    [
+                        'key' => 'kesehatan.manage',
+                        'label' => 'Kelola Divisi Kesehatan (UKS)',
+                        'description' => 'Mencatat santri sakit/dirawat serta menyetujui atau menolak laporan sakit dari kelas.',
+                    ],
                     [
                         'key' => 'pesantren.absensi',
                         'label' => 'Absensi Santri Harian',
@@ -176,8 +196,9 @@ class PermissionCatalog
             ['kode' => 'pengajar', 'nama' => 'Asatidz Pengajar', 'deskripsi' => 'Pengampu mata pelajaran', 'is_system' => true, 'urutan' => 3],
             ['kode' => 'musyrif', 'nama' => 'Musyrif Asrama', 'deskripsi' => 'Pembina kepengasuhan asrama', 'is_system' => true, 'urutan' => 4],
             ['kode' => 'staff_tu', 'nama' => 'Staf Tata Usaha', 'deskripsi' => 'Pengelola administrasi akademik & data induk', 'is_system' => true, 'urutan' => 5],
-            ['kode' => 'pengampu_tahfidz', 'nama' => 'Pengampu Tahfidz', 'deskripsi' => 'Muhaffizh / Musyrifah pembimbing halaqah tahfidz & tahsin', 'is_system' => true, 'urutan' => 6],
+            ['kode' => 'pengampu_tahfidz', 'nama' => 'Musyrif / Pengampu Tahfidz', 'deskripsi' => 'Muhaffizh / Musyrifah pembimbing halaqah tahfidz & tahsin', 'is_system' => true, 'urutan' => 6],
             ['kode' => 'pj_tahfidz', 'nama' => 'PJ Tahfidz', 'deskripsi' => 'Penanggung jawab / Koordinator program tahfidz & tahsin', 'is_system' => true, 'urutan' => 7],
+            ['kode' => 'kesehatan', 'nama' => 'Divisi Kesehatan / UKS', 'deskripsi' => 'Petugas kesehatan ma\'had yang memeriksa dan memverifikasi kondisi sakit santri', 'is_system' => true, 'urutan' => 8],
         ];
     }
 
@@ -203,6 +224,8 @@ class PermissionCatalog
                     'dashboard.view',
                     'santri.view',
                     'rapor.cetak',
+                    'kbm.rekap',
+                    'kesehatan.view',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
@@ -224,6 +247,8 @@ class PermissionCatalog
                     'rapor.absensi',
                     'rapor.catatan',
                     'rapor.cetak',
+                    'kbm.jurnal',
+                    'kbm.rekap',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
@@ -234,15 +259,14 @@ class PermissionCatalog
             [
                 'kode' => 'ustadz',
                 'nama' => 'Ustadz Pengajar',
-                'deskripsi' => 'Input nilai akademik dan minat ekskul mapel yang diampu',
+                'deskripsi' => 'Input nilai akademik, jurnal pembelajaran, absensi KBM, dan minat mapel yang diampu',
                 'permissions' => [
                     'dashboard.view',
                     'rapor.nilai',
                     'rapor.minat',
+                    'kbm.jurnal',
+                    'kbm.rekap',
                     'pesantren.sarpras',
-                    'tahfidz.setoran',
-                    'tahfidz.nilai',
-                    'tahfidz.cetak',
                 ],
                 'is_system' => true,
                 'urutan' => 4,
@@ -256,17 +280,14 @@ class PermissionCatalog
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
-                    'tahfidz.setoran',
-                    'tahfidz.nilai',
-                    'tahfidz.cetak',
                 ],
                 'is_system' => true,
                 'urutan' => 5,
             ],
             [
                 'kode' => 'pengampu_tahfidz',
-                'nama' => 'Pengampu Tahfidz',
-                'deskripsi' => 'Muhaffizh/Musyrifah halaqah: input setoran harian, absensi negative attendance, dan nilai binaan',
+                'nama' => 'Musyrif Tahfidz',
+                'deskripsi' => 'Muhaffizh/Musyrifah halaqah: input setoran harian, absensi negative attendance, nilai, dan cetak raport halaqah binaan',
                 'permissions' => [
                     'dashboard.view',
                     'santri.view',
@@ -291,6 +312,19 @@ class PermissionCatalog
                 ],
                 'is_system' => true,
                 'urutan' => 7,
+            ],
+            [
+                'kode' => 'kesehatan',
+                'nama' => 'Divisi Kesehatan / UKS',
+                'deskripsi' => 'Pencatatan santri sakit/dirawat dan verifikasi laporan sakit dari kelas KBM',
+                'permissions' => [
+                    'dashboard.view',
+                    'santri.view',
+                    'kesehatan.view',
+                    'kesehatan.manage',
+                ],
+                'is_system' => true,
+                'urutan' => 8,
             ],
         ];
     }

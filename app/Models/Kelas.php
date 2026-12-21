@@ -65,4 +65,9 @@ class Kelas extends Model
     {
         return $this->hasMany(Raport::class);
     }
+
+    public function kbmJurnalPertemuans(): HasMany
+    {
+        return $this->hasMany(KbmJurnalPertemuan::class);
+    }
 }

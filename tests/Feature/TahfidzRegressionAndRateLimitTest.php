@@ -153,8 +153,8 @@ class TahfidzRegressionAndRateLimitTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $admin = User::where('username', 'admin')->firstOrFail();
-        $musyrifA = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif', 'nama_lengkap' => 'Ust. Awal']);
-        $musyrifB = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif', 'nama_lengkap' => 'Ust. Baru']);
+        $musyrifA = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz', 'nama_lengkap' => 'Ust. Awal']);
+        $musyrifB = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz', 'nama_lengkap' => 'Ust. Baru']);
         $ta = TahunAjaran::where('is_active', true)->firstOrFail();
         $semester = Semester::where('is_active', true)->firstOrFail();
         $m1 = TahfidzMustawa::where('kode', 'M1')->firstOrFail();

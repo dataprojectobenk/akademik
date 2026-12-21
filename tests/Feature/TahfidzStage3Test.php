@@ -31,8 +31,8 @@ class TahfidzStage3Test extends TestCase
         $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
 
         $muhaffizh = User::factory()->create([
-            'jabatan' => 'musyrif',
-            'role' => 'musyrif',
+            'jabatan' => 'pengampu_tahfidz',
+            'role' => 'pengampu_tahfidz',
             'nama_lengkap' => 'Ust. Hadad',
         ]);
 
@@ -142,8 +142,8 @@ class TahfidzStage3Test extends TestCase
         $semester = Semester::where('is_active', true)->firstOrFail();
         $m2 = TahfidzMustawa::where('kode', 'M2')->firstOrFail();
 
-        $musyrifA = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif']);
-        $musyrifB = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif']);
+        $musyrifA = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz']);
+        $musyrifB = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz']);
 
         $santri = Santri::create([
             'nis' => '2608502',

@@ -9,6 +9,7 @@ use App\Models\KelasMataPelajaran;
 use App\Models\Raport;
 use App\Models\RaportEkstrakurikuler;
 use App\Models\RaportNilai;
+use App\Models\Santri;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,11 +34,21 @@ class MinatEkskulController extends Controller
             ? ($kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first())
             : $kelasList->first();
 
-        $ekskulList = Ekstrakurikuler::query()
+        $isSuperAdmin = $user->role === 'super_admin';
+        $isMudir = $user->role === 'mudir';
+        $isWaliOfActiveKelas = $activeKelas !== null && (int) $activeKelas->wali_kelas_id === (int) $user->id;
+        $canViewAllEkskul = $isSuperAdmin || $isMudir || $isWaliOfActiveKelas;
+
+        $ekskulQuery = Ekstrakurikuler::query()
             ->with('pembina:id,nama_lengkap')
             ->where('is_active', true)
-            ->orderBy('nama')
-            ->get();
+            ->orderBy('nama');
+
+        if (! $canViewAllEkskul) {
+            $ekskulQuery->where('pembina_id', $user->id);
+        }
+
+        $ekskulList = $ekskulQuery->get();
 
         $requestedEkskulId = $request->integer('ekstrakurikuler_id');
         $activeEkskul = $requestedEkskulId
@@ -61,7 +72,7 @@ class MinatEkskulController extends Controller
                     ->keyBy('raport_id');
 
                 $ekskulRows = $roster->values()->map(function (array $item, int $idx) use ($existingEkskul) {
-                    /** @var \App\Models\Santri $santri */
+                    /** @var Santri $santri */
                     $santri = $item['santri'];
                     /** @var Raport $raport */
                     $raport = $item['raport'];
@@ -81,18 +92,23 @@ class MinatEkskulController extends Controller
                 });
             }
 
-            $mapelOptions = KelasMataPelajaran::query()
+            $kmQuery = KelasMataPelajaran::query()
                 ->with(['mataPelajaran:id,kode,nama', 'guruPengampu:id,nama_lengkap'])
                 ->where('kelas_id', $activeKelas->id)
                 ->where('semester_id', $semester->id)
                 ->orderBy('urutan')
-                ->orderBy('id')
-                ->get();
+                ->orderBy('id');
+
+            if (! $isSuperAdmin && ! $isMudir && ! $isWaliOfActiveKelas) {
+                $kmQuery->where('guru_pengampu_id', $user->id);
+            }
+
+            $mapelOptions = $kmQuery->get();
 
             $requestedKmId = $request->integer('kelas_mata_pelajaran_id');
             $activeKm = $requestedKmId
                 ? ($mapelOptions->firstWhere('id', $requestedKmId) ?? $mapelOptions->first())
-                : $mapelOptions->first();
+                : ($mapelOptions->first(fn (KelasMataPelajaran $km) => $isSuperAdmin || $isWaliOfActiveKelas || (int) $km->guru_pengampu_id === (int) $user->id) ?? $mapelOptions->first());
 
             if ($activeKm) {
                 $existingMapel = RaportNilai::query()
@@ -102,7 +118,7 @@ class MinatEkskulController extends Controller
                     ->keyBy('raport_id');
 
                 $mapelRows = $roster->values()->map(function (array $item, int $idx) use ($existingMapel) {
-                    /** @var \App\Models\Santri $santri */
+                    /** @var Santri $santri */
                     $santri = $item['santri'];
                     /** @var Raport $raport */
                     $raport = $item['raport'];
@@ -125,17 +141,22 @@ class MinatEkskulController extends Controller
             && $activeEkskul !== null
             && $semester !== null
             && ! $semester->is_locked
-            && ($user->role === 'super_admin'
-                || (int) $activeKelas->wali_kelas_id === (int) $user->id
-                || (int) $activeEkskul->pembina_id === (int) $user->id);
+            && ($isSuperAdmin
+                || $isWaliOfActiveKelas
+                || ($activeEkskul->pembina_id !== null && (int) $activeEkskul->pembina_id === (int) $user->id));
 
         $canEditMapelMinat = $activeKelas !== null
             && $activeKm !== null
             && $semester !== null
             && ! $semester->is_locked
-            && ($user->role === 'super_admin'
-                || (int) $activeKelas->wali_kelas_id === (int) $user->id
-                || (int) $activeKm->guru_pengampu_id === (int) $user->id);
+            && ($isSuperAdmin
+                || $isWaliOfActiveKelas
+                || ($activeKm->guru_pengampu_id !== null && (int) $activeKm->guru_pengampu_id === (int) $user->id));
+
+        $canManageNonAkademik = $activeKelas !== null
+            && $semester !== null
+            && ! $semester->is_locked
+            && ($isSuperAdmin || $isWaliOfActiveKelas);
 
         return Inertia::render('Rapor/Minat/Index', [
             ...$this->workspace->serializePeriodProps($period['semesters'], $semester, $period['activeSemester']),
@@ -150,14 +171,17 @@ class MinatEkskulController extends Controller
                 'id' => $e->id,
                 'nama' => $e->nama,
                 'pembina' => $e->pembina?->nama_lengkap ?? 'Belum ditetapkan',
+                'can_edit' => $isSuperAdmin || $isWaliOfActiveKelas || ($e->pembina_id !== null && (int) $e->pembina_id === (int) $user->id),
             ])->values(),
             'activeEkskulId' => $activeEkskul?->id,
             'ekskulRows' => $ekskulRows->values(),
             'canEditEkskul' => $canEditEkskul,
+            'canManageNonAkademik' => $canManageNonAkademik,
             'mapelOptions' => $mapelOptions->map(fn (KelasMataPelajaran $km) => [
                 'id' => $km->id,
                 'nama' => $km->mataPelajaran?->nama ?? '-',
                 'pengampu' => $km->guruPengampu?->nama_lengkap ?? 'Belum ditetapkan',
+                'can_edit' => $isSuperAdmin || $isWaliOfActiveKelas || ($km->guru_pengampu_id !== null && (int) $km->guru_pengampu_id === (int) $user->id),
             ])->values(),
             'activeKmId' => $activeKm?->id,
             'mapelRows' => $mapelRows->values(),
@@ -181,7 +205,7 @@ class MinatEkskulController extends Controller
         $ekskul = Ekstrakurikuler::query()->findOrFail($validated['ekstrakurikuler_id']);
         $isAllowed = $user->role === 'super_admin'
             || (int) $kelas->wali_kelas_id === (int) $user->id
-            || (int) $ekskul->pembina_id === (int) $user->id;
+            || ($ekskul->pembina_id !== null && (int) $ekskul->pembina_id === (int) $user->id);
 
         if (! $isAllowed) {
             abort(403, 'Anda tidak berhak mengisi nilai ekstrakurikuler pada kelas ini.');
@@ -216,6 +240,7 @@ class MinatEkskulController extends Controller
                         ->where('raport_id', $raport->id)
                         ->where('ekstrakurikuler_id', $ekskul->id)
                         ->delete();
+
                     continue;
                 }
 

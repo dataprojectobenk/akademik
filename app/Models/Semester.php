@@ -53,4 +53,14 @@ class Semester extends Model
     {
         return $this->hasMany(TahfidzRaport::class);
     }
+
+    public function kbmJurnalPertemuans(): HasMany
+    {
+        return $this->hasMany(KbmJurnalPertemuan::class);
+    }
+
+    public function kesehatanPerawatans(): HasMany
+    {
+        return $this->hasMany(KesehatanPerawatan::class);
+    }
 }

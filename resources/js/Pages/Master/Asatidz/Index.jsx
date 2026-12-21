@@ -19,6 +19,7 @@ const JABATAN_LABELS = {
     staff_tu: 'Staf Tata Usaha',
     pengampu_tahfidz: 'Pengampu Tahfidz',
     pj_tahfidz: 'PJ Tahfidz',
+    kesehatan: 'Divisi Kesehatan / UKS',
 };
 
 const ROLE_LABELS = {
@@ -29,6 +30,7 @@ const ROLE_LABELS = {
     musyrif: 'Musyrif Asrama',
     pengampu_tahfidz: 'Pengampu Tahfidz',
     pj_tahfidz: 'PJ Tahfidz',
+    kesehatan: 'Divisi Kesehatan / UKS',
 };
 
 const EMPTY_FORM = {

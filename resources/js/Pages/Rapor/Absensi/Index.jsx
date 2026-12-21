@@ -15,6 +15,7 @@ export default function AbsensiPrestasiIndex({
     activeKelasId = null,
     rows = [],
     canEdit = false,
+    kbmStats = null,
 }) {
     const { auth } = usePage().props;
     const user = auth?.user;
@@ -121,6 +122,34 @@ export default function AbsensiPrestasiIndex({
                             semesterId={selectedSemester?.id}
                             canEdit={canEdit}
                         />
+                    )}
+
+                    {activeKelasId && canEdit && kbmStats && (
+                        <div className="flex flex-col gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                            <div className="text-xs text-emerald-900 dark:text-emerald-200">
+                                <span className="font-semibold">Sinkronisasi Jurnal &amp; Absensi KBM:</span>{' '}
+                                {kbmStats.jurnal_count > 0
+                                    ? `Tercatat ${kbmStats.jurnal_count} pertemuan pada kelas ini (aturan ${kbmStats.jp_per_hari} JP/hari, absen >= ${kbmStats.ambang_jp_tidak_masuk} JP = 1 hari tidak masuk).`
+                                    : 'Belum ada jurnal pembelajaran KBM yang dicatat untuk kelas pada semester ini.'}
+                            </div>
+                            {kbmStats.jurnal_count > 0 && (
+                                <button
+                                    type="button"
+                                    disabled={saving}
+                                    onClick={() => {
+                                        setSaving(true);
+                                        router.post(
+                                            appUrl(`/rapor/absensi/${activeKelasId}/sync-kbm`),
+                                            { semester_id: selectedSemester?.id },
+                                            { preserveScroll: true, onFinish: () => setSaving(false) },
+                                        );
+                                    }}
+                                    className="inline-flex h-8 shrink-0 items-center rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950"
+                                >
+                                    Tarik Rekap KBM ke Raport
+                                </button>
+                            )}
+                        </div>
                     )}
 
                     {entries.length === 0 ? (

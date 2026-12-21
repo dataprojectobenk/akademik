@@ -61,15 +61,32 @@ class TahfidzSchemaAndSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $musyrifRole = Role::where('kode', 'musyrif')->firstOrFail();
-        $this->assertContains('tahfidz.setoran', $musyrifRole->permissions);
-        $this->assertContains('tahfidz.nilai', $musyrifRole->permissions);
-        $this->assertContains('tahfidz.cetak', $musyrifRole->permissions);
+        $pjRole = Role::where('kode', 'pj_tahfidz')->firstOrFail();
+        $this->assertContains('tahfidz.halaqah.manage', $pjRole->permissions);
+        $this->assertContains('tahfidz.setoran', $pjRole->permissions);
+        $this->assertContains('tahfidz.nilai', $pjRole->permissions);
+        $this->assertContains('tahfidz.cetak', $pjRole->permissions);
+
+        $pengampuRole = Role::where('kode', 'pengampu_tahfidz')->firstOrFail();
+        $this->assertContains('tahfidz.setoran', $pengampuRole->permissions);
+        $this->assertContains('tahfidz.nilai', $pengampuRole->permissions);
+        $this->assertContains('tahfidz.cetak', $pengampuRole->permissions);
+        $this->assertNotContains('tahfidz.halaqah.manage', $pengampuRole->permissions);
+
+        $musyrif = User::factory()->create(['role' => 'musyrif', 'is_active' => true]);
+        $this->assertFalse($musyrif->hasPermission('tahfidz.setoran'));
+        $this->assertFalse($musyrif->hasPermission('tahfidz.nilai'));
+        $this->assertFalse($musyrif->hasPermission('tahfidz.cetak'));
 
         $ustadz = User::factory()->create(['role' => 'ustadz', 'is_active' => true]);
-        $this->assertTrue($ustadz->hasPermission('tahfidz.setoran'));
-        $this->assertTrue($ustadz->hasPermission('tahfidz.nilai'));
+        $this->assertFalse($ustadz->hasPermission('tahfidz.setoran'));
+        $this->assertFalse($ustadz->hasPermission('tahfidz.nilai'));
+        $this->assertFalse($ustadz->hasPermission('tahfidz.cetak'));
         $this->assertFalse($ustadz->hasPermission('tahfidz.halaqah.manage'));
+
+        $mudir = User::factory()->create(['role' => 'mudir', 'is_active' => true]);
+        $this->assertTrue($mudir->hasPermission('tahfidz.cetak'));
+        $this->assertFalse($mudir->hasPermission('tahfidz.setoran'));
 
         $admin = User::where('username', 'admin')->firstOrFail();
         $this->assertTrue($admin->hasPermission('tahfidz.halaqah.manage'));

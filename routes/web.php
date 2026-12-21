@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Kbm\KbmJurnalController;
+use App\Http\Controllers\Kbm\KbmRekapAbsensiController;
+use App\Http\Controllers\Kesehatan\KesehatanController;
 use App\Http\Controllers\Master\AccessControlController;
 use App\Http\Controllers\Master\AsatidzController;
 use App\Http\Controllers\Master\DataTransferController;
@@ -136,7 +139,7 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::put('/kurikulum/ekskul/{ekstrakurikuler}', [KurikulumController::class, 'updateEkskul'])->name('kurikulum.ekskul.update');
     });
 
-    Route::middleware('permission:kurikulum.manage,santri.manage')->group(function () {
+    Route::middleware('permission:kurikulum.manage')->group(function () {
         Route::get('/kenaikan-kelas', [KenaikanKelasController::class, 'index'])->name('kenaikan-kelas.index');
         Route::post('/kenaikan-kelas/execute', [KenaikanKelasController::class, 'execute'])->name('kenaikan-kelas.execute');
     });
@@ -170,6 +173,7 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     Route::middleware('permission:rapor.absensi')->group(function () {
         Route::get('/rapor/absensi', [AbsensiPrestasiController::class, 'index'])->name('rapor.absensi.index');
         Route::put('/rapor/absensi/{kelas}', [AbsensiPrestasiController::class, 'saveAbsensi'])->name('rapor.absensi.save');
+        Route::post('/rapor/absensi/{kelas}/sync-kbm', [AbsensiPrestasiController::class, 'syncFromKbm'])->name('rapor.absensi.sync-kbm');
         Route::post('/rapor/absensi/{raport}/prestasi', [AbsensiPrestasiController::class, 'storePrestasi'])->name('rapor.prestasi.store');
         Route::delete('/rapor/absensi/{raport}/prestasi/{prestasi}', [AbsensiPrestasiController::class, 'destroyPrestasi'])->name('rapor.prestasi.destroy');
     });
@@ -194,6 +198,31 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     Route::middleware('permission:rapor.nilai,rapor.cetak')->group(function () {
         Route::get('/rapor/remedial', [RemedialController::class, 'index'])->name('rapor.remedial.index');
         Route::get('/rapor/remedial/export', [RemedialController::class, 'exportExcel'])->name('rapor.remedial.export');
+    });
+
+    // Modul Jurnal Pembelajaran & Absensi KBM (Negative Attendance)
+    Route::middleware('permission:kbm.jurnal')->group(function () {
+        Route::get('/kbm/jurnal', [KbmJurnalController::class, 'index'])->name('kbm.jurnal.index');
+        Route::post('/kbm/jurnal', [KbmJurnalController::class, 'store'])->name('kbm.jurnal.store');
+        Route::put('/kbm/jurnal/{jurnal}', [KbmJurnalController::class, 'update'])->name('kbm.jurnal.update');
+        Route::delete('/kbm/jurnal/{jurnal}', [KbmJurnalController::class, 'destroy'])->name('kbm.jurnal.destroy');
+    });
+
+    Route::middleware('permission:kbm.rekap')->group(function () {
+        Route::get('/kbm/rekap', [KbmRekapAbsensiController::class, 'index'])->name('kbm.rekap.index');
+        Route::get('/kbm/rekap/export', [KbmRekapAbsensiController::class, 'exportExcel'])->name('kbm.rekap.export');
+        Route::post('/kbm/rekap/{kelas}/sync-raport', [KbmRekapAbsensiController::class, 'syncRaport'])->name('kbm.rekap.sync-raport');
+    });
+
+    // Modul Divisi Kesehatan / UKS
+    Route::middleware('permission:kesehatan.view,kesehatan.manage')->group(function () {
+        Route::get('/kesehatan', [KesehatanController::class, 'index'])->name('kesehatan.index');
+    });
+
+    Route::middleware('permission:kesehatan.manage')->group(function () {
+        Route::post('/kesehatan', [KesehatanController::class, 'store'])->name('kesehatan.store');
+        Route::patch('/kesehatan/{perawatan}/verify', [KesehatanController::class, 'verify'])->name('kesehatan.verify');
+        Route::patch('/kesehatan/{perawatan}/sembuh', [KesehatanController::class, 'markRecovered'])->name('kesehatan.sembuh');
     });
 
     // Modul Tahfidz & Tahsin — Fase 2 (Pengaturan Fleksibel, Mustawa, Halaqah & Impor Sheet)
@@ -221,7 +250,7 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     });
 
     // Modul Tahfidz & Tahsin — Fase 3 & 3B (Mutaba'ah Setoran Harian & Absensi Halaqah)
-    Route::middleware('permission:tahfidz.setoran,tahfidz.nilai')->group(function () {
+    Route::middleware('permission:tahfidz.setoran')->group(function () {
         Route::get('/tahfidz/setoran', [TahfidzSetoranController::class, 'index'])->name('tahfidz.setoran.index');
         Route::get('/tahfidz/absensi', [TahfidzAbsensiController::class, 'index'])->name('tahfidz.absensi.index');
 

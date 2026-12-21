@@ -44,8 +44,8 @@ class TahfidzStage5Test extends TestCase
         $admin = User::where('username', 'admin')->firstOrFail();
         $pj = User::factory()->create(['jabatan' => 'pj_tahfidz', 'role' => 'pj_tahfidz']);
         $mudir = User::factory()->create(['jabatan' => 'mudir', 'role' => 'mudir']);
-        $musyrif = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif', 'nama_lengkap' => 'Ust. Muhaffizh Cetak']);
-        $otherMusyrif = User::factory()->create(['jabatan' => 'musyrif', 'role' => 'musyrif']);
+        $musyrif = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz', 'nama_lengkap' => 'Ust. Muhaffizh Cetak']);
+        $otherMusyrif = User::factory()->create(['jabatan' => 'pengampu_tahfidz', 'role' => 'pengampu_tahfidz']);
 
         $ta = TahunAjaran::where('is_active', true)->firstOrFail();
         $semester = Semester::where('is_active', true)->firstOrFail();

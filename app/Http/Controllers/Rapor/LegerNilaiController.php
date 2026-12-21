@@ -7,6 +7,7 @@ use App\Models\Kelas;
 use App\Models\KelasMataPelajaran;
 use App\Models\Raport;
 use App\Models\RaportNilai;
+use App\Models\Santri;
 use App\Services\Raport\RaportNilaiCalculator;
 use App\Services\Raport\RaportSpreadsheetService;
 use App\Services\Raport\RaportWorkspaceService;
@@ -35,9 +36,21 @@ class LegerNilaiController extends Controller
 
         $kelasList = $this->workspace->resolveAccessibleKelas($user, $semester, 'nilai');
         $requestedKelasId = $request->integer('kelas_id');
-        $activeKelas = $requestedKelasId
-            ? ($kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first())
-            : $kelasList->first();
+        if ($requestedKelasId) {
+            $activeKelas = $kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first();
+        } elseif ($semester && $kelasList->isNotEmpty() && $user->role !== 'super_admin') {
+            $taughtKelasIds = KelasMataPelajaran::query()
+                ->where('semester_id', $semester->id)
+                ->where('guru_pengampu_id', $user->id)
+                ->whereIn('kelas_id', $kelasList->pluck('id'))
+                ->pluck('kelas_id')
+                ->all();
+
+            $activeKelas = $kelasList->first(fn (Kelas $k) => in_array($k->id, $taughtKelasIds, true))
+                ?? $kelasList->first();
+        } else {
+            $activeKelas = $kelasList->first();
+        }
 
         $kelasMapels = collect();
         if ($activeKelas && $semester) {
@@ -72,7 +85,7 @@ class LegerNilaiController extends Controller
                 ->keyBy('raport_id');
 
             $rows = $roster->values()->map(function (array $item, int $idx) use ($existingNilais) {
-                /** @var \App\Models\Santri $santri */
+                /** @var Santri $santri */
                 $santri = $item['santri'];
                 /** @var Raport $raport */
                 $raport = $item['raport'];

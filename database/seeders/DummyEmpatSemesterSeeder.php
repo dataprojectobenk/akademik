@@ -202,8 +202,8 @@ class DummyEmpatSemesterSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'MSF-001',
                 'nama_lengkap' => 'Ust. Putra',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -215,8 +215,8 @@ class DummyEmpatSemesterSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'MSF-002',
                 'nama_lengkap' => 'Ust. Hadad',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -228,8 +228,8 @@ class DummyEmpatSemesterSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'MSF-003',
                 'nama_lengkap' => 'Ust. Syukron',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]
@@ -241,8 +241,8 @@ class DummyEmpatSemesterSeeder extends Seeder
                 'password' => $hashedPassword,
                 'niy' => 'MSF-004',
                 'nama_lengkap' => 'Ustadzah Rifda Alfia Salam, Lc.',
-                'jabatan' => 'musyrif',
-                'role' => 'musyrif',
+                'jabatan' => 'pengampu_tahfidz',
+                'role' => 'pengampu_tahfidz',
                 'is_pengajar' => true,
                 'is_active' => true,
             ]

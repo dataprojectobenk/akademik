@@ -80,6 +80,9 @@ class KurikulumController extends Controller
                 'bobot_uh_default' => $lembaga->bobot_uh_default,
                 'bobot_pts_default' => $lembaga->bobot_pts_default,
                 'bobot_pas_default' => $lembaga->bobot_pas_default,
+                'jp_per_hari' => (int) ($lembaga->jp_per_hari ?? 6),
+                'ambang_jp_tidak_masuk' => (int) ($lembaga->ambang_jp_tidak_masuk ?? 4),
+                'kbm_terlambat_dihitung_hadir' => (bool) ($lembaga->kbm_terlambat_dihitung_hadir ?? true),
             ] : null,
             'tahunAjarans' => $tahunAjarans->map(fn (TahunAjaran $ta) => [
                 'id' => $ta->id,
@@ -259,7 +262,17 @@ class KurikulumController extends Controller
             'bobot_uh_default' => ['required', 'integer', 'min:0', 'max:100'],
             'bobot_pts_default' => ['required', 'integer', 'min:0', 'max:100'],
             'bobot_pas_default' => ['required', 'integer', 'min:0', 'max:100'],
+            'jp_per_hari' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'ambang_jp_tidak_masuk' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'kbm_terlambat_dihitung_hadir' => ['nullable', 'boolean'],
         ]);
+
+        if (isset($validated['jp_per_hari'], $validated['ambang_jp_tidak_masuk'])
+            && (int) $validated['ambang_jp_tidak_masuk'] > (int) $validated['jp_per_hari']) {
+            return back()->withErrors([
+                'ambang_jp_tidak_masuk' => 'Ambang JP tidak masuk tidak boleh melebihi jumlah JP per hari.',
+            ]);
+        }
 
         $totalBobot = (int) $validated['bobot_uh_default'] + (int) $validated['bobot_pts_default'] + (int) $validated['bobot_pas_default'];
         if ($totalBobot !== 100) {

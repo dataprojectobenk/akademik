@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'bobot_uh_default',
     'bobot_pts_default',
     'bobot_pas_default',
+    'jp_per_hari',
+    'ambang_jp_tidak_masuk',
+    'kbm_terlambat_dihitung_hadir',
 ])]
 class PengaturanLembaga extends Model
 {
@@ -24,6 +27,9 @@ class PengaturanLembaga extends Model
             'bobot_uh_default' => 'integer',
             'bobot_pts_default' => 'integer',
             'bobot_pas_default' => 'integer',
+            'jp_per_hari' => 'integer',
+            'ambang_jp_tidak_masuk' => 'integer',
+            'kbm_terlambat_dihitung_hadir' => 'boolean',
         ];
     }
 

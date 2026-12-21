@@ -81,4 +81,14 @@ class Santri extends Model
     {
         return $this->hasMany(TahfidzRaport::class);
     }
+
+    public function kbmKetidakhadirans(): HasMany
+    {
+        return $this->hasMany(KbmAbsensiKetidakhadiran::class);
+    }
+
+    public function kesehatanPerawatans(): HasMany
+    {
+        return $this->hasMany(KesehatanPerawatan::class);
+    }
 }
