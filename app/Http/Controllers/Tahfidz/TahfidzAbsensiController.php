@@ -34,8 +34,13 @@ class TahfidzAbsensiController extends Controller
         $period = $this->workspace->resolvePeriod($request);
         $semester = $period['selectedSemester'];
 
-        $isAdminRekap = in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)
-            || ($user->hasPermission('tahfidz.halaqah.manage') && ! in_array($user->role, ['musyrif', 'ustadz', 'pengampu_tahfidz'], true));
+        $hasPengampuAssignment = $user->hasAnyRole(['musyrif', 'ustadz', 'pengampu_tahfidz'])
+            || $user->tahfidzHalaqahs()->where('is_active', true)->exists();
+
+        $isAdminRekap = ! $hasPengampuAssignment && (
+            $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])
+            || $user->hasPermission('tahfidz.halaqah.manage')
+        );
 
         if ($isAdminRekap) {
             return redirect()->route('tahfidz.setoran.index', array_filter([
@@ -45,7 +50,9 @@ class TahfidzAbsensiController extends Controller
             ], fn ($v) => $v !== null && $v !== ''));
         }
 
-        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester);
+        $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester)
+            ->filter(fn (TahfidzHalaqah $h) => (int) $h->muhaffizh_id === (int) $user->id)
+            ->values();
         $requestedHalaqahId = $request->integer('halaqah_id');
         $activeHalaqah = $requestedHalaqahId
             ? ($halaqahOptions->firstWhere('id', $requestedHalaqahId) ?? $halaqahOptions->first())
@@ -232,9 +239,6 @@ class TahfidzAbsensiController extends Controller
     public function storeSesi(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if (in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
-            abort(403, 'Akun Admin/PJ Tahfidz hanya menampilkan rekap & impor rekap Excel. Absensi harian dicatat oleh pengampu halaqah.');
-        }
 
         $pengaturan = $this->workspace->resolvePengaturan();
         $validSesiCodes = collect($pengaturan->resolvedSesiAbsensi())->pluck('kode')->all();
@@ -257,7 +261,12 @@ class TahfidzAbsensiController extends Controller
         }
 
         $halaqah = TahfidzHalaqah::query()->findOrFail($validated['halaqah_id']);
-        $this->workspace->authorizeHalaqahEditor($user, $halaqah);
+        if ((int) $halaqah->muhaffizh_id !== (int) $user->id) {
+            if ($user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
+                abort(403, 'Akun Admin/PJ Tahfidz hanya menampilkan rekap & impor rekap Excel. Absensi harian dicatat oleh pengampu halaqah.');
+            }
+            $this->workspace->authorizeHalaqahEditor($user, $halaqah);
+        }
         $this->workspace->validateHalaqahSemesterMatch($halaqah, $semester);
 
         $sesi = $this->absensiService->recordSession(
@@ -408,10 +417,8 @@ class TahfidzAbsensiController extends Controller
     private function authorizeAdminImport(Request $request): void
     {
         $user = $request->user();
-        $isAllowed = $user->role !== 'mudir' && (
-            in_array($user->role, ['super_admin', 'pj_tahfidz'], true)
-            || $user->hasPermission('tahfidz.halaqah.manage')
-        );
+        $isAllowed = $user->hasAnyRole(['super_admin', 'pj_tahfidz'])
+            || (! $user->hasRole('mudir') && $user->hasPermission('tahfidz.halaqah.manage'));
 
         if (! $isAllowed) {
             abort(403, 'Hanya Admin atau Koordinator Tahfidz yang dapat mengimpor rekap kehadiran Excel.');

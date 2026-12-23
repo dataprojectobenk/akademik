@@ -41,9 +41,8 @@ class EnvironmentPathResolver
             }
 
             $scriptName = (string) $request->server->get('SCRIPT_NAME', '');
-            if ($scriptName !== '') {
-                $stripped = preg_replace('#(?:/public)?/index\.php$#i', '', $scriptName) ?? '';
-                $normalized = self::normalizePath($stripped);
+            if ($scriptName !== '' && preg_match('#^(.*?)(?:/public)?/index\.php$#i', $scriptName, $matches) === 1) {
+                $normalized = self::normalizePath((string) ($matches[1] ?? ''));
                 if ($normalized !== '') {
                     return $normalized;
                 }

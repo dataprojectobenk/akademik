@@ -201,7 +201,7 @@ class TahfidzSetoranController extends Controller
                 $rowRaport = $raportsBySantri->get($row->santri_id);
                 $canEditSourceHalaqah = $row->halaqah
                     ? $this->workspace->canEditHalaqah($user, $row->halaqah)
-                    : $user->role === 'super_admin';
+                    : $user->isSuperAdmin();
 
                 return [
                     'id' => $row->id,
@@ -270,9 +270,10 @@ class TahfidzSetoranController extends Controller
             'initialTab' => in_array((string) $request->query('tab', 'log'), ['log', 'rekap', 'kehadiran'], true)
                 ? (string) $request->query('tab', 'log')
                 : 'log',
-            'canImportExcel' => in_array($user->role, ['super_admin', 'pj_tahfidz'], true)
-                || ($user->role !== 'mudir' && $user->hasPermission('tahfidz.halaqah.manage')),
-            'isPengampu' => in_array($user->role, ['musyrif', 'ustadz', 'pengampu_tahfidz'], true),
+            'canImportExcel' => $user->hasAnyRole(['super_admin', 'pj_tahfidz'])
+                || (! $user->hasRole('mudir') && $user->hasPermission('tahfidz.halaqah.manage')),
+            'isPengampu' => $user->hasAnyRole(['musyrif', 'ustadz', 'pengampu_tahfidz'])
+                || $user->tahfidzHalaqahs()->where('is_active', true)->exists(),
             'canEdit' => $canEditHalaqah,
             'periodeAktif' => $period['activeSemester'] ? [
                 'tahun_ajaran' => $period['activeSemester']->tahunAjaran?->nama ?? '-',
@@ -335,7 +336,7 @@ class TahfidzSetoranController extends Controller
 
         if ($setoran->halaqah) {
             $this->workspace->authorizeHalaqahEditor($request->user(), $setoran->halaqah);
-        } elseif ($request->user()->role !== 'super_admin') {
+        } elseif (! $request->user()->isSuperAdmin()) {
             abort(403, 'Anda tidak memiliki akses mengubah setoran ini.');
         }
 
@@ -365,7 +366,7 @@ class TahfidzSetoranController extends Controller
 
         if ($setoran->halaqah) {
             $this->workspace->authorizeHalaqahEditor($request->user(), $setoran->halaqah);
-        } elseif ($request->user()->role !== 'super_admin') {
+        } elseif (! $request->user()->isSuperAdmin()) {
             abort(403, 'Anda tidak memiliki akses menghapus setoran ini.');
         }
 

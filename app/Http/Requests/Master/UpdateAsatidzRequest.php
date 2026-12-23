@@ -13,7 +13,7 @@ class UpdateAsatidzRequest extends StoreAsatidzRequest
         }
 
         $target = $this->route('asatidz');
-        if ($target instanceof User && $target->role === 'super_admin' && $this->user()?->role !== 'super_admin') {
+        if ($target instanceof User && $target->isSuperAdmin() && ! $this->user()?->isSuperAdmin()) {
             return false;
         }
 

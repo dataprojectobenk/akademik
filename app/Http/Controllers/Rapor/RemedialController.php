@@ -8,6 +8,7 @@ use App\Models\KelasMataPelajaran;
 use App\Models\RaportNilai;
 use App\Services\Raport\RaportSpreadsheetService;
 use App\Services\Raport\RaportWorkspaceService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -72,7 +73,7 @@ class RemedialController extends Controller
 
         $targetKelasIds = $activeKelas ? collect([$activeKelas->id]) : $kelasList->pluck('id');
 
-        $isGlobalViewer = in_array($user->role, ['super_admin', 'mudir'], true);
+        $isGlobalViewer = $user->hasAnyRole(['super_admin', 'mudir']);
         $waliKelasIds = $kelasList
             ->filter(fn (Kelas $k) => (int) $k->wali_kelas_id === (int) $user->id)
             ->pluck('id');
@@ -258,7 +259,7 @@ class RemedialController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<RaportNilai>  $query
+     * @param  Builder<RaportNilai>  $query
      */
     private function applyRemedialFilterConstraint($query, string $statusFilter): void
     {

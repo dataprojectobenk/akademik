@@ -35,7 +35,7 @@ class DataTransferController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $isSuperAdmin = $user?->role === 'super_admin';
+        $isSuperAdmin = (bool) $user?->isSuperAdmin();
         $semesterAktif = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
 
         $kelasQuery = Kelas::query()->orderBy('tingkat_kelas')->orderBy('nama_kelas');

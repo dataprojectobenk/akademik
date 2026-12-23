@@ -43,7 +43,7 @@ class SantriSpreadsheetService
     {
         $path = $this->createTempPath('xlsx');
 
-        $options = new XlsxWriterOptions();
+        $options = new XlsxWriterOptions;
         $options->setColumnWidth(16, 1, 2, 4, 6, 9, 15);
         $options->setColumnWidth(26, 3, 5, 7, 10, 11, 12, 13, 14);
         $options->setColumnWidth(32, 8);
@@ -184,7 +184,7 @@ class SantriSpreadsheetService
         }
 
         $path = $this->createTempPath('xlsx');
-        $options = new XlsxWriterOptions();
+        $options = new XlsxWriterOptions;
         $options->setColumnWidth(16, 1, 2, 4, 5, 7, 10, 16);
         $options->setColumnWidth(26, 3, 6, 8, 11, 12, 13, 14, 15);
         $options->setColumnWidth(32, 9);
@@ -215,7 +215,7 @@ class SantriSpreadsheetService
     public function exportAsatidzXlsx(): string
     {
         $path = $this->createTempPath('xlsx');
-        $options = new XlsxWriterOptions();
+        $options = new XlsxWriterOptions;
         $options->setColumnWidth(16, 1, 3, 4, 5, 6, 7);
         $options->setColumnWidth(28, 2);
 
@@ -239,12 +239,12 @@ class SantriSpreadsheetService
             'status',
         ], $headerStyle));
 
-        User::query()->orderBy('nama_lengkap')->get()->each(function (User $u) use ($writer): void {
+        User::query()->with('assignedRoles:id,kode')->orderBy('nama_lengkap')->get()->each(function (User $u) use ($writer): void {
             $writer->addRow(Row::fromValues([
                 (string) ($u->niy ?? ''),
                 (string) $u->nama_lengkap,
                 (string) $u->jabatan,
-                (string) $u->role,
+                implode(', ', $u->roleCodes()),
                 (string) ($u->username ?? ''),
                 (string) ($u->no_hp ?? ''),
                 $u->is_active ? 'Aktif' : 'Nonaktif',
@@ -305,11 +305,13 @@ class SantriSpreadsheetService
 
                 if ($nis === '' || $nisn === '' || $nama === '') {
                     $skippedReasons[] = "Baris {$lineNumber} (NIS, NISN, atau Nama Lengkap kosong)";
+
                     continue;
                 }
 
                 if (mb_strlen($nis) > 30 || mb_strlen($nisn) > 20 || mb_strlen($nama) > 150) {
                     $skippedReasons[] = "Baris {$lineNumber} (Panjang NIS/NISN/Nama melebihi batas maksimum)";
+
                     continue;
                 }
 
@@ -320,6 +322,7 @@ class SantriSpreadsheetService
 
                 if ($conflictNisn) {
                     $skippedReasons[] = "Baris {$lineNumber} (NISN {$nisn} sudah dipakai santri lain)";
+
                     continue;
                 }
 
@@ -329,6 +332,7 @@ class SantriSpreadsheetService
                 if ($kelas && $kelas->jenis_kelamin && $kelas->jenis_kelamin !== $jk) {
                     $label = $kelas->jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan';
                     $skippedReasons[] = "Baris {$lineNumber} ({$nama} tidak sesuai kelas {$label} {$kelas->nama_kelas})";
+
                     continue;
                 }
 
@@ -394,7 +398,7 @@ class SantriSpreadsheetService
      */
     private function readXlsxRows(string $filePath): array
     {
-        $reader = new XlsxReader();
+        $reader = new XlsxReader;
         $reader->open($filePath);
 
         $rows = [];

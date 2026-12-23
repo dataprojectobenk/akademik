@@ -38,7 +38,7 @@ class LegerNilaiController extends Controller
         $requestedKelasId = $request->integer('kelas_id');
         if ($requestedKelasId) {
             $activeKelas = $kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first();
-        } elseif ($semester && $kelasList->isNotEmpty() && $user->role !== 'super_admin') {
+        } elseif ($semester && $kelasList->isNotEmpty() && ! $user->isSuperAdmin()) {
             $taughtKelasIds = KelasMataPelajaran::query()
                 ->where('semester_id', $semester->id)
                 ->where('guru_pengampu_id', $user->id)
@@ -61,7 +61,7 @@ class LegerNilaiController extends Controller
                 ->orderBy('urutan')
                 ->orderBy('id');
 
-            if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
+            if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
                 $kmQuery->where('guru_pengampu_id', $user->id);
             }
 
@@ -157,7 +157,7 @@ class LegerNilaiController extends Controller
                 'status_input' => $activeKm->status_input,
             ] : null,
             'canEditMapel' => $canEditMapel,
-            'isSuperAdmin' => $user->role === 'super_admin',
+            'isSuperAdmin' => $user->isSuperAdmin(),
             'rows' => $rows->values(),
         ]);
     }
@@ -250,7 +250,7 @@ class LegerNilaiController extends Controller
 
         $nextStatus = $validated['status_input'];
 
-        if (($nextStatus === 'terkunci' || $kelasMataPelajaran->status_input === 'terkunci') && $user->role !== 'super_admin') {
+        if (($nextStatus === 'terkunci' || $kelasMataPelajaran->status_input === 'terkunci') && ! $user->isSuperAdmin()) {
             abort(403, 'Hanya Super Admin yang dapat mengunci atau membuka kunci nilai mata pelajaran.');
         }
 

@@ -41,7 +41,7 @@ class TahfidzSertifikasiController extends Controller
         $mustawaFilter = $request->integer('mustawa_id');
         $searchFilter = trim((string) $request->query('q', ''));
 
-        $isGlobalViewer = in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true);
+        $isGlobalViewer = $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz']);
         $halaqahOptions = $this->workspace->resolveAccessibleHalaqahs($user, $semester);
         $accessibleHalaqahIds = $halaqahOptions->pluck('id')->all();
 
@@ -211,7 +211,9 @@ class TahfidzSertifikasiController extends Controller
             ->get(['id', 'nama_lengkap', 'niy']);
 
         $canEdit = ($semester === null || ! $semester->is_locked)
-            && $user->role !== 'mudir';
+            && ($user->hasAnyRole(['super_admin', 'pj_tahfidz'])
+                || $user->hasRole('pengampu_tahfidz')
+                || $user->tahfidzHalaqahs()->where('is_active', true)->exists());
 
         return Inertia::render('Tahfidz/Sertifikasi/Index', [
             'semesters' => $period['semesters']->map(fn (Semester $s) => [
@@ -421,12 +423,8 @@ class TahfidzSertifikasiController extends Controller
 
     private function authorizeSantriScope(User $user, int $santriId, ?Semester $semester): void
     {
-        if (in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+        if ($user->hasAnyRole(['super_admin', 'pj_tahfidz'])) {
             return;
-        }
-
-        if ($user->role === 'mudir') {
-            abort(403, 'Akun Mudir bersifat baca-saja untuk pencatatan PTM/PAM.');
         }
 
         $query = TahfidzHalaqahSantri::query()
@@ -441,6 +439,10 @@ class TahfidzSertifikasiController extends Controller
             });
 
         if (! $query->exists()) {
+            if ($user->hasRole('mudir')) {
+                abort(403, 'Akun Mudir bersifat baca-saja untuk pencatatan PTM/PAM.');
+            }
+
             abort(403, 'Santri ini bukan anggota aktif halaqah binaan Anda.');
         }
     }

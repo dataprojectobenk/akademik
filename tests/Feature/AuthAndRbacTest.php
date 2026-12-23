@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Kelas;
+use App\Models\KelasSantri;
 use App\Models\Role;
 use App\Models\Santri;
+use App\Models\Semester;
 use App\Models\TahfidzHalaqah;
 use App\Models\TahfidzHalaqahSantri;
 use App\Models\TahfidzMustawa;
@@ -216,5 +219,216 @@ class AuthAndRbacTest extends TestCase
         $this->actingAs($operator, 'web')->get('/kenaikan-kelas')->assertForbidden();
         $this->actingAs($operator, 'web')->get('/jabatan-akses')->assertForbidden();
         $this->actingAs($operator, 'web')->get('/asatidz')->assertOk();
+    }
+
+    public function test_multi_amanah_user_crud_filters_and_union_permissions_and_guards(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $superAdmin = User::where('username', 'admin')->firstOrFail();
+
+        // 1. Super admin membuat pengguna dengan 3 amanah sekaligus (mudir + pengampu_tahfidz + ustadz)
+        $this->actingAs($superAdmin, 'web')->post('/asatidz', [
+            'nama_lengkap' => 'Ust. Multi Amanah',
+            'niy' => 'ust-m01',
+            'roles' => ['mudir', 'pengampu_tahfidz', 'ustadz'],
+            'primary_role' => 'mudir',
+            'is_pengajar' => true,
+            'is_active' => true,
+            'username' => 'multiamanah',
+            'password' => 'secret123',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $multi = User::where('username', 'multiamanah')->firstOrFail();
+        $this->assertSame('mudir', $multi->role);
+        $this->assertSame('mudir', $multi->jabatan);
+        $this->assertEqualsCanonicalizing(['mudir', 'pengampu_tahfidz', 'ustadz'], $multi->roleCodes());
+        $this->assertTrue($multi->hasRole('mudir'));
+        $this->assertTrue($multi->hasRole('pengampu_tahfidz'));
+        $this->assertTrue($multi->hasRole('ustadz'));
+        $this->assertTrue($multi->hasPermission('rapor.cetak'));
+        $this->assertTrue($multi->hasPermission('kesehatan.view'));
+        $this->assertTrue($multi->hasPermission('tahfidz.setoran'));
+        $this->assertTrue($multi->hasPermission('tahfidz.nilai'));
+        $this->assertTrue($multi->hasPermission('kbm.jurnal'));
+        $this->assertTrue($multi->hasPermission('rapor.nilai'));
+
+        // Filter /asatidz berdasarkan role sekunder juga menemukan user multi-amanah
+        $this->actingAs($superAdmin, 'web')
+            ->get('/asatidz?role=pengampu_tahfidz&q=multiamanah')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('asatidzList.data', 1)
+                ->where('asatidzList.data.0.username', 'multiamanah')
+            );
+
+        // Role sekunder yang dipakai di role_user tidak dapat dihapus dari /jabatan-akses
+        $kustomRole = Role::create([
+            'kode' => 'pembina_asrama_khusus',
+            'nama' => 'Pembina Khusus',
+            'permissions' => ['dashboard.view', 'pesantren.pelanggaran'],
+            'is_system' => false,
+            'is_active' => true,
+            'urutan' => 88,
+        ]);
+
+        $this->actingAs($superAdmin, 'web')->put("/asatidz/{$multi->id}", [
+            'nama_lengkap' => 'Ust. Multi Amanah',
+            'niy' => 'UST-M01',
+            'roles' => ['mudir', 'pengampu_tahfidz', 'ustadz', 'pembina_asrama_khusus'],
+            'primary_role' => 'mudir',
+            'is_pengajar' => true,
+            'is_active' => true,
+            'username' => 'multiamanah',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($superAdmin, 'web')
+            ->delete("/jabatan-akses/role/{$kustomRole->id}")
+            ->assertSessionHas('error');
+
+        // Non-super_admin asatidz.manage tidak boleh menyelipkan super_admin dalam array roles
+        Role::create([
+            'kode' => 'hrd_pesantren',
+            'nama' => 'HRD Pesantren',
+            'permissions' => ['dashboard.view', 'asatidz.manage'],
+            'is_system' => false,
+            'is_active' => true,
+            'urutan' => 89,
+        ]);
+        $hrd = User::factory()->create(['role' => 'hrd_pesantren', 'is_active' => true]);
+
+        $this->actingAs($hrd, 'web')->post('/asatidz', [
+            'nama_lengkap' => 'Percobaan Eskalasi Multi',
+            'roles' => ['ustadz', 'super_admin'],
+            'is_pengajar' => true,
+            'is_active' => true,
+        ])->assertSessionHasErrors('roles');
+    }
+
+    public function test_mudir_with_pengampu_tahfidz_and_wali_with_pengampu_scopes_work_additively(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $m1 = TahfidzMustawa::where('kode', 'M1')->firstOrFail();
+
+        // Mudir merangkap Pengampu Tahfidz
+        $mudirPengampu = User::factory()->create(['role' => 'mudir', 'jabatan' => 'mudir', 'is_active' => true]);
+        $mudirPengampu->syncRoles(['mudir', 'pengampu_tahfidz'], 'mudir');
+
+        $otherPengampu = User::factory()->create(['role' => 'pengampu_tahfidz', 'is_active' => true]);
+
+        $santriA = Santri::create(['nis' => '2699101', 'nama_lengkap' => 'Santri Mudir Tahfidz A', 'jenis_kelamin' => 'L']);
+        $santriB = Santri::create(['nis' => '2699102', 'nama_lengkap' => 'Santri Orang Lain B', 'jenis_kelamin' => 'L']);
+
+        $hqA = TahfidzHalaqah::create([
+            'tahun_ajaran_id' => $ta->id,
+            'mustawa_id' => $m1->id,
+            'nama_halaqah' => 'Halaqah Binaan Mudir',
+            'jenis_kelamin' => 'L',
+            'muhaffizh_id' => $mudirPengampu->id,
+        ]);
+        $hqB = TahfidzHalaqah::create([
+            'tahun_ajaran_id' => $ta->id,
+            'mustawa_id' => $m1->id,
+            'nama_halaqah' => 'Halaqah Ustadz Lain',
+            'jenis_kelamin' => 'L',
+            'muhaffizh_id' => $otherPengampu->id,
+        ]);
+        TahfidzHalaqahSantri::create(['tahun_ajaran_id' => $ta->id, 'halaqah_id' => $hqA->id, 'santri_id' => $santriA->id]);
+        TahfidzHalaqahSantri::create(['tahun_ajaran_id' => $ta->id, 'halaqah_id' => $hqB->id, 'santri_id' => $santriB->id]);
+
+        // Mudir+Pengampu dapat membuka /tahfidz/absensi & mengisi absensi untuk halaqahnya sendiri, tapi ditolak untuk halaqah lain
+        $this->actingAs($mudirPengampu, 'web')
+            ->get("/tahfidz/absensi?semester_id={$semester->id}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('halaqahOptions', 1));
+
+        $this->actingAs($mudirPengampu, 'web')->post('/tahfidz/absensi/sesi', [
+            'semester_id' => $semester->id,
+            'halaqah_id' => $hqA->id,
+            'tanggal' => now()->toDateString(),
+            'waktu_sesi' => 'subuh',
+            'exceptions' => [],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($mudirPengampu, 'web')->post('/tahfidz/absensi/sesi', [
+            'semester_id' => $semester->id,
+            'halaqah_id' => $hqB->id,
+            'tanggal' => now()->toDateString(),
+            'waktu_sesi' => 'subuh',
+            'exceptions' => [],
+        ])->assertForbidden();
+
+        // Mudir+Pengampu dapat menilai Tahsin halaqahnya sendiri, tapi ditolak menilai halaqah orang lain
+        $this->actingAs($mudirPengampu, 'web')->put("/tahfidz/penilaian/{$hqA->id}/tahsin", [
+            'semester_id' => $semester->id,
+            'entries' => [
+                ['santri_id' => $santriA->id, 'nilai_bacaan_halaman_acak' => 88, 'nilai_halaman_talaqqi' => 90, 'nilai_lainnya' => 86],
+            ],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($mudirPengampu, 'web')->put("/tahfidz/penilaian/{$hqB->id}/tahsin", [
+            'semester_id' => $semester->id,
+            'entries' => [
+                ['santri_id' => $santriB->id, 'nilai_bacaan_halaman_acak' => 88, 'nilai_halaman_talaqqi' => 90, 'nilai_lainnya' => 86],
+            ],
+        ])->assertForbidden();
+
+        // Mudir+Pengampu dapat memfinalisasi raport halaqahnya sendiri, dan input sertifikasi santri binaan
+        $this->actingAs($mudirPengampu, 'web')->patch("/tahfidz/cetak/{$hqA->id}/status", [
+            'semester_id' => $semester->id,
+            'status' => 'final',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($mudirPengampu, 'web')->post('/tahfidz/sertifikasi', [
+            'semester_id' => $semester->id,
+            'santri_id' => $santriA->id,
+            'mustawa_id' => $m1->id,
+            'jenis_ujian' => 'PTM',
+            'status' => 'draft',
+            'juzs' => [['juz_ke' => 30, 'nilai_tasmi' => 90, 'nilai_munaqosyah' => 88]],
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($mudirPengampu, 'web')->post('/tahfidz/sertifikasi', [
+            'semester_id' => $semester->id,
+            'santri_id' => $santriB->id,
+            'mustawa_id' => $m1->id,
+            'jenis_ujian' => 'PTM',
+            'status' => 'draft',
+            'juzs' => [['juz_ke' => 30, 'nilai_tasmi' => 90, 'nilai_munaqosyah' => 88]],
+        ])->assertForbidden();
+
+        // Wali Kelas merangkap Pengampu Tahfidz melihat gabungan santri kelas wali + santri halaqahnya di /santri
+        $waliPengampu = User::factory()->create(['role' => 'wali_kelas', 'is_active' => true]);
+        $waliPengampu->syncRoles(['wali_kelas', 'pengampu_tahfidz'], 'wali_kelas');
+
+        $kelasWali = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'nama_kelas' => '7Z Multi',
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 7,
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $waliPengampu->id,
+        ]);
+        $santriKelas = Santri::create(['nis' => '2699103', 'nama_lengkap' => 'Santri Rombel Wali', 'jenis_kelamin' => 'L']);
+        KelasSantri::create(['kelas_id' => $kelasWali->id, 'santri_id' => $santriKelas->id, 'status' => 'aktif']);
+
+        $hqWali = TahfidzHalaqah::create([
+            'tahun_ajaran_id' => $ta->id,
+            'mustawa_id' => $m1->id,
+            'nama_halaqah' => 'Halaqah Wali Multi',
+            'jenis_kelamin' => 'L',
+            'muhaffizh_id' => $waliPengampu->id,
+        ]);
+        TahfidzHalaqahSantri::create(['tahun_ajaran_id' => $ta->id, 'halaqah_id' => $hqWali->id, 'santri_id' => $santriA->id]);
+
+        $this->actingAs($waliPengampu, 'web')
+            ->get('/santri')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('santris.data', 2)
+            );
     }
 }

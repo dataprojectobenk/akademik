@@ -106,9 +106,19 @@ class PermissionCatalog
                         'description' => 'Mengisi jurnal pembelajaran (materi & rencana) serta absensi pertemuan metode negative attendance.',
                     ],
                     [
-                        'key' => 'kbm.rekap',
-                        'label' => 'Rekap Absensi KBM',
-                        'description' => 'Melihat rekap absensi KBM bulanan/semester dan menyinkronkan ke absensi raport.',
+                        'key' => 'kbm.rekap.pengampu',
+                        'label' => 'Rekap Absensi (Pengampu Mapel)',
+                        'description' => 'Melihat total absensi per pertemuan pada mata pelajaran yang diampu (semester aktif saat ini).',
+                    ],
+                    [
+                        'key' => 'kbm.rekap.wali',
+                        'label' => 'Rekap Absensi (Wali Kelas)',
+                        'description' => 'Melihat rekap absensi kelas yang diwalikan per bulan/semester dan menyinkronkan ke raport.',
+                    ],
+                    [
+                        'key' => 'kbm.rekap.admin',
+                        'label' => 'Rekap Absensi (Admin / Semua Santri)',
+                        'description' => 'Melihat rekap absensi seluruh santri lintas kelas dengan filter kelas dan periode.',
                     ],
                 ],
             ],
@@ -224,7 +234,7 @@ class PermissionCatalog
                     'dashboard.view',
                     'santri.view',
                     'rapor.cetak',
-                    'kbm.rekap',
+                    'kbm.rekap.admin',
                     'kesehatan.view',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
@@ -248,7 +258,7 @@ class PermissionCatalog
                     'rapor.catatan',
                     'rapor.cetak',
                     'kbm.jurnal',
-                    'kbm.rekap',
+                    'kbm.rekap.wali',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
@@ -265,7 +275,7 @@ class PermissionCatalog
                     'rapor.nilai',
                     'rapor.minat',
                     'kbm.jurnal',
-                    'kbm.rekap',
+                    'kbm.rekap.pengampu',
                     'pesantren.sarpras',
                 ],
                 'is_system' => true,
@@ -327,5 +337,17 @@ class PermissionCatalog
                 'urutan' => 8,
             ],
         ];
+    }
+
+    /**
+     * Petakan kode peran akses ke kode jabatan lembaga yang sepadan (untuk kompatibilitas metadata).
+     */
+    public static function roleToJabatanCode(string $roleKode): string
+    {
+        return match ($roleKode) {
+            'super_admin' => 'staff_tu',
+            'ustadz' => 'pengajar',
+            default => $roleKode,
+        };
     }
 }

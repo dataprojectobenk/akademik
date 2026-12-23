@@ -48,6 +48,7 @@ class AuthTokenController extends Controller
                 'username' => $user->username,
                 'nama_lengkap' => $user->nama_lengkap,
                 'role' => $user->role,
+                'roles' => $user->roleCodes(),
             ],
         ]);
     }
@@ -62,6 +63,7 @@ class AuthTokenController extends Controller
                 'username' => $user->username,
                 'nama_lengkap' => $user->nama_lengkap,
                 'role' => $user->role,
+                'roles' => $user->roleCodes(),
                 'jabatan' => $user->jabatan,
             ],
         ]);

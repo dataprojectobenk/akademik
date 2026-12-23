@@ -329,7 +329,7 @@ export default function KbmJurnalIndex({
                             </p>
                         </div>
                         <Link
-                            href={appUrl(`/kbm/rekap?semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelasId ?? ''}`)}
+                            href={appUrl(`/kbm/rekap?kelas_id=${activeKelasId ?? ''}`)}
                             className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                         >
                             Rekap Bulanan &amp; Semester &rarr;

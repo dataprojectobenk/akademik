@@ -22,24 +22,36 @@ class SantriController extends Controller
         $user = $request->user();
         $semesterAktif = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
 
+        $isGlobalSantriViewer = $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz', 'kesehatan', 'staff_tu', 'musyrif'])
+            || $user->hasPermission('santri.manage');
+        $hasScopedRole = ! $isGlobalSantriViewer && $user->hasAnyRole(['wali_kelas', 'pengampu_tahfidz']);
+
         $kelasQuery = Kelas::query()->orderBy('tingkat_kelas')->orderBy('nama_kelas');
         if ($semesterAktif) {
             $kelasQuery->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id);
         }
-        if ($user->role === 'wali_kelas') {
-            $kelasQuery->where('wali_kelas_id', $user->id);
-        } elseif ($user->role === 'pengampu_tahfidz') {
-            $kelasQuery->whereHas('kelasSantris', function ($kq) use ($user, $semesterAktif): void {
-                $kq->where('status', 'aktif')
-                    ->whereHas('santri.tahfidzHalaqahSantris', function ($hq) use ($user, $semesterAktif): void {
-                        $hq->where('is_active', true)
-                            ->whereHas('halaqah', function ($q) use ($user, $semesterAktif): void {
-                                $q->where('muhaffizh_id', $user->id);
-                                if ($semesterAktif) {
-                                    $q->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id);
-                                }
+        if ($hasScopedRole) {
+            $kelasQuery->where(function ($q) use ($user, $semesterAktif): void {
+                $hasCondition = false;
+                if ($user->hasRole('wali_kelas')) {
+                    $q->where('wali_kelas_id', $user->id);
+                    $hasCondition = true;
+                }
+                if ($user->hasRole('pengampu_tahfidz')) {
+                    $method = $hasCondition ? 'orWhereHas' : 'whereHas';
+                    $q->{$method}('kelasSantris', function ($kq) use ($user, $semesterAktif): void {
+                        $kq->where('status', 'aktif')
+                            ->whereHas('santri.tahfidzHalaqahSantris', function ($hq) use ($user, $semesterAktif): void {
+                                $hq->where('is_active', true)
+                                    ->whereHas('halaqah', function ($q2) use ($user, $semesterAktif): void {
+                                        $q2->where('muhaffizh_id', $user->id);
+                                        if ($semesterAktif) {
+                                            $q2->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id);
+                                        }
+                                    });
                             });
                     });
+                }
             });
         }
         $kelasOptions = $kelasQuery->get(['id', 'nama_kelas', 'jenis_kelamin', 'jenjang', 'tingkat_kelas']);
@@ -60,18 +72,36 @@ class SantriController extends Controller
                 'kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas:id,nama_kelas,jenjang,tingkat_kelas'),
             ]);
 
-        if ($user->role === 'wali_kelas') {
-            $allowedKelasIds = $kelasOptions->pluck('id');
-            $santriQuery->whereHas('kelasSantris', fn ($q) => $q->whereIn('kelas_id', $allowedKelasIds)->where('status', 'aktif'));
-        } elseif ($user->role === 'pengampu_tahfidz') {
-            $santriQuery->whereHas('tahfidzHalaqahSantris', function ($q) use ($user, $semesterAktif): void {
-                $q->where('is_active', true)
-                    ->whereHas('halaqah', function ($hq) use ($user, $semesterAktif): void {
-                        $hq->where('muhaffizh_id', $user->id);
-                        if ($semesterAktif) {
-                            $hq->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id);
-                        }
+        if ($hasScopedRole) {
+            $waliKelasIds = $user->hasRole('wali_kelas')
+                ? $kelasOptions->filter(fn ($k) => true)->pluck('id')
+                : collect();
+
+            if ($user->hasRole('wali_kelas')) {
+                $waliKelasIds = Kelas::query()
+                    ->where('wali_kelas_id', $user->id)
+                    ->when($semesterAktif, fn ($q) => $q->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id))
+                    ->pluck('id');
+            }
+
+            $santriQuery->where(function ($q) use ($user, $semesterAktif, $waliKelasIds): void {
+                $hasCondition = false;
+                if ($user->hasRole('wali_kelas')) {
+                    $q->whereHas('kelasSantris', fn ($kq) => $kq->whereIn('kelas_id', $waliKelasIds)->where('status', 'aktif'));
+                    $hasCondition = true;
+                }
+                if ($user->hasRole('pengampu_tahfidz')) {
+                    $method = $hasCondition ? 'orWhereHas' : 'whereHas';
+                    $q->{$method}('tahfidzHalaqahSantris', function ($hq) use ($user, $semesterAktif): void {
+                        $hq->where('is_active', true)
+                            ->whereHas('halaqah', function ($q2) use ($user, $semesterAktif): void {
+                                $q2->where('muhaffizh_id', $user->id);
+                                if ($semesterAktif) {
+                                    $q2->where('tahun_ajaran_id', $semesterAktif->tahun_ajaran_id);
+                                }
+                            });
                     });
+                }
             });
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\EnvironmentPathResolver;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,7 @@ class EnsurePortalWaliApiAuthorized
         // 1. Jalur Token Sanctum internal (staf aktif yang memiliki akses E-Rapor / Santri)
         $sanctumUser = Auth::guard('sanctum')->user();
         if ($sanctumUser && $sanctumUser->is_active && (
-            in_array($sanctumUser->role, ['super_admin', 'mudir'], true)
+            $sanctumUser->hasAnyRole(['super_admin', 'mudir'])
             || $sanctumUser->hasAnyPermission(['rapor.cetak', 'santri.view'])
         )) {
             $request->setUserResolver(fn () => $sanctumUser);
@@ -51,11 +52,20 @@ class EnsurePortalWaliApiAuthorized
                 ], 401);
             }
 
+            $rawPath = '/'.ltrim($request->path(), '/');
+            $basePath = EnvironmentPathResolver::resolveBasePath($request);
+            if ($basePath !== '' && str_starts_with($rawPath, $basePath.'/')) {
+                $rawPath = '/'.ltrim(substr($rawPath, strlen($basePath)), '/');
+            }
+            $canonicalPath = preg_match('#(/api/v1/.*)$#', $rawPath, $matches) === 1
+                ? $matches[1]
+                : $rawPath;
+
             $payload = sprintf(
                 '%s.%s.%s',
                 $timestamp,
                 strtoupper($request->getMethod()),
-                '/'.ltrim($request->path(), '/'),
+                $canonicalPath,
             );
             $expectedSignature = hash_hmac('sha256', $payload, $configuredSecret);
 

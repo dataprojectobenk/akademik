@@ -198,7 +198,7 @@ class TahfidzCetakController extends Controller
             'raportRows' => $rows->values(),
             'sertifikatRows' => $sertifikatRows,
             'canManageHalaqah' => $canManageHalaqah,
-            'canPublishOrReopen' => in_array($user->role, ['super_admin', 'pj_tahfidz'], true),
+            'canPublishOrReopen' => $user->hasAnyRole(['super_admin', 'pj_tahfidz']),
             'periodeAktif' => $period['activeSemester'] ? [
                 'tahun_ajaran' => $period['activeSemester']->tahunAjaran?->nama ?? '-',
                 'semester' => $period['activeSemester']->nama,
@@ -249,7 +249,7 @@ class TahfidzCetakController extends Controller
             return back()->with('error', 'Semester telah dikunci.');
         }
 
-        if ($validated['status'] !== StatusRaportTahfidz::Final->value && ! in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+        if ($validated['status'] !== StatusRaportTahfidz::Final->value && ! $user->hasAnyRole(['super_admin', 'pj_tahfidz'])) {
             abort(403, 'Hanya Admin atau PJ Tahfidz yang berhak mempublikasikan atau membuka kembali status raport Tahfidz.');
         }
 
@@ -302,7 +302,7 @@ class TahfidzCetakController extends Controller
 
         if ($raport->halaqah) {
             $this->authorizeCetakManager($user, $raport->halaqah);
-        } elseif (! in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+        } elseif (! $user->hasAnyRole(['super_admin', 'pj_tahfidz'])) {
             abort(403, 'Anda tidak berhak mengubah status raport Tahfidz ini.');
         }
 
@@ -314,12 +314,12 @@ class TahfidzCetakController extends Controller
             'status' => ['required', Rule::enum(StatusRaportTahfidz::class)],
         ]);
 
-        if ($validated['status'] !== StatusRaportTahfidz::Final->value && ! in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+        if ($validated['status'] !== StatusRaportTahfidz::Final->value && ! $user->hasAnyRole(['super_admin', 'pj_tahfidz'])) {
             abort(403, 'Hanya Admin atau PJ Tahfidz yang berhak mempublikasikan atau membuka kembali status raport Tahfidz.');
         }
 
         $currentStatus = $raport->status instanceof StatusRaportTahfidz ? $raport->status->value : (string) $raport->status;
-        if ($validated['status'] === StatusRaportTahfidz::Final->value && $currentStatus === StatusRaportTahfidz::Published->value && ! in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
+        if ($validated['status'] === StatusRaportTahfidz::Final->value && $currentStatus === StatusRaportTahfidz::Published->value && ! $user->hasAnyRole(['super_admin', 'pj_tahfidz'])) {
             abort(403, 'Raport yang sudah dipublikasikan tidak dapat diturunkan statusnya.');
         }
 
@@ -399,7 +399,7 @@ class TahfidzCetakController extends Controller
         $user = $request->user();
         $sertifikat->loadMissing(['santri', 'semester']);
 
-        if (! in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
             $hasAccess = TahfidzHalaqahSantri::query()
                 ->where('santri_id', $sertifikat->santri_id)
                 ->where('is_active', true)
@@ -426,15 +426,8 @@ class TahfidzCetakController extends Controller
 
     private function canManageCetak(User $user, TahfidzHalaqah $halaqah): bool
     {
-        if (in_array($user->role, ['super_admin', 'pj_tahfidz'], true)) {
-            return true;
-        }
-
-        if ($user->role === 'mudir') {
-            return false;
-        }
-
-        return (int) $halaqah->muhaffizh_id === (int) $user->id;
+        return $user->hasAnyRole(['super_admin', 'pj_tahfidz'])
+            || (int) $halaqah->muhaffizh_id === (int) $user->id;
     }
 
     private function authorizeCetakManager(User $user, TahfidzHalaqah $halaqah): void
@@ -446,7 +439,7 @@ class TahfidzCetakController extends Controller
 
     private function authorizeHalaqahViewer(User $user, TahfidzHalaqah $halaqah): void
     {
-        if (in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
+        if ($user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
             return;
         }
 
@@ -457,7 +450,7 @@ class TahfidzCetakController extends Controller
 
     private function authorizeRaportViewer(User $user, TahfidzRaport $raport): void
     {
-        if (in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
+        if ($user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
             return;
         }
 

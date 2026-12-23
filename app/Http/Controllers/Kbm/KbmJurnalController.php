@@ -12,6 +12,7 @@ use App\Models\KelasMataPelajaran;
 use App\Models\KelasSantri;
 use App\Services\Kbm\KbmAbsensiService;
 use App\Services\Raport\RaportWorkspaceService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class KbmJurnalController extends Controller
 
         if ($requestedKelasId) {
             $activeKelas = $kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first();
-        } elseif ($semester && $kelasList->isNotEmpty() && $user->role !== 'super_admin') {
+        } elseif ($semester && $kelasList->isNotEmpty() && ! $user->isSuperAdmin()) {
             $taughtKelasIds = KelasMataPelajaran::query()
                 ->where('semester_id', $semester->id)
                 ->where('guru_pengampu_id', $user->id)
@@ -60,7 +61,7 @@ class KbmJurnalController extends Controller
                 ->orderBy('urutan')
                 ->orderBy('id');
 
-            if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
+            if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
                 $kmQuery->where('guru_pengampu_id', $user->id);
             }
 
@@ -324,6 +325,166 @@ class KbmJurnalController extends Controller
         $this->kbmService->deleteJurnal($jurnal);
 
         return back()->with('success', 'Jurnal pertemuan dan absensi terkait berhasil dihapus.');
+    }
+
+    /**
+     * Halaman khusus Riwayat Jurnal Pembelajaran KBM (card di mobile, tabel di desktop HD+).
+     */
+    public function riwayat(Request $request): Response
+    {
+        $user = $request->user();
+        $period = $this->workspace->resolvePeriod($request);
+        $semester = $request->filled('semester_id')
+            ? $period['selectedSemester']
+            : ($period['activeSemester'] ?? $period['selectedSemester']);
+
+        $isGlobalViewer = $user->hasAnyRole(['super_admin', 'mudir']);
+        $kelasList = $this->workspace->resolveAccessibleKelas($user, $semester, 'nilai');
+
+        $rawKelas = $request->query('kelas_id', 'all');
+        $activeKelas = ($rawKelas !== null && $rawKelas !== '' && $rawKelas !== 'all')
+            ? $kelasList->firstWhere('id', (int) $rawKelas)
+            : null;
+
+        // Opsi mapel sesuai hak akses (pengampu: hanya mapel yang diampu; wali/admin: mapel kelas)
+        $mapelQuery = KelasMataPelajaran::query()
+            ->with(['mataPelajaran:id,kode,nama', 'kelas:id,nama_kelas'])
+            ->when($semester !== null, fn ($q) => $q->where('semester_id', $semester->id))
+            ->whereIn('kelas_id', $activeKelas ? [$activeKelas->id] : ($kelasList->pluck('id')->all() ?: [0]))
+            ->orderBy('kelas_id')
+            ->orderBy('urutan')
+            ->orderBy('id');
+
+        if (! $isGlobalViewer) {
+            $waliKelasIds = $kelasList
+                ->filter(fn (Kelas $k) => (int) $k->wali_kelas_id === (int) $user->id)
+                ->pluck('id')
+                ->all();
+
+            $mapelQuery->where(function ($q) use ($user, $waliKelasIds): void {
+                $q->where('guru_pengampu_id', $user->id);
+                if ($waliKelasIds !== []) {
+                    $q->orWhereIn('kelas_id', $waliKelasIds);
+                }
+            });
+        }
+
+        $kelasMapels = $mapelQuery->get();
+        $rawKm = $request->query('kelas_mata_pelajaran_id', 'all');
+        $activeKm = ($rawKm !== null && $rawKm !== '' && $rawKm !== 'all')
+            ? $kelasMapels->firstWhere('id', (int) $rawKm)
+            : null;
+
+        $mode = $request->query('mode') === 'semester' ? 'semester' : 'bulanan';
+        $bulanOptions = $this->kbmService->resolveMonthOptions($semester, $activeKelas);
+        $defaultMonth = collect($bulanOptions)->first(fn (array $m) => $m['bulan'] === (int) now()->month && $m['tahun'] === (int) now()->year)
+            ?? collect($bulanOptions)->last()
+            ?? ['bulan' => (int) now()->month, 'tahun' => (int) now()->year, 'label' => now()->translatedFormat('F Y')];
+
+        $hasExplicitMonth = $request->filled('bulan');
+        $bulan = $request->integer('bulan', (int) $defaultMonth['bulan']);
+        if ($request->filled('tahun')) {
+            $tahun = $request->integer('tahun');
+            $matchedOpt = collect($bulanOptions)->first(fn (array $m) => $m['bulan'] === $bulan && $m['tahun'] === $tahun);
+        } else {
+            $matchedOpt = ($hasExplicitMonth ? null : $defaultMonth)
+                ?? collect($bulanOptions)->last(fn (array $m) => $m['bulan'] === $bulan)
+                ?? $defaultMonth;
+            $tahun = (int) ($matchedOpt['tahun'] ?? $defaultMonth['tahun']);
+        }
+        $search = trim((string) $request->query('q', ''));
+
+        $jurnalQuery = KbmJurnalPertemuan::query()
+            ->with([
+                'kelas:id,nama_kelas,wali_kelas_id',
+                'kelasMataPelajaran.mataPelajaran:id,kode,nama',
+                'kelasMataPelajaran:id,mata_pelajaran_id,guru_pengampu_id',
+                'guru:id,nama_lengkap',
+                'ketidakhadirans.santri:id,nis,nama_lengkap',
+            ])
+            ->when($semester !== null, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($activeKelas !== null, fn ($q) => $q->where('kelas_id', $activeKelas->id))
+            ->when($activeKelas === null && ! $isGlobalViewer, fn ($q) => $q->whereIn('kelas_id', $kelasList->pluck('id')->all() ?: [0]))
+            ->when($activeKm !== null, fn ($q) => $q->where('kelas_mata_pelajaran_id', $activeKm->id))
+            ->when($activeKm === null && ! $isGlobalViewer, fn ($q) => $q->whereIn('kelas_mata_pelajaran_id', $kelasMapels->pluck('id')->all() ?: [0]))
+            ->when($mode === 'bulanan', fn ($q) => $q->whereYear('tanggal', $tahun)->whereMonth('tanggal', $bulan))
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('materi_diajarkan', 'like', "%{$search}%")
+                        ->orWhere('rencana_pertemuan_berikutnya', 'like', "%{$search}%")
+                        ->orWhereHas('guru', fn ($gq) => $gq->where('nama_lengkap', 'like', "%{$search}%"));
+                });
+            })
+            ->orderByDesc('tanggal')
+            ->orderByDesc('jam_ke_mulai')
+            ->orderByDesc('id');
+
+        $canFillJurnal = $user->hasPermission('kbm.jurnal') && $semester !== null && ! $semester->is_locked;
+
+        $jurnals = $jurnalQuery->paginate(15)->withQueryString()->through(function (KbmJurnalPertemuan $j) use ($user, $canFillJurnal): array {
+            $statusEnum = $j->status_pertemuan instanceof StatusPertemuanKbm
+                ? $j->status_pertemuan
+                : StatusPertemuanKbm::tryFrom((string) $j->status_pertemuan);
+
+            $km = $j->kelasMataPelajaran;
+            $canEditRow = $canFillJurnal && $km !== null && $this->workspace->canEditKelasMapel($user, $km);
+
+            return [
+                'id' => $j->id,
+                'tanggal' => $j->tanggal->format('Y-m-d'),
+                'tanggal_label' => Carbon::parse($j->tanggal)->translatedFormat('d M Y'),
+                'pertemuan_ke' => $j->pertemuan_ke,
+                'jam_ke_mulai' => $j->jam_ke_mulai,
+                'jam_ke_selesai' => $j->jam_ke_selesai,
+                'jumlah_jp' => $j->jumlah_jp,
+                'kelas_id' => $j->kelas_id,
+                'kelas_nama' => $j->kelas?->nama_kelas ?? '-',
+                'kelas_mata_pelajaran_id' => $j->kelas_mata_pelajaran_id,
+                'mapel_nama' => $km?->mataPelajaran?->nama ?? '-',
+                'guru_nama' => $j->guru?->nama_lengkap ?? '-',
+                'status_pertemuan' => $statusEnum?->value ?? (string) $j->status_pertemuan,
+                'status_label' => $statusEnum?->label() ?? (string) $j->status_pertemuan,
+                'materi_diajarkan' => $j->materi_diajarkan,
+                'rencana_pertemuan_berikutnya' => $j->rencana_pertemuan_berikutnya,
+                'total_santri_aktif' => $j->total_santri_aktif,
+                'jumlah_hadir' => $j->jumlah_hadir,
+                'jumlah_tidak_hadir' => $j->jumlah_tidak_hadir,
+                'jumlah_terlambat' => $j->jumlah_terlambat,
+                'can_edit' => $canEditRow,
+                'ketidakhadiran_list' => $j->ketidakhadirans->map(fn ($kh) => [
+                    'santri_id' => $kh->santri_id,
+                    'nama_lengkap' => $kh->santri?->nama_lengkap ?? '-',
+                    'status' => $kh->status instanceof StatusAbsensiKbm ? $kh->status->value : (string) $kh->status,
+                    'status_label' => $kh->status instanceof StatusAbsensiKbm ? $kh->status->label() : (string) $kh->status,
+                ])->values()->all(),
+            ];
+        });
+
+        return Inertia::render('Kbm/RiwayatJurnal/Index', [
+            ...$this->workspace->serializePeriodProps($period['semesters'], $semester, $period['activeSemester']),
+            'kelasOptions' => $kelasList->map(fn (Kelas $k) => [
+                'id' => $k->id,
+                'nama_kelas' => $k->nama_kelas,
+                'jenis_kelamin' => $k->jenis_kelamin ?? 'L',
+            ])->values(),
+            'activeKelasId' => $activeKelas?->id ?? 'all',
+            'mapelOptions' => $kelasMapels->map(fn (KelasMataPelajaran $km) => [
+                'id' => $km->id,
+                'nama' => $km->mataPelajaran?->nama ?? '-',
+                'kelas_nama' => $km->kelas?->nama_kelas ?? '-',
+                'label' => $activeKelas
+                    ? ($km->mataPelajaran?->nama ?? '-')
+                    : (($km->mataPelajaran?->nama ?? '-').' · '.($km->kelas?->nama_kelas ?? '-')),
+            ])->values(),
+            'activeKmId' => $activeKm?->id ?? 'all',
+            'mode' => $mode,
+            'bulan' => $bulan,
+            'tahun' => $tahun,
+            'bulanOptions' => $bulanOptions,
+            'search' => $search,
+            'jurnals' => $jurnals,
+            'canFillJurnal' => $canFillJurnal,
+        ]);
     }
 
     /**

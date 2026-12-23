@@ -20,13 +20,23 @@ export const NAV_GROUPS = [
         ],
     },
     {
-        id: 'akademik-rapor',
-        label: 'Akademik & E-Rapor',
+        id: 'kbm-aktivitas',
+        label: 'Jurnal & Absensi KBM',
         badge: 'Aktif',
         roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'],
         items: [
-            { id: 'kbm-jurnal', label: 'Jurnal & Absensi KBM', href: '/kbm/jurnal', icon: 'note', permissions: ['kbm.jurnal'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
-            { id: 'kbm-rekap', label: 'Rekap Absensi KBM', href: '/kbm/rekap', icon: 'check', permissions: ['kbm.rekap'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'kbm-jurnal', label: 'Isi Jurnal & Absensi', href: '/kbm/jurnal', icon: 'note', permissions: ['kbm.jurnal'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'kbm-riwayat-jurnal', label: 'Riwayat Jurnal', href: '/kbm/riwayat-jurnal', icon: 'book', permissions: ['kbm.jurnal', 'kbm.rekap.pengampu', 'kbm.rekap.wali', 'kbm.rekap.admin'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'kbm-rekap-pengampu', label: 'Rekap Absensi Pengampu', href: '/kbm/rekap/pengampu', icon: 'check', permissions: ['kbm.rekap.pengampu'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
+            { id: 'kbm-rekap-wali', label: 'Rekap Absensi Wali', href: '/kbm/rekap/wali', icon: 'check', permissions: ['kbm.rekap.wali'], roles: ['super_admin', 'wali_kelas'] },
+            { id: 'kbm-rekap-admin', label: 'Rekap Absensi Semua', href: '/kbm/rekap/admin', icon: 'check', permissions: ['kbm.rekap.admin'], roles: ['super_admin', 'mudir'] },
+        ],
+    },
+    {
+        id: 'akademik-rapor',
+        label: 'Penilaian & E-Rapor',
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'],
+        items: [
             { id: 'leger-nilai', label: 'Leger Nilai Akademik', href: '/rapor/nilai', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'leger-minat', label: 'Minat & Ekskul', href: '/rapor/minat', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
@@ -288,31 +298,32 @@ export default function ZenithShell({
     const dropdownRef = useRef(null);
 
     const userRole = user?.role ?? 'super_admin';
+    const userRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [userRole];
     const userPermissions = Array.isArray(user?.permissions) ? user.permissions : null;
     const userInitials = getInitials(user?.nama_lengkap ?? 'Tata Usaha');
 
     const canSeeItem = (item) => {
-        if (Array.isArray(item.rolesOnly) && !item.rolesOnly.includes(userRole)) {
+        if (Array.isArray(item.rolesOnly) && !item.rolesOnly.some((r) => userRoles.includes(r))) {
             return false;
         }
-        if (Array.isArray(item.hiddenForRoles) && item.hiddenForRoles.includes(userRole)) {
+        if (Array.isArray(item.hiddenForRoles) && userRoles.every((r) => item.hiddenForRoles.includes(r))) {
             return false;
         }
         if (
             userPermissions
             && Array.isArray(item.hiddenWithPermissions)
-            && !['pengampu_tahfidz'].includes(userRole)
+            && !userRoles.includes('pengampu_tahfidz')
             && item.hiddenWithPermissions.some((perm) => userPermissions.includes(perm))
         ) {
             return false;
         }
-        if (userRole === 'super_admin') {
+        if (userRoles.includes('super_admin')) {
             return true;
         }
         if (userPermissions) {
             return Array.isArray(item.permissions) && item.permissions.some((perm) => userPermissions.includes(perm));
         }
-        return item.roles.includes(userRole);
+        return item.roles.some((r) => userRoles.includes(r));
     };
 
     const visibleGroups = NAV_GROUPS.map((group) => ({
@@ -597,8 +608,8 @@ export default function ZenithShell({
                 </div>
 
                 <div className="flex items-center gap-2 sm:gap-3">
-                    <div className="hidden items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1 text-xs font-medium text-emerald-800 sm:flex dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-emerald-800 sm:px-2.5 sm:py-1 sm:text-xs dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
                         <span>{periodeLabel}</span>
                     </div>
 

@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Jabatan;
 use App\Models\Role;
 use App\Models\Semester;
+use App\Models\User;
 use App\Support\PermissionCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,22 +37,40 @@ class AccessControlController extends Controller
                 'users_count' => $j->users_count,
             ]);
 
+        $primaryUserIdsByRoleKode = User::query()
+            ->select(['id', 'role'])
+            ->get()
+            ->groupBy('role')
+            ->map(fn ($group) => $group->pluck('id')->all());
+
+        $pivotUserIdsByRoleId = DB::table('role_user')
+            ->select(['role_id', 'user_id'])
+            ->get()
+            ->groupBy('role_id')
+            ->map(fn ($group) => $group->pluck('user_id')->all());
+
         $roles = Role::query()
-            ->withCount('users')
             ->orderBy('urutan')
             ->orderBy('nama')
             ->get()
-            ->map(fn (Role $r) => [
-                'id' => $r->id,
-                'kode' => $r->kode,
-                'nama' => $r->nama,
-                'deskripsi' => $r->deskripsi,
-                'permissions' => $r->kode === 'super_admin' ? PermissionCatalog::allKeys() : array_values($r->permissions ?? []),
-                'is_system' => $r->is_system,
-                'is_active' => $r->is_active,
-                'urutan' => $r->urutan,
-                'users_count' => $r->users_count,
-            ]);
+            ->map(function (Role $r) use ($primaryUserIdsByRoleKode, $pivotUserIdsByRoleId) {
+                $userIds = array_unique([
+                    ...($primaryUserIdsByRoleKode->get($r->kode, [])),
+                    ...($pivotUserIdsByRoleId->get($r->id, [])),
+                ]);
+
+                return [
+                    'id' => $r->id,
+                    'kode' => $r->kode,
+                    'nama' => $r->nama,
+                    'deskripsi' => $r->deskripsi,
+                    'permissions' => $r->kode === 'super_admin' ? PermissionCatalog::allKeys() : array_values($r->permissions ?? []),
+                    'is_system' => $r->is_system,
+                    'is_active' => $r->is_active,
+                    'urutan' => $r->urutan,
+                    'users_count' => count($userIds),
+                ];
+            });
 
         return Inertia::render('Master/AccessControl/Index', [
             'jabatans' => $jabatans,
@@ -200,7 +220,7 @@ class AccessControlController extends Controller
             return back()->with('error', "Peran bawaan {$role->nama} tidak dapat dihapus.");
         }
 
-        if ($role->users()->exists()) {
+        if ($role->users()->exists() || $role->assignedUsers()->exists()) {
             return back()->with('error', "Peran {$role->nama} tidak dapat dihapus karena masih digunakan oleh pengguna.");
         }
 

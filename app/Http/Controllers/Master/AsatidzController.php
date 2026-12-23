@@ -9,6 +9,7 @@ use App\Models\Jabatan;
 use App\Models\Role;
 use App\Models\Semester;
 use App\Models\User;
+use App\Support\PermissionCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -29,6 +30,7 @@ class AsatidzController extends Controller
             : 15;
 
         $query = User::query()
+            ->with(['assignedRoles:id,kode,nama'])
             ->withCount(['kelasWali', 'kelasMataPelajarans']);
 
         if ($search !== '') {
@@ -40,7 +42,10 @@ class AsatidzController extends Controller
         }
 
         if ($roleFilter !== null && $roleFilter !== '' && $roleFilter !== 'all') {
-            $query->where('role', $roleFilter);
+            $query->where(function ($q) use ($roleFilter): void {
+                $q->where('role', $roleFilter)
+                    ->orWhereHas('assignedRoles', fn ($rq) => $rq->where('kode', $roleFilter));
+            });
         }
 
         if ($statusFilter === 'active') {
@@ -66,6 +71,8 @@ class AsatidzController extends Controller
                 'no_hp' => $u->no_hp,
                 'jabatan' => $u->jabatan,
                 'role' => $u->role,
+                'roles' => $u->roleCodes(),
+                'role_labels' => $u->roleLabels(),
                 'is_pengajar' => $u->is_pengajar,
                 'is_active' => $u->is_active,
                 'has_password' => $u->password !== null,
@@ -74,7 +81,7 @@ class AsatidzController extends Controller
             ]);
 
         $jabatans = Jabatan::query()->orderBy('urutan')->orderBy('nama')->get(['kode', 'nama', 'is_active']);
-        $roles = Role::query()->orderBy('urutan')->orderBy('nama')->get(['kode', 'nama', 'is_active']);
+        $roles = Role::query()->orderBy('urutan')->orderBy('nama')->get(['kode', 'nama', 'deskripsi', 'is_active']);
 
         $canManage = (bool) $request->user()?->hasPermission('asatidz.manage');
 
@@ -94,6 +101,7 @@ class AsatidzController extends Controller
             'roleOptions' => $roles->map(fn (Role $r) => [
                 'kode' => $r->kode,
                 'nama' => $r->nama,
+                'deskripsi' => $r->deskripsi,
                 'is_active' => $r->is_active,
             ])->values(),
             'canManage' => $canManage,
@@ -129,18 +137,26 @@ class AsatidzController extends Controller
         $rawPassword = $this->nullIfEmpty($validated['password'] ?? null);
 
         $niy = $this->nullIfEmpty($validated['niy'] ?? null);
+        $roleKodes = array_values(array_unique(array_map('strval', $validated['roles'] ?? [$validated['role']])));
+        $primaryRole = $validated['primary_role'] ?? $validated['role'] ?? $roleKodes[0];
+        if (! in_array($primaryRole, $roleKodes, true)) {
+            $primaryRole = $roleKodes[0];
+        }
+        $jabatan = $this->nullIfEmpty($validated['jabatan'] ?? null) ?? PermissionCatalog::roleToJabatanCode($primaryRole);
 
-        User::query()->create([
+        $user = User::query()->create([
             'nama_lengkap' => trim($validated['nama_lengkap']),
             'niy' => $niy ? strtoupper($niy) : null,
             'no_hp' => $this->nullIfEmpty($validated['no_hp'] ?? null),
-            'jabatan' => $validated['jabatan'],
-            'role' => $validated['role'],
+            'jabatan' => $jabatan,
+            'role' => $primaryRole,
             'is_pengajar' => (bool) ($validated['is_pengajar'] ?? true),
             'is_active' => (bool) ($validated['is_active'] ?? true),
             'username' => $username ? strtolower($username) : null,
             'password' => $username && $rawPassword ? Hash::make($rawPassword) : null,
         ]);
+
+        $user->syncRoles($roleKodes, $primaryRole);
 
         return back()->with('success', 'Data pengguna / asatidz berhasil ditambahkan.');
     }
@@ -150,12 +166,18 @@ class AsatidzController extends Controller
         $validated = $request->validated();
         $actingUser = $request->user();
 
+        $roleKodes = array_values(array_unique(array_map('strval', $validated['roles'] ?? [$validated['role']])));
+        $primaryRole = $validated['primary_role'] ?? $validated['role'] ?? $roleKodes[0];
+        if (! in_array($primaryRole, $roleKodes, true)) {
+            $primaryRole = $roleKodes[0];
+        }
+
         if ($actingUser && $actingUser->id === $asatidz->id) {
             if (array_key_exists('is_active', $validated) && ! $validated['is_active']) {
                 return back()->withErrors(['is_active' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
             }
-            if ($actingUser->role === 'super_admin' && $validated['role'] !== 'super_admin') {
-                return back()->withErrors(['role' => 'Anda tidak dapat menurunkan peran super_admin milik sendiri.']);
+            if ($actingUser->isSuperAdmin() && ! in_array('super_admin', $roleKodes, true)) {
+                return back()->withErrors(['roles' => 'Anda tidak dapat menurunkan peran super_admin milik sendiri.']);
             }
         }
 
@@ -169,13 +191,14 @@ class AsatidzController extends Controller
         }
 
         $niy = $this->nullIfEmpty($validated['niy'] ?? null);
+        $jabatan = $this->nullIfEmpty($validated['jabatan'] ?? null) ?? PermissionCatalog::roleToJabatanCode($primaryRole);
 
         $payload = [
             'nama_lengkap' => trim($validated['nama_lengkap']),
             'niy' => $niy ? strtoupper($niy) : null,
             'no_hp' => $this->nullIfEmpty($validated['no_hp'] ?? null),
-            'jabatan' => $validated['jabatan'],
-            'role' => $validated['role'],
+            'jabatan' => $jabatan,
+            'role' => $primaryRole,
             'is_pengajar' => (bool) ($validated['is_pengajar'] ?? $asatidz->is_pengajar),
             'is_active' => (bool) ($validated['is_active'] ?? $asatidz->is_active),
             'username' => $username ? strtolower($username) : null,
@@ -188,6 +211,7 @@ class AsatidzController extends Controller
         }
 
         $asatidz->update($payload);
+        $asatidz->syncRoles($roleKodes, $primaryRole);
 
         return back()->with('success', 'Data pengguna / asatidz berhasil diperbarui.');
     }
@@ -196,7 +220,7 @@ class AsatidzController extends Controller
     {
         $actingUser = $request->user();
 
-        if ($asatidz->role === 'super_admin' && $actingUser?->role !== 'super_admin') {
+        if ($asatidz->isSuperAdmin() && ! $actingUser?->isSuperAdmin()) {
             abort(403, 'Hanya Super Admin yang berhak mengubah status akun Super Admin.');
         }
 

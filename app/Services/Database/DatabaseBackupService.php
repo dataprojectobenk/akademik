@@ -30,6 +30,7 @@ class DatabaseBackupService
         'jabatans',
         'roles',
         'users',
+        'role_user',
         'pengaturan_lembagas',
         'tahun_ajarans',
         'semesters',
@@ -488,6 +489,7 @@ class DatabaseBackupService
                 if ($char === "\n") {
                     $inLineComment = false;
                 }
+
                 continue;
             }
 
@@ -496,6 +498,7 @@ class DatabaseBackupService
                     $inBlockComment = false;
                     $i++;
                 }
+
                 continue;
             }
 
@@ -503,15 +506,18 @@ class DatabaseBackupService
                 if ($char === '-' && $next === '-') {
                     $inLineComment = true;
                     $i++;
+
                     continue;
                 }
                 if ($char === '#') {
                     $inLineComment = true;
+
                     continue;
                 }
                 if ($char === '/' && $next === '*' && ($i + 2 >= $len || $sql[$i + 2] !== '!')) {
                     $inBlockComment = true;
                     $i++;
+
                     continue;
                 }
                 if ($char === ';') {
@@ -520,6 +526,7 @@ class DatabaseBackupService
                         $statements[] = $trimmed;
                     }
                     $current = '';
+
                     continue;
                 }
             }
@@ -528,6 +535,7 @@ class DatabaseBackupService
                 if ($inSingleQuote && $next === "'") {
                     $current .= "''";
                     $i++;
+
                     continue;
                 }
                 if (! $this->isEscapedByBackslash($sql, $i)) {

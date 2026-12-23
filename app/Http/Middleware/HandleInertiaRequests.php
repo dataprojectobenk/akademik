@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
                     'jabatan_label' => $jabatanLabel,
                     'role' => $user->role,
                     'role_label' => $roleLabel,
+                    'roles' => $user->roleCodes(),
+                    'role_labels' => $user->roleLabels(),
                     'permissions' => $user->resolvedPermissions(),
                 ] : null,
             ],

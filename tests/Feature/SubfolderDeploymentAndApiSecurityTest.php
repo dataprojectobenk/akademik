@@ -35,6 +35,11 @@ class SubfolderDeploymentAndApiSecurityTest extends TestCase
         $proxyRequest->headers->set('X-Forwarded-Prefix', '/akademik/');
         $this->assertSame('/akademik', EnvironmentPathResolver::resolveBasePath($proxyRequest));
 
+        $devToolsScriptRequest = Request::create('/.well-known/appspecific/com.chrome.devtools.json', 'GET', [], [], [], [
+            'SCRIPT_NAME' => '/.well-known/appspecific/com.chrome.devtools.json',
+        ]);
+        $this->assertSame('', EnvironmentPathResolver::resolveBasePath($devToolsScriptRequest));
+
         config(['app.subpath' => '/akademik']);
         $this->assertSame('/akademik', EnvironmentPathResolver::resolveBasePath($localRequest));
     }
@@ -75,6 +80,21 @@ class SubfolderDeploymentAndApiSecurityTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'ok')
             ->assertJsonPath('base_path', '/akademik');
+
+        // Endpoint Portal Wali pada subpath /akademik menerima canonical HMAC path /api/v1/...
+        config([
+            'services.portal_wali.api_key' => 'subpath-test-key',
+            'services.portal_wali.api_secret' => 'subpath-test-secret',
+        ]);
+        $ts = (string) time();
+        $sig = hash_hmac('sha256', "{$ts}.GET./api/v1/portal-wali/santri/999999/semesters", 'subpath-test-secret');
+
+        $this->withHeaders([
+            'X-API-KEY' => 'subpath-test-key',
+            'X-TIMESTAMP' => $ts,
+            'X-SIGNATURE' => $sig,
+        ])->getJson('https://pesantren.mafatih.or.id/akademik/api/v1/portal-wali/santri/999999/semesters')
+            ->assertNotFound();
     }
 
     public function test_api_token_expires_in_one_day_and_unused_tokens_are_pruned(): void

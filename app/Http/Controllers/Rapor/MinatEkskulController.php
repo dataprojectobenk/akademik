@@ -34,8 +34,8 @@ class MinatEkskulController extends Controller
             ? ($kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first())
             : $kelasList->first();
 
-        $isSuperAdmin = $user->role === 'super_admin';
-        $isMudir = $user->role === 'mudir';
+        $isSuperAdmin = $user->isSuperAdmin();
+        $isMudir = $user->hasRole('mudir');
         $isWaliOfActiveKelas = $activeKelas !== null && (int) $activeKelas->wali_kelas_id === (int) $user->id;
         $canViewAllEkskul = $isSuperAdmin || $isMudir || $isWaliOfActiveKelas;
 
@@ -203,7 +203,7 @@ class MinatEkskulController extends Controller
         ]);
 
         $ekskul = Ekstrakurikuler::query()->findOrFail($validated['ekstrakurikuler_id']);
-        $isAllowed = $user->role === 'super_admin'
+        $isAllowed = $user->isSuperAdmin()
             || (int) $kelas->wali_kelas_id === (int) $user->id
             || ($ekskul->pembina_id !== null && (int) $ekskul->pembina_id === (int) $user->id);
 
@@ -278,7 +278,7 @@ class MinatEkskulController extends Controller
             return back()->with('error', 'Semester sudah dikunci.');
         }
 
-        $allowed = $user->role === 'super_admin'
+        $allowed = $user->isSuperAdmin()
             || (int) $kelas->wali_kelas_id === (int) $user->id
             || (int) $km->guru_pengampu_id === (int) $user->id;
 

@@ -4,20 +4,38 @@ import { useState } from 'react';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
+const SCOPE_META = {
+    pengampu: {
+        title: 'Rekap Absensi Pengampu Mapel',
+        navId: 'kbm-rekap-pengampu',
+        routePath: '/kbm/rekap/pengampu',
+    },
+    wali: {
+        title: 'Rekap Absensi Wali Kelas',
+        navId: 'kbm-rekap-wali',
+        routePath: '/kbm/rekap/wali',
+    },
+    admin: {
+        title: 'Rekap Absensi Semua Santri',
+        navId: 'kbm-rekap-admin',
+        routePath: '/kbm/rekap/admin',
+    },
+};
+
 export default function KbmRekapIndex({
-    semesters = [],
     selectedSemester = null,
     periodeAktif = null,
+    rekapScope = 'pengampu',
     kelasOptions = [],
     activeKelasId = null,
+    activeKelasLabel = null,
     mapelOptions = [],
-    activeKmId = 'all',
+    activeKmId = '',
     mode = 'bulanan',
     bulan = 1,
     tahun = 2026,
     bulanOptions = [],
     santriRows = [],
-    jurnalRows = [],
     stats = {
         total_pertemuan: 0,
         total_jp: 0,
@@ -27,32 +45,43 @@ export default function KbmRekapIndex({
     },
     aturan = { jp_per_hari: 6, ambang_jp_tidak_masuk: 4, terlambat_dihitung_hadir: true },
     canSyncRaport = false,
+    canFillJurnal = false,
     isPengampuView = false,
 }) {
     const { auth } = usePage().props;
     const user = auth?.user;
 
-    const [activeTab, setActiveTab] = useState('absensi');
     const [syncing, setSyncing] = useState(false);
 
+    const meta = SCOPE_META[rekapScope] ?? SCOPE_META.pengampu;
+
     const navigateFilter = (overrides = {}) => {
-        router.get(
-            appUrl('/kbm/rekap'),
-            {
-                semester_id: overrides.semester_id ?? selectedSemester?.id ?? '',
-                kelas_id: overrides.kelas_id !== undefined ? overrides.kelas_id : (activeKelasId ?? ''),
-                kelas_mata_pelajaran_id:
-                    overrides.kelas_mata_pelajaran_id !== undefined ? overrides.kelas_mata_pelajaran_id : activeKmId,
-                mode: overrides.mode ?? mode,
-                bulan: overrides.bulan ?? bulan,
-                tahun: overrides.tahun ?? tahun,
-            },
-            { preserveState: false, replace: true },
-        );
+        const params = {
+            mode: overrides.mode ?? mode,
+            bulan: overrides.bulan ?? bulan,
+            tahun: overrides.tahun ?? tahun,
+        };
+
+        const nextKelas = overrides.kelas_id !== undefined ? overrides.kelas_id : (activeKelasId ?? '');
+        if (nextKelas !== '' && nextKelas !== null) {
+            params.kelas_id = nextKelas;
+        }
+
+        if (rekapScope === 'pengampu') {
+            const nextKm = overrides.kelas_mata_pelajaran_id !== undefined ? overrides.kelas_mata_pelajaran_id : activeKmId;
+            if (nextKm !== '' && nextKm !== null) {
+                params.kelas_mata_pelajaran_id = nextKm;
+            }
+        }
+
+        router.get(appUrl(meta.routePath), params, {
+            preserveState: false,
+            replace: true,
+        });
     };
 
     const handleSyncRaport = () => {
-        if (!activeKelasId || !selectedSemester?.id || !canSyncRaport) return;
+        if (!activeKelasId || activeKelasId === 'all' || !selectedSemester?.id || !canSyncRaport) return;
         setSyncing(true);
         router.post(
             appUrl(`/kbm/rekap/${activeKelasId}/sync-raport`),
@@ -62,49 +91,84 @@ export default function KbmRekapIndex({
     };
 
     const exportHref = appUrl(
-        `/kbm/rekap/export?semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelasId ?? ''}&kelas_mata_pelajaran_id=${activeKmId}&mode=${mode}&bulan=${bulan}&tahun=${tahun}`,
+        `/kbm/rekap/export?scope=${rekapScope}&semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelasId ?? ''}&kelas_mata_pelajaran_id=${activeKmId ?? ''}&mode=${mode}&bulan=${bulan}&tahun=${tahun}`,
     );
 
-    const filterGridCols = mode === 'bulanan' ? 'grid-cols-2 md:grid-cols-5' : 'grid-cols-2 md:grid-cols-4';
+    const showWaliKelasDropdown = rekapScope === 'wali' && kelasOptions.length > 1;
+    const isAdminAllClasses = rekapScope === 'admin' && activeKelasId === 'all';
+
+    // Hitung jumlah kolom filter untuk layout responsif yang rapi
+    const getFilterGridClass = () => {
+        if (rekapScope === 'pengampu') {
+            return mode === 'bulanan' ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-2 md:grid-cols-3';
+        }
+        if (rekapScope === 'wali') {
+            if (showWaliKelasDropdown) {
+                return mode === 'bulanan' ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2';
+            }
+            return mode === 'bulanan' ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2';
+        }
+        return mode === 'bulanan' ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2';
+    };
 
     return (
         <>
-            <Head title="Rekap Absensi & Jurnal KBM" />
+            <Head title={meta.title} />
 
             <ZenithShell
-                activeNav="kbm-rekap"
+                activeNav={meta.navId}
                 user={user}
                 periodeLabel={
                     periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum Ada Periode'
                 }
             >
                 <div className="mx-auto max-w-7xl space-y-2.5">
-                    {/* Compact Header + Single-Line Actions */}
+                    {/* Compact Header + Actions */}
                     <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div className="min-w-0">
                             <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
-                                Rekap Absensi &amp; Jurnal KBM
+                                {meta.title}
                             </h1>
-                            <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                                {isPengampuView ? (
+                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-gray-400">
+                                {rekapScope === 'pengampu' && (
                                     <>Rekap ketidakhadiran santri <strong>per pertemuan</strong> pada mata pelajaran yang Anda ampu.</>
-                                ) : (
+                                )}
+                                {rekapScope === 'wali' && (
                                     <>
-                                        Standar <strong>{aturan.jp_per_hari} JP/hari</strong> · absen{' '}
-                                        <strong>&ge; {aturan.ambang_jp_tidak_masuk} JP</strong> = 1 hari tidak masuk di raport.
+                                        Rekap rombel binaan <strong>{activeKelasLabel ?? '-'}</strong> · standar{' '}
+                                        <strong>{aturan.jp_per_hari} JP/hari</strong>, absen{' '}
+                                        <strong>&ge; {aturan.ambang_jp_tidak_masuk} JP</strong> = 1 hari raport.
+                                    </>
+                                )}
+                                {rekapScope === 'admin' && (
+                                    <>
+                                        Rekap kehadiran seluruh santri · standar <strong>{aturan.jp_per_hari} JP/hari</strong>, absen{' '}
+                                        <strong>&ge; {aturan.ambang_jp_tidak_masuk} JP</strong> = 1 hari raport.
                                     </>
                                 )}
                             </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
+                            {canFillJurnal && rekapScope === 'pengampu' && (
+                                <Link
+                                    href={appUrl(
+                                        `/kbm/jurnal?kelas_id=${activeKelasId && activeKelasId !== 'all' ? activeKelasId : ''}${activeKmId ? `&kelas_mata_pelajaran_id=${activeKmId}` : ''}`,
+                                    )}
+                                    className="inline-flex h-8 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-2.5 text-[11px] font-semibold whitespace-nowrap text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                >
+                                    + Isi Jurnal
+                                </Link>
+                            )}
                             <Link
-                                href={appUrl(`/kbm/jurnal?semester_id=${selectedSemester?.id ?? ''}&kelas_id=${activeKelasId ?? ''}${isPengampuView && activeKmId !== 'all' ? `&kelas_mata_pelajaran_id=${activeKmId}` : ''}`)}
-                                className="inline-flex h-8 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-2.5 text-[11px] font-semibold whitespace-nowrap text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                href={appUrl(
+                                    `/kbm/riwayat-jurnal?mode=${mode}&bulan=${bulan}&tahun=${tahun}${activeKelasId ? `&kelas_id=${activeKelasId}` : ''}${rekapScope === 'pengampu' && activeKmId ? `&kelas_mata_pelajaran_id=${activeKmId}` : ''}`,
+                                )}
+                                className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                             >
-                                + Isi Jurnal
+                                Riwayat Jurnal
                             </Link>
-                            {activeKelasId && (
+                            {selectedSemester && (activeKelasId || santriRows.length > 0) && (
                                 <a
                                     href={exportHref}
                                     className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
@@ -112,7 +176,7 @@ export default function KbmRekapIndex({
                                     Ekspor Excel
                                 </a>
                             )}
-                            {!isPengampuView && canSyncRaport && (
+                            {!isPengampuView && canSyncRaport && activeKelasId && activeKelasId !== 'all' && (
                                 <button
                                     type="button"
                                     disabled={syncing}
@@ -125,27 +189,53 @@ export default function KbmRekapIndex({
                         </div>
                     </div>
 
-                    {/* Compact Filter Strip (2 cols mobile, 1 row HD) */}
+                    {/* Role-Specific Filter Strip (Semester otomatis aktif saat ini) */}
                     <section className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div className={`grid gap-2 ${filterGridCols}`}>
-                            <div>
-                                <label htmlFor="kr-sem" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                    Semester
-                                </label>
-                                <select
-                                    id="kr-sem"
-                                    value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                                    onChange={(e) => navigateFilter({ semester_id: e.target.value, kelas_id: '', kelas_mata_pelajaran_id: 'all' })}
-                                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {semesters.map((s) => (
-                                        <option key={s.id} value={String(s.id)}>
-                                            {s.tahun_ajaran} · {s.nama} {s.is_active ? '(Aktif)' : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        <div className={`grid gap-2 ${getFilterGridClass()}`}>
+                            {/* Admin: Kelas Filter ("Semua Kelas" + per kelas) */}
+                            {rekapScope === 'admin' && (
+                                <div>
+                                    <label htmlFor="kr-kelas-admin" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                                        Kelas / Rombel
+                                    </label>
+                                    <select
+                                        id="kr-kelas-admin"
+                                        value={activeKelasId ? String(activeKelasId) : 'all'}
+                                        onChange={(e) => navigateFilter({ kelas_id: e.target.value })}
+                                        className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    >
+                                        <option value="all">Semua Kelas</option>
+                                        {kelasOptions.map((k) => (
+                                            <option key={k.id} value={String(k.id)}>
+                                                {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Pi' : 'Pa'})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
 
+                            {/* Wali Kelas: tampilkan dropdown Rombel HANYA jika mengampu > 1 kelas */}
+                            {showWaliKelasDropdown && (
+                                <div>
+                                    <label htmlFor="kr-kelas-wali" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                                        Kelas Binaan
+                                    </label>
+                                    <select
+                                        id="kr-kelas-wali"
+                                        value={activeKelasId ? String(activeKelasId) : ''}
+                                        onChange={(e) => navigateFilter({ kelas_id: e.target.value })}
+                                        className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    >
+                                        {kelasOptions.map((k) => (
+                                            <option key={k.id} value={String(k.id)}>
+                                                {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Pi' : 'Pa'})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Periode (Bulanan / Satu Semester) untuk semua peran */}
                             <div>
                                 <label htmlFor="kr-mode" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
                                     Periode
@@ -162,7 +252,7 @@ export default function KbmRekapIndex({
                             </div>
 
                             {mode === 'bulanan' && (
-                                <div className="col-span-2 md:col-span-1">
+                                <div>
                                     <label htmlFor="kr-bulan" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
                                         Bulan
                                     </label>
@@ -184,94 +274,83 @@ export default function KbmRekapIndex({
                                 </div>
                             )}
 
-                            <div>
-                                <label htmlFor="kr-kelas" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                    Rombel
-                                </label>
-                                <select
-                                    id="kr-kelas"
-                                    value={activeKelasId ? String(activeKelasId) : ''}
-                                    onChange={(e) => navigateFilter({ kelas_id: e.target.value, kelas_mata_pelajaran_id: isPengampuView ? '' : 'all' })}
-                                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {kelasOptions.map((k) => (
-                                        <option key={k.id} value={String(k.id)}>
-                                            {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Pi' : 'Pa'})
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                            {/* Pengampu Mapel: Rombel + Mapel yang diampu saja */}
+                            {rekapScope === 'pengampu' && (
+                                <>
+                                    <div>
+                                        <label htmlFor="kr-kelas-pengampu" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                                            Rombel
+                                        </label>
+                                        <select
+                                            id="kr-kelas-pengampu"
+                                            value={activeKelasId ? String(activeKelasId) : ''}
+                                            onChange={(e) => navigateFilter({ kelas_id: e.target.value, kelas_mata_pelajaran_id: '' })}
+                                            className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                        >
+                                            {kelasOptions.length === 0 ? (
+                                                <option value="">Tidak ada rombel</option>
+                                            ) : (
+                                                kelasOptions.map((k) => (
+                                                    <option key={k.id} value={String(k.id)}>
+                                                        {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Pi' : 'Pa'})
+                                                    </option>
+                                                ))
+                                            )}
+                                        </select>
+                                    </div>
 
-                            <div>
-                                <label htmlFor="kr-mapel" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                    {isPengampuView ? 'Mapel Ampu' : 'Mapel'}
-                                </label>
-                                <select
-                                    id="kr-mapel"
-                                    value={String(activeKmId)}
-                                    onChange={(e) => navigateFilter({ kelas_mata_pelajaran_id: e.target.value })}
-                                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {!isPengampuView && <option value="all">Semua Mapel</option>}
-                                    {mapelOptions.length === 0 && isPengampuView ? (
-                                        <option value="">Tidak ada mapel ampu</option>
-                                    ) : (
-                                        mapelOptions.map((m) => (
-                                            <option key={m.id} value={String(m.id)}>
-                                                {m.nama}
-                                            </option>
-                                        ))
-                                    )}
-                                </select>
-                            </div>
+                                    <div>
+                                        <label htmlFor="kr-mapel" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
+                                            Mapel
+                                        </label>
+                                        <select
+                                            id="kr-mapel"
+                                            value={String(activeKmId)}
+                                            onChange={(e) => navigateFilter({ kelas_mata_pelajaran_id: e.target.value })}
+                                            className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                        >
+                                            {mapelOptions.length === 0 ? (
+                                                <option value="">Tidak ada mapel ampu</option>
+                                            ) : (
+                                                mapelOptions.map((m) => (
+                                                    <option key={m.id} value={String(m.id)}>
+                                                        {m.nama}
+                                                    </option>
+                                                ))
+                                            )}
+                                        </select>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </section>
 
-                    {/* Compact Tabs + Inline Stat Pills (No giant KPI boxes) */}
-                    <div className="flex flex-col gap-2 border-b border-slate-200 pb-1.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937]">
-                        <div className="flex flex-wrap gap-1">
-                            {[
-                                { id: 'absensi', label: isPengampuView ? 'Rekap Absensi Mapel' : 'Rekap Kehadiran & Raport' },
-                                { id: 'jurnal', label: `Riwayat Jurnal (${jurnalRows.length})` },
-                            ].map((tab) => (
-                                <button
-                                    key={tab.id}
-                                    type="button"
-                                    onClick={() => setActiveTab(tab.id)}
-                                    className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                        activeTab === tab.id
-                                            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-gray-400 dark:hover:bg-gray-800'
-                                    }`}
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200">
-                                Pertemuan: <strong className="font-mono">{stats.total_pertemuan}</strong>
-                                {!isPengampuView && (
-                                    <>
-                                        {' '}
-                                        <span className="text-slate-400">({stats.total_jp} JP)</span>
-                                    </>
-                                )}
-                            </span>
+                    {/* Inline Stat Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200">
+                            Pertemuan: <strong className="font-mono">{stats.total_pertemuan}</strong>
                             {!isPengampuView && (
-                                <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                                    Kena Ambang: <strong className="font-mono">{stats.santri_absen_raport}</strong>/{stats.total_santri}
-                                </span>
+                                <>
+                                    {' '}
+                                    <span className="text-slate-400">({stats.total_jp} JP)</span>
+                                </>
                             )}
-                        </div>
+                        </span>
+                        {!isPengampuView && (
+                            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+                                Kena Ambang: <strong className="font-mono">{stats.santri_absen_raport}</strong>/{stats.total_santri}
+                            </span>
+                        )}
                     </div>
 
-                    {activeTab === 'absensi' ? (
-                        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
+                    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
                             {santriRows.length === 0 ? (
                                 <div className="p-6 text-center text-xs text-slate-500 dark:text-gray-400">
-                                    Belum ada santri aktif atau data pertemuan pada filter ini.
+                                    {rekapScope === 'wali' && kelasOptions.length === 0
+                                        ? 'Anda belum ditetapkan sebagai Wali Kelas pada semester aktif saat ini.'
+                                        : rekapScope === 'pengampu' && kelasOptions.length === 0
+                                            ? 'Anda belum diplot sebagai pengampu mata pelajaran pada semester aktif saat ini.'
+                                            : 'Belum ada santri aktif atau data pertemuan pada filter ini.'}
                                 </div>
                             ) : (
                                 <>
@@ -294,13 +373,16 @@ export default function KbmRekapIndex({
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
                                                 {santriRows.map((row) => (
-                                                    <tr key={row.santri_id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
+                                                    <tr key={`${row.kelas_id ?? 'k'}-${row.santri_id}`} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                                         <td className="px-2 py-1.5 text-center font-mono text-[11px] text-slate-400">
                                                             {row.no}
                                                         </td>
                                                         <td className="px-2.5 py-1.5">
                                                             <div className="font-semibold text-slate-900 dark:text-white">{row.nama_lengkap}</div>
-                                                            <div className="font-mono text-[10px] text-slate-400">{row.nis}</div>
+                                                            <div className="font-mono text-[10px] text-slate-400">
+                                                                {row.nis}
+                                                                {isAdminAllClasses && row.kelas_nama ? ` · ${row.kelas_nama}` : ''}
+                                                            </div>
                                                         </td>
                                                         <td className="px-1.5 py-1.5 text-center font-mono">
                                                             {isPengampuView ? (
@@ -402,47 +484,6 @@ export default function KbmRekapIndex({
                                 </>
                             )}
                         </section>
-                    ) : (
-                        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1F2937] dark:bg-[#111827]">
-                            {jurnalRows.length === 0 ? (
-                                <div className="p-6 text-center text-xs text-slate-500 dark:text-gray-400">
-                                    Belum ada jurnal pembelajaran pada periode ini.
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-slate-100 dark:divide-gray-800">
-                                    {jurnalRows.map((j) => (
-                                        <div key={j.id} className="space-y-1 p-3 text-xs">
-                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <span className="font-mono font-bold text-slate-900 dark:text-white">{j.tanggal}</span>
-                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-gray-800 dark:text-gray-300">
-                                                        JP {j.jam_ke_mulai}–{j.jam_ke_selesai} ({j.jumlah_jp} JP)
-                                                    </span>
-                                                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                                        {j.mapel_nama} (#{j.pertemuan_ke})
-                                                    </span>
-                                                    <span className="text-[11px] text-slate-500 dark:text-gray-400">
-                                                        · {j.guru_nama}
-                                                    </span>
-                                                </div>
-                                                <span className="font-mono text-[11px] text-slate-600 dark:text-gray-300">
-                                                    Hadir: {j.jumlah_hadir}/{j.total_santri_aktif}
-                                                </span>
-                                            </div>
-                                            <p className="text-[11px] text-slate-800 dark:text-gray-200">
-                                                <strong className="text-slate-900 dark:text-white">Materi:</strong> {j.materi_diajarkan}
-                                            </p>
-                                            {j.rencana_pertemuan_berikutnya && (
-                                                <p className="text-[11px] text-slate-600 dark:text-gray-400">
-                                                    <strong className="text-slate-800 dark:text-gray-200">Rencana:</strong> {j.rencana_pertemuan_berikutnya}
-                                                </p>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </section>
-                    )}
                 </div>
             </ZenithShell>
         </>

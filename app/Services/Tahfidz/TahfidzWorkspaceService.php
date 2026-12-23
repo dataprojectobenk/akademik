@@ -118,7 +118,7 @@ class TahfidzWorkspaceService
             $query->where('is_active', true);
         }
 
-        if (! in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
             $query->where('muhaffizh_id', $user->id);
         }
 
@@ -127,7 +127,7 @@ class TahfidzWorkspaceService
 
     public function canEditHalaqah(User $user, TahfidzHalaqah $halaqah): bool
     {
-        return in_array($user->role, ['super_admin', 'pj_tahfidz'], true)
+        return $user->hasAnyRole(['super_admin', 'pj_tahfidz'])
             || (int) $halaqah->muhaffizh_id === (int) $user->id;
     }
 

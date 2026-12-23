@@ -15,6 +15,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia;
 use OpenSpout\Reader\XLSX\Reader;
 use Tests\TestCase;
 
@@ -411,5 +412,103 @@ class KbmJurnalAndKesehatanTest extends TestCase
         $this->assertContains('Izin (Pertemuan)', $pengampuHeaders);
         $this->assertContains('Alpa (Pertemuan)', $pengampuHeaders);
         $this->assertNotContains('Raport Sakit (Hr)', $pengampuHeaders);
+
+        // 9. Verifikasi pemisahan menu & hak akses /kbm/rekap/pengampu, /kbm/rekap/wali, /kbm/rekap/admin
+        $this->actingAs($ustadz1, 'web')->get('/kbm/rekap/pengampu?mode=semester')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('rekapScope', 'pengampu')
+                ->where('isPengampuView', true)
+            );
+        $this->actingAs($ustadz1, 'web')->get('/kbm/rekap/wali')->assertForbidden();
+        $this->actingAs($ustadz1, 'web')->get('/kbm/rekap/admin')->assertForbidden();
+
+        // Wali tanpa mapel ampu ditolak di /kbm/rekap/pengampu & /kbm/rekap/admin
+        $waliRoleOnly = User::factory()->create(['role' => 'wali_kelas', 'is_active' => true]);
+        $kelas->update(['wali_kelas_id' => $waliRoleOnly->id]);
+        $this->actingAs($waliRoleOnly, 'web')->get('/kbm/rekap/wali?mode=semester')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('rekapScope', 'wali')
+                ->where('isPengampuView', false)
+                ->has('kelasOptions', 1)
+            );
+        $this->actingAs($waliRoleOnly, 'web')->get('/kbm/rekap/pengampu')->assertForbidden();
+        $this->actingAs($waliRoleOnly, 'web')->get('/kbm/rekap/admin')->assertForbidden();
+
+        // Admin membuka /kbm/rekap/admin default ke Semua Kelas ('all') + ekspor Excel menyertakan kolom Kelas
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $rekapAdmin = $this->actingAs($admin, 'web')
+            ->get('/kbm/rekap/admin?mode=semester')
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame('admin', $rekapAdmin['props']['rekapScope']);
+        $this->assertSame('all', $rekapAdmin['props']['activeKelasId']);
+        $this->assertNotEmpty($rekapAdmin['props']['santriRows']);
+        $this->assertArrayHasKey('kelas_nama', $rekapAdmin['props']['santriRows'][0]);
+
+        $exportAdminResp = $this->actingAs($admin, 'web')
+            ->get("/kbm/rekap/export?scope=admin&semester_id={$semester->id}&kelas_id=all&mode=semester")
+            ->assertOk();
+
+        $readerAdmin = new Reader;
+        $readerAdmin->open($exportAdminResp->getFile()->getPathname());
+        $adminHeaders = [];
+        foreach ($readerAdmin->getSheetIterator() as $sheet) {
+            if ($sheet->getName() === 'Rekap Absensi') {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $adminHeaders = $row->toArray();
+                    break;
+                }
+            }
+        }
+        $readerAdmin->close();
+        $this->assertContains('Kelas', $adminHeaders);
+        $this->assertContains('Raport Sakit (Hr)', $adminHeaders);
+
+        // User rangkap peran (Wali Kelas + Ustadz Pengampu) bisa mengakses kedua menu terpisah
+        $rangkapUser = User::factory()->create(['role' => 'wali_kelas', 'is_active' => true]);
+        $rangkapUser->syncRoles(['wali_kelas', 'ustadz'], 'wali_kelas');
+        $km2->update(['guru_pengampu_id' => $rangkapUser->id]);
+        $kelas->update(['wali_kelas_id' => $rangkapUser->id]);
+
+        $this->actingAs($rangkapUser->fresh(), 'web')->get('/kbm/rekap/wali?mode=semester')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('rekapScope', 'wali')->where('isPengampuView', false));
+        $this->actingAs($rangkapUser->fresh(), 'web')->get('/kbm/rekap/pengampu?mode=semester')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('rekapScope', 'pengampu')
+                ->where('isPengampuView', true)
+                ->where('activeKmId', $km2->id)
+            );
+
+        // 10. Verifikasi halaman terpisah Riwayat Jurnal (/kbm/riwayat-jurnal)
+        $riwayatUstadz1 = $this->actingAs($ustadz1, 'web')
+            ->get('/kbm/riwayat-jurnal?mode=semester')
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertSame('Kbm/RiwayatJurnal/Index', $riwayatUstadz1['component']);
+        $ustadz1KmIds = collect($riwayatUstadz1['props']['jurnals']['data'])
+            ->pluck('kelas_mata_pelajaran_id')
+            ->unique()
+            ->all();
+        $this->assertEqualsCanonicalizing([$km1->id, $km3->id], $ustadz1KmIds);
+        $this->assertNotContains($km2->id, $ustadz1KmIds);
+
+        // Pencarian materi pada Riwayat Jurnal
+        $this->actingAs($ustadz1, 'web')
+            ->get('/kbm/riwayat-jurnal?mode=semester&q=Arba')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('jurnals.data', 1)
+                ->where('jurnals.data.0.kelas_mata_pelajaran_id', $km3->id)
+            );
+
+        // Admin melihat seluruh jurnal termasuk km2; user Kesehatan ditolak
+        $riwayatAdmin = $this->actingAs($admin, 'web')
+            ->get('/kbm/riwayat-jurnal?mode=semester')
+            ->assertOk()
+            ->viewData('page');
+        $this->assertContains($km2->id, collect($riwayatAdmin['props']['jurnals']['data'])->pluck('kelas_mata_pelajaran_id')->all());
+        $this->actingAs($kesehatanUser, 'web')->get('/kbm/riwayat-jurnal')->assertForbidden();
     }
 }

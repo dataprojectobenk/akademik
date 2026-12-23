@@ -237,7 +237,7 @@ export default function AccessControlIndex({
                                 </h1>
                             </div>
                             <p className="mt-0.5 hidden text-xs text-slate-500 sm:block dark:text-gray-400">
-                                Kelola daftar jabatan lembaga, peran akses (RBAC), dan hak akses modul secara fleksibel.
+                                Setiap amanah / jabatan membawa paket hak akses modul. Satu pengguna dapat merangkap beberapa amanah sekaligus.
                             </p>
                         </div>
 
@@ -259,7 +259,7 @@ export default function AccessControlIndex({
                                             : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white'
                                     }`}
                                 >
-                                    Peran ({roles.length})
+                                    Amanah &amp; Akses ({roles.length})
                                 </button>
                                 <button
                                     type="button"
@@ -270,7 +270,7 @@ export default function AccessControlIndex({
                                             : 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white'
                                     }`}
                                 >
-                                    Jabatan ({jabatans.length})
+                                    Label Jabatan ({jabatans.length})
                                 </button>
                             </div>
 
@@ -279,7 +279,7 @@ export default function AccessControlIndex({
                                 onClick={activeSection === 'roles' ? openCreateRole : openCreateJabatan}
                                 className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
                             >
-                                {activeSection === 'roles' ? '+ Tambah Peran' : '+ Tambah Jabatan'}
+                                {activeSection === 'roles' ? '+ Tambah Amanah' : '+ Tambah Label'}
                             </button>
                         </div>
                     </div>

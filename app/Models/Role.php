@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
@@ -30,5 +31,12 @@ class Role extends Model
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'role', 'kode');
+    }
+
+    public function assignedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'role_user', 'role_id', 'user_id')
+            ->withPivot('is_primary')
+            ->withTimestamps();
     }
 }

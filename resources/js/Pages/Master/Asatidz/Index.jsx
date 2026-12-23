@@ -11,24 +11,13 @@ import ModalDialog from '../../../Components/ModalDialog';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
-const JABATAN_LABELS = {
-    mudir: "Mudir Ma'had",
-    wali_kelas: 'Wali Kelas',
-    pengajar: 'Asatidz Pengajar',
-    musyrif: 'Musyrif Asrama',
-    staff_tu: 'Staf Tata Usaha',
-    pengampu_tahfidz: 'Pengampu Tahfidz',
-    pj_tahfidz: 'PJ Tahfidz',
-    kesehatan: 'Divisi Kesehatan / UKS',
-};
-
 const ROLE_LABELS = {
     super_admin: 'Super Admin / TU',
     mudir: "Mudir Ma'had",
     wali_kelas: 'Wali Kelas',
     ustadz: 'Ustadz Pengajar',
     musyrif: 'Musyrif Asrama',
-    pengampu_tahfidz: 'Pengampu Tahfidz',
+    pengampu_tahfidz: 'Musyrif Tahfidz',
     pj_tahfidz: 'PJ Tahfidz',
     kesehatan: 'Divisi Kesehatan / UKS',
 };
@@ -37,8 +26,8 @@ const EMPTY_FORM = {
     nama_lengkap: '',
     niy: '',
     no_hp: '',
-    jabatan: 'pengajar',
-    role: 'ustadz',
+    roles: ['ustadz'],
+    primary_role: 'ustadz',
     is_pengajar: true,
     is_active: true,
     username: '',
@@ -49,8 +38,9 @@ const ASATIDZ_FIELD_IDS = {
     nama_lengkap: 'af-nama',
     niy: 'af-niy',
     no_hp: 'af-hp',
-    jabatan: 'af-jabatan',
-    role: 'af-role',
+    roles: 'af-roles',
+    role: 'af-roles',
+    primary_role: 'af-primary-role',
     username: 'af-username',
     password: 'af-password',
 };
@@ -90,7 +80,6 @@ function buildDefaultUsername(fullName, existingUsernames = [], preferredDigits 
 export default function AsatidzIndex({
     asatidzList,
     summary = {},
-    jabatanOptions = [],
     roleOptions = [],
     canManage = false,
     filters = {},
@@ -117,14 +106,6 @@ export default function AsatidzIndex({
 
     const form = useForm(EMPTY_FORM);
 
-    const jabatanLabelMap = useMemo(() => {
-        const map = { ...JABATAN_LABELS };
-        for (const opt of jabatanOptions) {
-            map[opt.kode] = opt.nama;
-        }
-        return map;
-    }, [jabatanOptions]);
-
     const roleLabelMap = useMemo(() => {
         const map = { ...ROLE_LABELS };
         for (const opt of roleOptions) {
@@ -133,22 +114,19 @@ export default function AsatidzIndex({
         return map;
     }, [roleOptions]);
 
-    const selectableJabatans = useMemo(() => {
-        if (jabatanOptions.length === 0) {
-            return Object.entries(JABATAN_LABELS).map(([kode, nama]) => ({ kode, nama, is_active: true }));
-        }
-        return jabatanOptions.filter((opt) => opt.is_active || opt.kode === form.data.jabatan);
-    }, [jabatanOptions, form.data.jabatan]);
-
-    const isSuperAdmin = currentUser?.role === 'super_admin';
+    const currentUserRoles = Array.isArray(currentUser?.roles) && currentUser.roles.length > 0
+        ? currentUser.roles
+        : [currentUser?.role].filter(Boolean);
+    const isSuperAdmin = currentUserRoles.includes('super_admin');
 
     const selectableRoles = useMemo(() => {
+        const selected = Array.isArray(form.data.roles) ? form.data.roles : [];
         const base = roleOptions.length === 0
-            ? Object.entries(ROLE_LABELS).map(([kode, nama]) => ({ kode, nama, is_active: true }))
-            : roleOptions.filter((opt) => opt.is_active || opt.kode === form.data.role);
+            ? Object.entries(ROLE_LABELS).map(([kode, nama]) => ({ kode, nama, deskripsi: '', is_active: true }))
+            : roleOptions.filter((opt) => opt.is_active || selected.includes(opt.kode));
 
         return isSuperAdmin ? base : base.filter((opt) => opt.kode !== 'super_admin');
-    }, [roleOptions, form.data.role, isSuperAdmin]);
+    }, [roleOptions, form.data.roles, isSuperAdmin]);
 
     const applyFilters = (overrides = {}) => {
         const next = {
@@ -196,18 +174,35 @@ export default function AsatidzIndex({
         setUsernameTouched(Boolean(item.username));
         setShowPassword(false);
         form.clearErrors();
+        const itemRoles = Array.isArray(item.roles) && item.roles.length > 0
+            ? item.roles
+            : [item.role ?? 'ustadz'];
         form.setData({
             nama_lengkap: item.nama_lengkap ?? '',
             niy: item.niy ?? '',
             no_hp: item.no_hp ?? '',
-            jabatan: item.jabatan ?? 'pengajar',
-            role: item.role ?? 'ustadz',
+            roles: itemRoles,
+            primary_role: item.role && itemRoles.includes(item.role) ? item.role : itemRoles[0],
             is_pengajar: Boolean(item.is_pengajar),
             is_active: Boolean(item.is_active),
             username: item.username ?? '',
             password: '',
         });
         setModalOpen(true);
+    };
+
+    const toggleFormRole = (kode) => {
+        form.setData((prev) => {
+            const current = Array.isArray(prev.roles) ? prev.roles : [];
+            const exists = current.includes(kode);
+            const nextRoles = exists ? current.filter((r) => r !== kode) : [...current, kode];
+            const nextPrimary = nextRoles.includes(prev.primary_role) ? prev.primary_role : (nextRoles[0] ?? '');
+            return {
+                ...prev,
+                roles: nextRoles,
+                primary_role: nextPrimary,
+            };
+        });
     };
 
     const handleNamaChange = (nextName) => {
@@ -438,6 +433,8 @@ export default function AsatidzIndex({
                                     {asatidzList.data.map((item) => {
                                         const isSelf = currentUser?.id === item.id;
                                         const isToggling = togglingId === item.id;
+                                        const itemRoles = Array.isArray(item.roles) && item.roles.length > 0 ? item.roles : [item.role].filter(Boolean);
+                                        const itemIsSuperAdmin = itemRoles.includes('super_admin');
                                         return (
                                             <li key={item.id} className="px-3.5 py-3">
                                                 <div className="flex items-start justify-between gap-2">
@@ -452,10 +449,20 @@ export default function AsatidzIndex({
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-gray-400">
-                                                            <span className="font-mono">{item.niy ?? '-'}</span> · {jabatanLabelMap[item.jabatan] ?? item.jabatan} ({roleLabelMap[item.role] ?? item.role})
-                                                        </p>
-                                                        <p className="mt-0.5 font-mono text-[11px] text-slate-400 dark:text-gray-500">
+                                                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                                                            <span className="font-mono text-[11px] text-slate-500 dark:text-gray-400">
+                                                                {item.niy ?? '-'}
+                                                            </span>
+                                                            {itemRoles.map((kode) => (
+                                                                <span
+                                                                    key={kode}
+                                                                    className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                                                                >
+                                                                    {roleLabelMap[kode] ?? kode}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                        <p className="mt-1 font-mono text-[11px] text-slate-400 dark:text-gray-500">
                                                             {item.username ? `@${item.username}` : 'Tanpa login'} · {item.kelas_wali_count} wali · {item.mapel_ampu_count} mapel
                                                         </p>
                                                     </div>
@@ -470,7 +477,7 @@ export default function AsatidzIndex({
                                                         >
                                                             {item.is_active ? 'Aktif' : 'Nonaktif'}
                                                         </span>
-                                                        {canManage && (isSuperAdmin || item.role !== 'super_admin') && (
+                                                        {canManage && (isSuperAdmin || !itemIsSuperAdmin) && (
                                                             <div className="flex items-center gap-1">
                                                                 <button
                                                                     type="button"
@@ -513,7 +520,7 @@ export default function AsatidzIndex({
                                             <tr className="border-b border-slate-200 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:border-gray-800 dark:text-gray-400">
                                                 <th scope="col" className="px-3.5 py-2 whitespace-nowrap">NIY</th>
                                                 <th scope="col" className="px-3.5 py-2">Nama Lengkap</th>
-                                                <th scope="col" className="px-3.5 py-2">Jabatan &amp; Peran</th>
+                                                <th scope="col" className="px-3.5 py-2">Amanah / Jabatan &amp; Akses</th>
                                                 <th scope="col" className="px-3.5 py-2 whitespace-nowrap">Username</th>
                                                 <th scope="col" className="px-3.5 py-2 text-center whitespace-nowrap">Beban</th>
                                                 <th scope="col" className="px-3.5 py-2 whitespace-nowrap">Status</th>
@@ -524,6 +531,8 @@ export default function AsatidzIndex({
                                             {asatidzList.data.map((item) => {
                                                 const isSelf = currentUser?.id === item.id;
                                                 const isToggling = togglingId === item.id;
+                                                const itemRoles = Array.isArray(item.roles) && item.roles.length > 0 ? item.roles : [item.role].filter(Boolean);
+                                                const itemIsSuperAdmin = itemRoles.includes('super_admin');
                                                 return (
                                                     <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-gray-800/40">
                                                         <td className="px-3.5 py-2 font-mono tabular-nums whitespace-nowrap text-slate-600 dark:text-gray-300">
@@ -545,13 +554,25 @@ export default function AsatidzIndex({
                                                             )}
                                                         </td>
                                                         <td className="px-3.5 py-2">
-                                                            <div className="font-medium text-slate-800 dark:text-gray-200">
-                                                                {jabatanLabelMap[item.jabatan] ?? item.jabatan}
+                                                            <div className="flex flex-wrap items-center gap-1">
+                                                                {itemRoles.map((kode) => (
+                                                                    <span
+                                                                        key={kode}
+                                                                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                                                            kode === item.role
+                                                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                                                                : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                                                                        }`}
+                                                                    >
+                                                                        {roleLabelMap[kode] ?? kode}
+                                                                    </span>
+                                                                ))}
                                                             </div>
-                                                            <div className="text-[11px] text-slate-400 dark:text-gray-500">
-                                                                {roleLabelMap[item.role] ?? item.role}
-                                                                {item.is_pengajar ? ' · Pengajar' : ''}
-                                                            </div>
+                                                            {item.is_pengajar && (
+                                                                <div className="mt-0.5 text-[10px] text-slate-400 dark:text-gray-500">
+                                                                    Dapat diplot sebagai Pengampu Mapel
+                                                                </div>
+                                                            )}
                                                         </td>
                                                         <td className="px-3.5 py-2 font-mono whitespace-nowrap">
                                                             {item.username ? (
@@ -580,7 +601,7 @@ export default function AsatidzIndex({
                                                         </td>
                                                         {canManage && (
                                                             <td className="px-3.5 py-2 text-right whitespace-nowrap">
-                                                                {(isSuperAdmin || item.role !== 'super_admin') && (
+                                                                {(isSuperAdmin || !itemIsSuperAdmin) && (
                                                                     <div className="inline-flex items-center gap-1">
                                                                         <button
                                                                             type="button"
@@ -730,44 +751,77 @@ export default function AsatidzIndex({
                             <FieldError message={form.errors.no_hp} />
                         </div>
 
-                        <div>
-                            <label htmlFor="af-jabatan" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                                Jabatan Lembaga
-                            </label>
-                            <select
-                                id="af-jabatan"
-                                aria-invalid={Boolean(form.errors.jabatan)}
-                                value={form.data.jabatan}
-                                onChange={(e) => form.setData('jabatan', e.target.value)}
-                                className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.jabatan))}`}
-                            >
-                                {selectableJabatans.map((opt) => (
-                                    <option key={opt.kode} value={opt.kode}>
-                                        {opt.nama}
-                                    </option>
-                                ))}
-                            </select>
-                            <FieldError message={form.errors.jabatan} />
-                        </div>
+                        <div id="af-roles" className="sm:col-span-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="block text-xs font-medium text-slate-700 dark:text-gray-300">
+                                    Amanah / Jabatan &amp; Hak Akses <span className="text-rose-600">*</span>
+                                </span>
+                                <span className="text-[11px] text-slate-400 dark:text-gray-500">
+                                    Bisa pilih lebih dari satu amanah
+                                </span>
+                            </div>
 
-                        <div>
-                            <label htmlFor="af-role" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                                Peran Akses (RBAC)
-                            </label>
-                            <select
-                                id="af-role"
-                                aria-invalid={Boolean(form.errors.role)}
-                                value={form.data.role}
-                                onChange={(e) => form.setData('role', e.target.value)}
-                                className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.role))}`}
-                            >
-                                {selectableRoles.map((opt) => (
-                                    <option key={opt.kode} value={opt.kode}>
-                                        {opt.nama}
-                                    </option>
-                                ))}
-                            </select>
-                            <FieldError message={form.errors.role} />
+                            <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {selectableRoles.map((opt) => {
+                                    const checked = Array.isArray(form.data.roles) && form.data.roles.includes(opt.kode);
+                                    const isPrimary = checked && form.data.primary_role === opt.kode;
+                                    return (
+                                        <label
+                                            key={opt.kode}
+                                            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+                                                checked
+                                                    ? 'border-emerald-500 bg-emerald-50/70 dark:border-emerald-600 dark:bg-emerald-950/30'
+                                                    : 'border-slate-200 bg-white hover:bg-slate-50 dark:border-gray-700 dark:bg-[#0B0F17] dark:hover:bg-gray-900/60'
+                                            }`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={() => toggleFormRole(opt.kode)}
+                                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-600"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center justify-between gap-1.5">
+                                                    <span className="truncate text-xs font-semibold text-slate-800 dark:text-gray-100">
+                                                        {opt.nama}
+                                                    </span>
+                                                    {isPrimary && (form.data.roles?.length ?? 0) > 1 && (
+                                                        <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-white dark:bg-emerald-500 dark:text-slate-950">
+                                                            Utama
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {opt.deskripsi && (
+                                                    <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500 dark:text-gray-400">
+                                                        {opt.deskripsi}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                            <FieldError message={form.errors.roles || form.errors.role} />
+
+                            {(form.data.roles?.length ?? 0) > 1 && (
+                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-gray-800 dark:bg-[#0B0F17]">
+                                    <label htmlFor="af-primary-role" className="text-[11px] font-medium text-slate-600 dark:text-gray-300">
+                                        Amanah Utama (label ringkas profil):
+                                    </label>
+                                    <select
+                                        id="af-primary-role"
+                                        value={form.data.primary_role}
+                                        onChange={(e) => form.setData('primary_role', e.target.value)}
+                                        className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 dark:border-gray-700 dark:bg-[#111827] dark:text-white"
+                                    >
+                                        {form.data.roles.map((kode) => (
+                                            <option key={kode} value={kode}>
+                                                {roleLabelMap[kode] ?? kode}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                         </div>
                     </div>
 

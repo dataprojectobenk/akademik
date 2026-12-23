@@ -73,7 +73,7 @@ class RaportWorkspaceService
             ->orderBy('jenis_kelamin')
             ->orderBy('nama_kelas');
 
-        if (! in_array($user->role, ['super_admin', 'mudir'], true)) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
             $isPembinaEkskul = $scope === 'minat'
                 && Ekstrakurikuler::query()->where('pembina_id', $user->id)->where('is_active', true)->exists();
 
@@ -96,12 +96,12 @@ class RaportWorkspaceService
 
     public function canEditWaliModule(User $user, Kelas $kelas): bool
     {
-        return $user->role === 'super_admin' || (int) $kelas->wali_kelas_id === (int) $user->id;
+        return $user->isSuperAdmin() || (int) $kelas->wali_kelas_id === (int) $user->id;
     }
 
     public function canEditKelasMapel(User $user, KelasMataPelajaran $kelasMapel): bool
     {
-        return $user->role === 'super_admin' || (int) $kelasMapel->guru_pengampu_id === (int) $user->id;
+        return $user->isSuperAdmin() || (int) $kelasMapel->guru_pengampu_id === (int) $user->id;
     }
 
     public function authorizeWaliOrAdmin(User $user, Kelas $kelas): void

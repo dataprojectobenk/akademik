@@ -208,11 +208,33 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::delete('/kbm/jurnal/{jurnal}', [KbmJurnalController::class, 'destroy'])->name('kbm.jurnal.destroy');
     });
 
-    Route::middleware('permission:kbm.rekap')->group(function () {
-        Route::get('/kbm/rekap', [KbmRekapAbsensiController::class, 'index'])->name('kbm.rekap.index');
-        Route::get('/kbm/rekap/export', [KbmRekapAbsensiController::class, 'exportExcel'])->name('kbm.rekap.export');
-        Route::post('/kbm/rekap/{kelas}/sync-raport', [KbmRekapAbsensiController::class, 'syncRaport'])->name('kbm.rekap.sync-raport');
-    });
+    Route::get('/kbm/riwayat-jurnal', [KbmJurnalController::class, 'riwayat'])
+        ->middleware('permission:kbm.jurnal,kbm.rekap.pengampu,kbm.rekap.wali,kbm.rekap.admin,kbm.rekap')
+        ->name('kbm.riwayat-jurnal.index');
+
+    Route::get('/kbm/rekap', [KbmRekapAbsensiController::class, 'index'])
+        ->middleware('permission:kbm.rekap.pengampu,kbm.rekap.wali,kbm.rekap.admin,kbm.rekap')
+        ->name('kbm.rekap.index');
+
+    Route::get('/kbm/rekap/pengampu', [KbmRekapAbsensiController::class, 'pengampu'])
+        ->middleware('permission:kbm.rekap.pengampu')
+        ->name('kbm.rekap.pengampu');
+
+    Route::get('/kbm/rekap/wali', [KbmRekapAbsensiController::class, 'wali'])
+        ->middleware('permission:kbm.rekap.wali')
+        ->name('kbm.rekap.wali');
+
+    Route::get('/kbm/rekap/admin', [KbmRekapAbsensiController::class, 'admin'])
+        ->middleware('permission:kbm.rekap.admin')
+        ->name('kbm.rekap.admin');
+
+    Route::get('/kbm/rekap/export', [KbmRekapAbsensiController::class, 'exportExcel'])
+        ->middleware('permission:kbm.rekap.pengampu,kbm.rekap.wali,kbm.rekap.admin,kbm.rekap')
+        ->name('kbm.rekap.export');
+
+    Route::post('/kbm/rekap/{kelas}/sync-raport', [KbmRekapAbsensiController::class, 'syncRaport'])
+        ->middleware('permission:kbm.rekap.wali,kbm.rekap.admin,kbm.rekap')
+        ->name('kbm.rekap.sync-raport');
 
     // Modul Divisi Kesehatan / UKS
     Route::middleware('permission:kesehatan.view,kesehatan.manage')->group(function () {

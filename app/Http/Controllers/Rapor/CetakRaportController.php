@@ -105,7 +105,7 @@ class CetakRaportController extends Controller
                 && $semester !== null
                 && ! $semester->is_locked
                 && $this->workspace->canEditWaliModule($user, $activeKelas),
-            'isSuperAdmin' => $user->role === 'super_admin',
+            'isSuperAdmin' => $user->isSuperAdmin(),
         ]);
     }
 
@@ -140,7 +140,7 @@ class CetakRaportController extends Controller
             return back()->with('error', 'Semester sudah dikunci.');
         }
 
-        if ($validated['status'] !== 'final' && $user->role !== 'super_admin') {
+        if ($validated['status'] !== 'final' && ! $user->isSuperAdmin()) {
             abort(403, 'Hanya Super Admin yang berhak mempublikasikan atau membuka kembali status raport.');
         }
 
@@ -182,7 +182,7 @@ class CetakRaportController extends Controller
             'status' => ['required', Rule::in(['draft', 'final', 'published'])],
         ]);
 
-        if ($validated['status'] !== 'final' && $user->role !== 'super_admin') {
+        if ($validated['status'] !== 'final' && ! $user->isSuperAdmin()) {
             abort(403, 'Hanya Super Admin yang berhak mempublikasikan atau membuka kembali status raport.');
         }
 
@@ -203,7 +203,7 @@ class CetakRaportController extends Controller
         $user = $request->user();
         $raport->loadMissing('kelas');
 
-        if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $raport->kelas?->wali_kelas_id !== (int) $user->id) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $raport->kelas?->wali_kelas_id !== (int) $user->id) {
             abort(403, 'Anda tidak berhak mencetak raport santri kelas ini.');
         }
 
@@ -219,7 +219,7 @@ class CetakRaportController extends Controller
     public function printKelasRaport(Request $request, Kelas $kelas): Response
     {
         $user = $request->user();
-        if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
             abort(403, 'Anda tidak berhak mencetak raport kelas ini.');
         }
 
@@ -247,7 +247,7 @@ class CetakRaportController extends Controller
         $santri->load(['kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas')]);
         $activeKelas = $santri->kelasSantris->first()?->kelas;
 
-        if (! in_array($user->role, ['super_admin', 'mudir'], true)) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
             if (! $activeKelas || (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
                 abort(403, 'Anda tidak berhak mencetak sampul raport santri ini.');
             }
@@ -264,7 +264,7 @@ class CetakRaportController extends Controller
     public function printKelasSampul(Request $request, Kelas $kelas): Response
     {
         $user = $request->user();
-        if (! in_array($user->role, ['super_admin', 'mudir'], true) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
             abort(403, 'Anda tidak berhak mencetak sampul raport kelas ini.');
         }
 
@@ -288,7 +288,7 @@ class CetakRaportController extends Controller
         $santri->load(['orangTua', 'kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas.waliKelas')]);
         $activeKelas = $santri->kelasSantris->first()?->kelas;
 
-        if (! in_array($user->role, ['super_admin', 'mudir'], true)) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
             if (! $activeKelas || (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
                 abort(403, 'Anda tidak berhak mencetak biodata santri ini.');
             }

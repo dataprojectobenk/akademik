@@ -57,7 +57,7 @@ class TahfidzPenilaianController extends Controller
             && ! $semester->is_locked
             && $this->canEditPenilaianDirect($user, $activeHalaqah);
         $canImportExcel = $this->canImportPenilaian($user);
-        $isMonitorOnly = in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true);
+        $isMonitorOnly = ! $canEditHalaqah && $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz']);
 
         $rows = collect();
         $stats = [
@@ -724,27 +724,23 @@ class TahfidzPenilaianController extends Controller
 
     private function canEditPenilaianDirect(User $user, TahfidzHalaqah $halaqah): bool
     {
-        if (in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
-            return false;
-        }
-
         return (int) $halaqah->muhaffizh_id === (int) $user->id;
     }
 
     private function authorizeDirectGrader(User $user, TahfidzHalaqah $halaqah): void
     {
-        if (in_array($user->role, ['super_admin', 'mudir', 'pj_tahfidz'], true)) {
-            abort(403, 'Penilaian langsung hanya dapat diisi oleh Pengampu Tahfidz. Admin dan PJ Tahfidz hanya dapat melihat atau mengimpor data dari Excel.');
-        }
-
         if ((int) $halaqah->muhaffizh_id !== (int) $user->id) {
+            if ($user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
+                abort(403, 'Penilaian langsung hanya dapat diisi oleh Pengampu Tahfidz. Admin dan PJ Tahfidz hanya dapat melihat atau mengimpor data dari Excel.');
+            }
+
             abort(403, "Anda bukan pembimbing halaqah {$halaqah->nama_halaqah}.");
         }
     }
 
     private function canImportPenilaian(User $user): bool
     {
-        return in_array($user->role, ['super_admin', 'pj_tahfidz'], true);
+        return $user->hasAnyRole(['super_admin', 'pj_tahfidz']);
     }
 
     private function authorizeImportOperator(User $user): void

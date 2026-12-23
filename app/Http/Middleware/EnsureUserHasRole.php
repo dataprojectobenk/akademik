@@ -19,7 +19,7 @@ class EnsureUserHasRole
             abort(403, 'Akun Anda tidak aktif atau belum terautentikasi.');
         }
 
-        if ($roles !== [] && ! in_array($user->role, $roles, true)) {
+        if ($roles !== [] && ! $user->hasAnyRole($roles)) {
             abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
 
