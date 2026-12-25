@@ -101,6 +101,11 @@ class PermissionCatalog
                         'description' => 'Memverifikasi kelengkapan dan mencetak E-Rapor resmi.',
                     ],
                     [
+                        'key' => 'rapor.publish',
+                        'label' => 'Publikasi & Buka Draft E-Rapor',
+                        'description' => 'Mempublikasikan E-Rapor ke Portal Wali dan menahan/membuka draft per santri (mis. verifikasi infaq).',
+                    ],
+                    [
                         'key' => 'kbm.jurnal',
                         'label' => 'Jurnal & Absensi KBM',
                         'description' => 'Mengisi jurnal pembelajaran (materi & rencana) serta absensi pertemuan metode negative attendance.',

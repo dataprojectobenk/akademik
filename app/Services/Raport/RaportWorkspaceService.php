@@ -73,7 +73,7 @@ class RaportWorkspaceService
             ->orderBy('jenis_kelamin')
             ->orderBy('nama_kelas');
 
-        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
+        if (! $user->hasAnyRole(['super_admin', 'mudir']) && ! ($scope === 'cetak' && $user->hasPermission('rapor.publish'))) {
             $isPembinaEkskul = $scope === 'minat'
                 && Ekstrakurikuler::query()->where('pembina_id', $user->id)->where('is_active', true)->exists();
 

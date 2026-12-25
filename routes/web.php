@@ -183,10 +183,11 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::put('/rapor/catatan/{kelas}', [CatatanAsatidzController::class, 'save'])->name('rapor.catatan.save');
     });
 
-    Route::middleware('permission:rapor.cetak')->group(function () {
+    Route::middleware('permission:rapor.cetak,rapor.publish')->group(function () {
         Route::get('/rapor/cetak', [CetakRaportController::class, 'index'])->name('rapor.cetak.index');
         Route::post('/rapor/cetak/{kelas}/recalculate', [CetakRaportController::class, 'recalculate'])->name('rapor.cetak.recalculate');
         Route::patch('/rapor/cetak/{kelas}/status', [CetakRaportController::class, 'updateKelasStatus'])->name('rapor.cetak.status');
+        Route::patch('/rapor/cetak/{kelas}/status-selected', [CetakRaportController::class, 'updateSelectedStatus'])->name('rapor.cetak.status-selected');
         Route::patch('/rapor/cetak/santri/{raport}/status', [CetakRaportController::class, 'updateSingleStatus'])->name('rapor.cetak.santri.status');
         Route::get('/rapor/cetak/santri/{raport}', [CetakRaportController::class, 'printRaport'])->name('rapor.cetak.santri');
         Route::get('/rapor/cetak/kelas/{kelas}', [CetakRaportController::class, 'printKelasRaport'])->name('rapor.cetak.kelas');

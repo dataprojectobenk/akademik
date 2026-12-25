@@ -118,6 +118,17 @@ class TahfidzStage5Test extends TestCase
             'rincian_hafalan_snapshot' => '1-4',
             'status' => 'draft',
         ]);
+        TahfidzRaportKehadiran::create([
+            'tahfidz_raport_id' => $raportM2->id,
+            'tahun' => (int) $ta->tahun_mulai,
+            'bulan' => 7,
+            'total_sesi' => 20,
+            'jumlah_hadir' => 17,
+            'jumlah_sakit' => 1,
+            'jumlah_izin' => 2,
+            'jumlah_alpa' => 0,
+            'predikat' => 'B',
+        ]);
         TahfidzRaportJuz::create([
             'tahfidz_raport_id' => $raportM2->id,
             'juz_ke' => 4,
@@ -214,6 +225,13 @@ class TahfidzStage5Test extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Tahfidz/Cetak/PrintRaport')
                 ->where('documents.0.mode', 'tahfizh')
+                ->where('documents.0.santri.tingkat_kelas', '8')
+                ->where('documents.0.kehadiran_ringkasan.total_sesi', 20)
+                ->where('documents.0.kehadiran_ringkasan.jumlah_hadir', 17)
+                ->where('documents.0.kehadiran_ringkasan.jumlah_sakit', 1)
+                ->where('documents.0.kehadiran_ringkasan.jumlah_izin', 2)
+                ->where('documents.0.kehadiran_ringkasan.jumlah_alpa', 0)
+                ->where('documents.0.kehadiran_ringkasan.persentase_hadir', 85)
                 ->has('documents.0.juz_ujians', 1)
                 ->has('documents.0.sertifikats', 1)
             );

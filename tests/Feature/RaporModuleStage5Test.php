@@ -1272,4 +1272,217 @@ class RaporModuleStage5Test extends TestCase
         $this->assertFalse($waliOtherPage['props']['canEditEkskul']);
         $this->assertFalse($waliOtherPage['props']['canManageNonAkademik']);
     }
+
+    public function test_per_student_draft_hold_selective_batch_only_final_publish_and_portal_wali_isolation(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        config([
+            'services.portal_wali.api_key' => 'test-portal-key',
+            'services.portal_wali.api_secret' => 'test-portal-secret',
+        ]);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $wali = User::where('username', 'alvy')->firstOrFail();
+        $ta = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semester = Semester::where('is_active', true)->firstOrFail();
+
+        // Buat peran khusus Bendahara / TU yang hanya diberi izin rapor.publish (bukan super_admin)
+        $roleKeuangan = Role::create([
+            'kode' => 'keuangan_infaq',
+            'nama' => 'Staf Keuangan Infaq',
+            'deskripsi' => 'Mengelola penahanan/pembukaan draft raport berbasis infaq',
+            'permissions' => ['dashboard.view', 'rapor.publish'],
+            'is_system' => false,
+            'urutan' => 20,
+        ]);
+
+        $stafKeuangan = User::create([
+            'username' => 'keuangan_infaq_user',
+            'nama_lengkap' => 'Ust. Bendahara Infaq',
+            'jabatan' => 'staff_tu',
+            'role' => $roleKeuangan->kode,
+            'password' => Hash::make('secret123'),
+            'is_pengajar' => false,
+            'is_active' => true,
+        ]);
+        $stafKeuangan->syncRoles([$roleKeuangan->kode], $roleKeuangan->kode);
+
+        $kelas = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 8,
+            'nama_kelas' => '8A Uji Infaq',
+            'jenis_kelamin' => 'L',
+            'wali_kelas_id' => $wali->id,
+            'kkm_default' => 70,
+        ]);
+
+        $kelasLain = Kelas::create([
+            'tahun_ajaran_id' => $ta->id,
+            'jenjang' => 'wustha',
+            'tingkat_kelas' => 8,
+            'nama_kelas' => '8B Kelas Lain',
+            'jenis_kelamin' => 'L',
+            'kkm_default' => 70,
+        ]);
+
+        $santriLunas = Santri::create([
+            'nis' => '269901',
+            'nama_lengkap' => 'Santri Lunas Infaq',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 8,
+            'status_santri' => 'aktif',
+        ]);
+        $santriTertahan = Santri::create([
+            'nis' => '269902',
+            'nama_lengkap' => 'Santri Belum Infaq',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 8,
+            'status_santri' => 'aktif',
+        ]);
+        $santriKelasLain = Santri::create([
+            'nis' => '269903',
+            'nama_lengkap' => 'Santri Kelas Sebelah',
+            'jenis_kelamin' => 'L',
+            'jenjang_aktif' => 'wustha',
+            'tingkat_kelas_aktif' => 8,
+            'status_santri' => 'aktif',
+        ]);
+
+        KelasSantri::create(['kelas_id' => $kelas->id, 'santri_id' => $santriLunas->id, 'no_urut' => 1, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelas->id, 'santri_id' => $santriTertahan->id, 'no_urut' => 2, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelasLain->id, 'santri_id' => $santriKelasLain->id, 'no_urut' => 1, 'status' => 'aktif']);
+
+        $raportLunas = Raport::create([
+            'semester_id' => $semester->id,
+            'kelas_id' => $kelas->id,
+            'santri_id' => $santriLunas->id,
+            'jumlah_nilai' => 850,
+            'rata_rata_nilai' => 85,
+            'peringkat' => 1,
+            'status' => 'published',
+            'finalized_at' => now(),
+        ]);
+        $raportTertahan = Raport::create([
+            'semester_id' => $semester->id,
+            'kelas_id' => $kelas->id,
+            'santri_id' => $santriTertahan->id,
+            'jumlah_nilai' => 800,
+            'rata_rata_nilai' => 80,
+            'peringkat' => 2,
+            'status' => 'published',
+            'finalized_at' => now(),
+        ]);
+        $raportKelasLain = Raport::create([
+            'semester_id' => $semester->id,
+            'kelas_id' => $kelasLain->id,
+            'santri_id' => $santriKelasLain->id,
+            'status' => 'published',
+            'finalized_at' => now(),
+        ]);
+
+        // 1. Wali kelas tanpa izin rapor.publish TIDAK boleh membuka draft atau publish per siswa / terpilih
+        $this->actingAs($wali, 'web')
+            ->patch("/rapor/cetak/santri/{$raportTertahan->id}/status", ['status' => 'draft'])
+            ->assertForbidden();
+
+        $this->actingAs($wali, 'web')
+            ->patch("/rapor/cetak/{$kelas->id}/status-selected", [
+                'semester_id' => $semester->id,
+                'status' => 'draft',
+                'raport_ids' => [$raportTertahan->id],
+            ])
+            ->assertForbidden();
+
+        // 2. Staf berizin rapor.publish dapat membuka halaman cetak semua kelas dan menahan 1 siswa ke draft
+        $cetakPage = $this->actingAs($stafKeuangan, 'web')
+            ->get("/rapor/cetak?kelas_id={$kelas->id}")
+            ->assertOk()
+            ->viewData('page');
+
+        $this->assertTrue($cetakPage['props']['canManageKelas']);
+        $this->assertTrue($cetakPage['props']['canPublishOrReopen']);
+        $this->assertSame(2, $cetakPage['props']['statusSummary']['published']);
+
+        $this->actingAs($stafKeuangan, 'web')
+            ->patch("/rapor/cetak/santri/{$raportTertahan->id}/status", ['status' => 'draft'])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('draft', $raportTertahan->fresh()->status);
+        $this->assertNull($raportTertahan->fresh()->finalized_at);
+        $this->assertSame(2, $raportTertahan->fresh()->peringkat);
+        $this->assertSame('published', $raportLunas->fresh()->status);
+
+        // 3. Verifikasi isolasi Portal Wali: santri lunas (published) BISA akses, santri tertahan (draft) DITOLAK (404)
+        $sign = static function (string $path): array {
+            $ts = (string) time();
+
+            return [
+                'X-API-KEY' => 'test-portal-key',
+                'X-TIMESTAMP' => $ts,
+                'X-SIGNATURE' => hash_hmac('sha256', sprintf('%s.GET.%s', $ts, $path), 'test-portal-secret'),
+            ];
+        };
+
+        $pathLunas = "/api/v1/portal-wali/santri/{$santriLunas->nis}/raport";
+        $this->withHeaders($sign($pathLunas))
+            ->getJson($pathLunas)
+            ->assertOk()
+            ->assertJsonPath('status', true);
+
+        $pathTertahan = "/api/v1/portal-wali/santri/{$santriTertahan->nis}/raport";
+        $this->withHeaders($sign($pathTertahan))
+            ->getJson($pathTertahan)
+            ->assertNotFound();
+
+        $pathSemestersTertahan = "/api/v1/portal-wali/santri/{$santriTertahan->nis}/semesters";
+        $this->withHeaders($sign($pathSemestersTertahan))
+            ->getJson($pathSemestersTertahan)
+            ->assertOk()
+            ->assertJsonCount(0, 'data.semesters');
+
+        // 4. Smart Batch Publish (only_final = true): ubah santriLunas jadi final, publikasikan only_final -> santriTertahan tetap draft!
+        $raportLunas->update(['status' => 'final']);
+
+        $this->actingAs($admin, 'web')
+            ->patch("/rapor/cetak/{$kelas->id}/status", [
+                'semester_id' => $semester->id,
+                'status' => 'published',
+                'only_final' => true,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('published', $raportLunas->fresh()->status);
+        $this->assertSame('draft', $raportTertahan->fresh()->status);
+
+        // 5. Batch terpilih hanya mengubah raport pada kelas target (mengabaikan ID dari kelas lain)
+        $this->actingAs($stafKeuangan, 'web')
+            ->patch("/rapor/cetak/{$kelas->id}/status-selected", [
+                'semester_id' => $semester->id,
+                'status' => 'draft',
+                'raport_ids' => [$raportLunas->id, $raportKelasLain->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('draft', $raportLunas->fresh()->status);
+        $this->assertSame('published', $raportKelasLain->fresh()->status);
+
+        // 6. Setelah melunasi infaq, santriTertahan dipublish kembali dan langsung bisa diakses di Portal Wali
+        $this->actingAs($stafKeuangan, 'web')
+            ->patch("/rapor/cetak/santri/{$raportTertahan->id}/status", ['status' => 'published'])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('published', $raportTertahan->fresh()->status);
+        $this->withHeaders($sign($pathTertahan))
+            ->getJson($pathTertahan)
+            ->assertOk()
+            ->assertJsonPath('status', true);
+    }
 }

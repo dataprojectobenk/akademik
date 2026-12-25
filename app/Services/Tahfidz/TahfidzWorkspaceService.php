@@ -2,11 +2,14 @@
 
 namespace App\Services\Tahfidz;
 
+use App\Enums\Tahfidz\StatusAbsensiHalaqah;
 use App\Enums\Tahfidz\StatusRaportTahfidz;
 use App\Enums\Tahfidz\StatusSertifikatTahfidz;
 use App\Models\PengaturanLembaga;
 use App\Models\Santri;
 use App\Models\Semester;
+use App\Models\TahfidzAbsensiKetidakhadiran;
+use App\Models\TahfidzAbsensiSesi;
 use App\Models\TahfidzHalaqah;
 use App\Models\TahfidzHalaqahSantri;
 use App\Models\TahfidzMustawa;
@@ -429,7 +432,7 @@ class TahfidzWorkspaceService
             'semester.tahunAjaran',
             'santri' => fn ($q) => $q->with([
                 'tahfidzProfil',
-                'kelasSantris' => fn ($kq) => $kq->where('status', 'aktif')->with('kelas:id,nama_kelas'),
+                'kelasSantris' => fn ($kq) => $kq->where('status', 'aktif')->with('kelas:id,nama_kelas,tingkat_kelas'),
             ]),
             'mustawa',
             'halaqah.muhaffizh:id,nama_lengkap,niy',
@@ -447,8 +450,11 @@ class TahfidzWorkspaceService
         $mode = $mustawa?->isTahsin() ? 'tahsin' : 'tahfizh';
         $kkm = $calculator->resolveKkm($mustawa, $pengaturan);
 
-        $kelasLabel = $santri?->kelasSantris->first()?->kelas?->nama_kelas
+        $activeKelas = $santri?->kelasSantris->first()?->kelas;
+        $kelasLabel = $activeKelas?->nama_kelas
             ?? ($santri?->jenjang_aktif === 'pengabdian' ? 'Pengabdian (13)' : '-');
+        $tingkatKelas = $activeKelas?->tingkat_kelas
+            ?? $santri?->tingkat_kelas_aktif;
 
         $muhaffizhNama = $raport->muhaffizh_nama_snapshot
             ?: $raport->muhaffizh?->nama_lengkap
@@ -458,7 +464,16 @@ class TahfidzWorkspaceService
         $mudirNama = $semester?->mudir_nama_snapshot
             ?: ($lembaga?->mudirAktif?->nama_lengkap ?? '-');
 
-        $koordinatorNama = $pengaturan->koordinatorTahfidz?->nama_lengkap ?? '-';
+        $koordinatorNama = $pengaturan->koordinatorTahfidz?->nama_lengkap;
+        if (! $koordinatorNama) {
+            $koordinatorNama = User::query()
+                ->where('is_active', true)
+                ->where(function ($q): void {
+                    $q->where('role', 'pj_tahfidz')
+                        ->orWhereHas('assignedRoles', fn ($rq) => $rq->where('kode', 'pj_tahfidz'));
+                })
+                ->value('nama_lengkap') ?? '-';
+        }
 
         $bulanHeaders = $semester ? $this->resolveKehadiranMonths($semester, $pengaturan) : [];
         $kehadiranByKey = $raport->kehadirans->keyBy(fn ($k) => "{$k->tahun}-{$k->bulan}");
@@ -481,6 +496,8 @@ class TahfidzWorkspaceService
                 'jumlah_terlambat' => $item?->jumlah_terlambat,
             ];
         }, $bulanHeaders);
+
+        $kehadiranRingkasan = $this->resolveKehadiranRingkasan($raport, $pengaturan);
 
         $eligibleSemesterIds = null;
         if ($semester) {
@@ -568,6 +585,7 @@ class TahfidzWorkspaceService
                 'nama_lengkap' => $santri?->nama_lengkap ?? '-',
                 'jenis_kelamin' => $santri?->jenis_kelamin === 'P' ? 'Banat' : 'Banin',
                 'kelas' => $kelasLabel,
+                'tingkat_kelas' => $tingkatKelas !== null ? (string) $tingkatKelas : null,
                 'mustawa_kode' => $mustawa?->kode ?? '-',
                 'mustawa_romawi' => $mustawa?->angka_romawi ?? '-',
                 'mustawa_nama' => $mustawa?->nama ?? '-',
@@ -617,6 +635,7 @@ class TahfidzWorkspaceService
                 'rekomendasi_kenaikan_mustawa' => $raport->rekomendasi_kenaikan_mustawa,
             ],
             'kehadiran_bulanan' => $kehadiranBulanan,
+            'kehadiran_ringkasan' => $kehadiranRingkasan,
             'sertifikats' => $sertifikats,
             'catatan_muhaffizh' => $raport->catatan_muhaffizh ?? '',
             'tampilan' => [
@@ -627,6 +646,93 @@ class TahfidzWorkspaceService
                 'tampilkan_ttd_koordinator' => (bool) $pengaturan->tampilkan_ttd_koordinator,
                 'pembulatan_nilai' => $pengaturan->pembulatan_nilai,
             ],
+        ];
+    }
+
+    /**
+     * Hitung ringkasan kehadiran semester (persentase hadir, sakit, izin, tanpa keterangan).
+     * Mengutamakan agregasi tahfidz_raport_kehadirans, dengan fallback ke sesi absensi harian bila belum disinkronkan.
+     *
+     * @return array{
+     *     total_sesi: int,
+     *     jumlah_hadir: int,
+     *     jumlah_sakit: int,
+     *     jumlah_izin: int,
+     *     jumlah_alpa: int,
+     *     jumlah_terlambat: int,
+     *     persentase_hadir: ?float
+     * }
+     */
+    private function resolveKehadiranRingkasan(TahfidzRaport $raport, TahfidzPengaturan $pengaturan): array
+    {
+        $terlambatDihitungHadir = (bool) $pengaturan->terlambat_dihitung_hadir;
+        $totalSesi = 0;
+        $totalHadir = 0;
+        $totalSakit = 0;
+        $totalIzin = 0;
+        $totalAlpa = 0;
+        $totalTerlambat = 0;
+
+        foreach ($raport->kehadirans as $row) {
+            $sesi = (int) ($row->total_sesi ?? 0);
+            $sakit = (int) ($row->jumlah_sakit ?? 0);
+            $izin = (int) ($row->jumlah_izin ?? 0);
+            $alpa = (int) ($row->jumlah_alpa ?? 0);
+            $terlambat = (int) ($row->jumlah_terlambat ?? 0);
+
+            if ($sesi <= 0 && ($sakit + $izin + $alpa + $terlambat) === 0) {
+                continue;
+            }
+
+            $hadir = $row->jumlah_hadir !== null
+                ? (int) $row->jumlah_hadir
+                : max(0, $sesi - ($sakit + $izin + $alpa + ($terlambatDihitungHadir ? 0 : $terlambat)));
+
+            $totalSesi += $sesi;
+            $totalHadir += $hadir;
+            $totalSakit += $sakit;
+            $totalIzin += $izin;
+            $totalAlpa += $alpa;
+            $totalTerlambat += $terlambat;
+        }
+
+        if ($totalSesi === 0 && $raport->semester_id && $raport->halaqah_id && $raport->santri_id) {
+            $sesiIds = TahfidzAbsensiSesi::query()
+                ->where('semester_id', $raport->semester_id)
+                ->where('halaqah_id', $raport->halaqah_id)
+                ->pluck('id');
+
+            $sesiCount = $sesiIds->count();
+            if ($sesiCount > 0) {
+                $counts = TahfidzAbsensiKetidakhadiran::query()
+                    ->whereIn('tahfidz_absensi_sesi_id', $sesiIds)
+                    ->where('santri_id', $raport->santri_id)
+                    ->selectRaw('status, COUNT(*) as total')
+                    ->groupBy('status')
+                    ->pluck('total', 'status');
+
+                $totalSesi = $sesiCount;
+                $totalSakit = (int) ($counts[StatusAbsensiHalaqah::Sakit->value] ?? 0);
+                $totalIzin = (int) ($counts[StatusAbsensiHalaqah::Izin->value] ?? 0);
+                $totalAlpa = (int) ($counts[StatusAbsensiHalaqah::Alpa->value] ?? 0);
+                $totalTerlambat = (int) ($counts[StatusAbsensiHalaqah::Terlambat->value] ?? 0);
+                $tidakHadir = $totalSakit + $totalIzin + $totalAlpa + ($terlambatDihitungHadir ? 0 : $totalTerlambat);
+                $totalHadir = max(0, $totalSesi - $tidakHadir);
+            }
+        }
+
+        $persentaseHadir = $totalSesi > 0
+            ? round(($totalHadir / $totalSesi) * 100, 1)
+            : null;
+
+        return [
+            'total_sesi' => $totalSesi,
+            'jumlah_hadir' => $totalHadir,
+            'jumlah_sakit' => $totalSakit,
+            'jumlah_izin' => $totalIzin,
+            'jumlah_alpa' => $totalAlpa,
+            'jumlah_terlambat' => $totalTerlambat,
+            'persentase_hadir' => $persentaseHadir,
         ];
     }
 

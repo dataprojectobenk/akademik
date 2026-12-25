@@ -11,6 +11,7 @@ use App\Models\Raport;
 use App\Models\RaportNilai;
 use App\Models\Santri;
 use App\Models\Semester;
+use App\Models\User;
 use App\Services\Raport\RaportNilaiCalculator;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +33,7 @@ class CetakRaportController extends Controller
         $period = $this->workspace->resolvePeriod($request);
         $semester = $period['selectedSemester'];
 
-        $kelasList = $this->workspace->resolveAccessibleKelas($user, $semester, 'wali');
+        $kelasList = $this->workspace->resolveAccessibleKelas($user, $semester, 'cetak');
         $requestedKelasId = $request->integer('kelas_id');
         $activeKelas = $requestedKelasId
             ? ($kelasList->firstWhere('id', $requestedKelasId) ?? $kelasList->first())
@@ -84,6 +85,14 @@ class CetakRaportController extends Controller
             });
         }
 
+        $canPublishOrReopen = $this->canPublishOrReopen($user);
+        $statusSummary = [
+            'total' => $raportRows->count(),
+            'draft' => $raportRows->where('status', 'draft')->count(),
+            'final' => $raportRows->where('status', 'final')->count(),
+            'published' => $raportRows->where('status', 'published')->count(),
+        ];
+
         return Inertia::render('Rapor/Cetak/Index', [
             ...$this->workspace->serializePeriodProps($period['semesters'], $semester, $period['activeSemester']),
             'kelasOptions' => $kelasList->map(fn (Kelas $k) => [
@@ -100,11 +109,13 @@ class CetakRaportController extends Controller
                 'wali_kelas_nama' => $activeKelas->waliKelas?->nama_lengkap ?? 'Belum ditetapkan',
             ] : null,
             'readiness' => $readiness,
+            'statusSummary' => $statusSummary,
             'raportRows' => $raportRows->values(),
             'canManageKelas' => $activeKelas !== null
                 && $semester !== null
                 && ! $semester->is_locked
-                && $this->workspace->canEditWaliModule($user, $activeKelas),
+                && ($this->workspace->canEditWaliModule($user, $activeKelas) || $canPublishOrReopen),
+            'canPublishOrReopen' => $semester !== null && ! $semester->is_locked && $canPublishOrReopen,
             'isSuperAdmin' => $user->isSuperAdmin(),
         ]);
     }
@@ -112,7 +123,7 @@ class CetakRaportController extends Controller
     public function recalculate(Request $request, Kelas $kelas): RedirectResponse
     {
         $user = $request->user();
-        $this->workspace->authorizeWaliOrAdmin($user, $kelas);
+        $this->authorizeStatusManager($user, $kelas);
 
         $validated = $request->validate([
             'semester_id' => ['required', 'integer', 'exists:semesters,id'],
@@ -128,11 +139,12 @@ class CetakRaportController extends Controller
     public function updateKelasStatus(Request $request, Kelas $kelas): RedirectResponse
     {
         $user = $request->user();
-        $this->workspace->authorizeWaliOrAdmin($user, $kelas);
+        $this->authorizeStatusManager($user, $kelas);
 
         $validated = $request->validate([
             'semester_id' => ['required', 'integer', 'exists:semesters,id'],
             'status' => ['required', Rule::in(['draft', 'final', 'published'])],
+            'only_final' => ['nullable', 'boolean'],
         ]);
 
         $semester = Semester::query()->findOrFail($validated['semester_id']);
@@ -140,18 +152,78 @@ class CetakRaportController extends Controller
             return back()->with('error', 'Semester sudah dikunci.');
         }
 
-        if ($validated['status'] !== 'final' && ! $user->isSuperAdmin()) {
-            abort(403, 'Hanya Super Admin yang berhak mempublikasikan atau membuka kembali status raport.');
+        if ($validated['status'] !== 'final' && ! $this->canPublishOrReopen($user)) {
+            abort(403, 'Hanya Super Admin atau petugas berizin publikasi yang berhak mempublikasikan atau membuka draft raport.');
         }
 
         $this->workspace->ensureKelasRosterWithRaports($kelas, $semester, $user->id);
         $this->calculator->recalculateKelasRanking($kelas->id, $semester->id);
 
         $waliSnapshot = $kelas->waliKelas?->nama_lengkap;
+        $onlyFinal = (bool) ($validated['only_final'] ?? false) && $validated['status'] === 'published';
 
-        Raport::query()
+        $query = Raport::query()
+            ->where('kelas_id', $kelas->id)
+            ->where('semester_id', $semester->id);
+
+        if ($onlyFinal) {
+            $query->where('status', 'final');
+        }
+
+        $affected = $query->update([
+            'status' => $validated['status'],
+            'wali_kelas_nama_snapshot' => $waliSnapshot,
+            'finalized_at' => $validated['status'] === 'draft' ? null : now(),
+            'updated_by' => $user->id,
+        ]);
+
+        if ($onlyFinal) {
+            if ($affected === 0) {
+                return back()->with('error', "Tidak ada raport berstatus Final pada kelas {$kelas->nama_kelas} untuk dipublikasikan. Santri berstatus Draft tetap ditahan.");
+            }
+
+            return back()->with('success', "{$affected} raport berstatus Final di kelas {$kelas->nama_kelas} berhasil dipublikasikan. Santri berstatus Draft tetap ditahan dari Portal Wali.");
+        }
+
+        $label = match ($validated['status']) {
+            'final' => 'difinalisasi',
+            'published' => 'dipublikasikan ke Portal Wali',
+            default => 'dikembalikan ke draft (ditahan dari Portal Wali)',
+        };
+
+        return back()->with('success', "Seluruh raport kelas {$kelas->nama_kelas} berhasil {$label}.");
+    }
+
+    public function updateSelectedStatus(Request $request, Kelas $kelas): RedirectResponse
+    {
+        $user = $request->user();
+        $this->authorizeStatusManager($user, $kelas);
+
+        $validated = $request->validate([
+            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'status' => ['required', Rule::in(['draft', 'final', 'published'])],
+            'raport_ids' => ['required', 'array', 'min:1'],
+            'raport_ids.*' => ['integer'],
+        ]);
+
+        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        if ($semester->is_locked) {
+            return back()->with('error', 'Semester sudah dikunci.');
+        }
+
+        if ($validated['status'] !== 'final' && ! $this->canPublishOrReopen($user)) {
+            abort(403, 'Hanya Super Admin atau petugas berizin publikasi yang berhak mempublikasikan atau membuka draft raport.');
+        }
+
+        $this->calculator->recalculateKelasRanking($kelas->id, $semester->id);
+
+        $waliSnapshot = $kelas->waliKelas?->nama_lengkap;
+        $raportIds = array_values(array_unique(array_map('intval', $validated['raport_ids'])));
+
+        $affected = Raport::query()
             ->where('kelas_id', $kelas->id)
             ->where('semester_id', $semester->id)
+            ->whereIn('id', $raportIds)
             ->update([
                 'status' => $validated['status'],
                 'wali_kelas_nama_snapshot' => $waliSnapshot,
@@ -159,20 +231,24 @@ class CetakRaportController extends Controller
                 'updated_by' => $user->id,
             ]);
 
+        if ($affected === 0) {
+            return back()->with('error', 'Tidak ada raport santri yang sesuai pada kelas ini.');
+        }
+
         $label = match ($validated['status']) {
             'final' => 'difinalisasi',
-            'published' => 'dipublikasikan',
-            default => 'dikembalikan ke draft',
+            'published' => 'dipublikasikan ke Portal Wali',
+            default => 'dikembalikan ke draft (ditahan dari Portal Wali)',
         };
 
-        return back()->with('success', "Seluruh raport kelas {$kelas->nama_kelas} berhasil {$label}.");
+        return back()->with('success', "{$affected} raport santri terpilih di kelas {$kelas->nama_kelas} berhasil {$label}.");
     }
 
     public function updateSingleStatus(Request $request, Raport $raport): RedirectResponse
     {
         $user = $request->user();
-        $raport->loadMissing('kelas.waliKelas', 'semester');
-        $this->workspace->authorizeWaliOrAdmin($user, $raport->kelas);
+        $raport->loadMissing('kelas.waliKelas', 'semester', 'santri:id,nama_lengkap');
+        $this->authorizeStatusManager($user, $raport->kelas);
 
         if ($raport->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
@@ -182,11 +258,13 @@ class CetakRaportController extends Controller
             'status' => ['required', Rule::in(['draft', 'final', 'published'])],
         ]);
 
-        if ($validated['status'] !== 'final' && ! $user->isSuperAdmin()) {
-            abort(403, 'Hanya Super Admin yang berhak mempublikasikan atau membuka kembali status raport.');
+        if ($validated['status'] !== 'final' && ! $this->canPublishOrReopen($user)) {
+            abort(403, 'Hanya Super Admin atau petugas berizin publikasi yang berhak mempublikasikan atau membuka draft raport.');
         }
 
-        $this->calculator->recalculateKelasRanking($raport->kelas_id, $raport->semester_id);
+        if ($validated['status'] !== 'draft') {
+            $this->calculator->recalculateKelasRanking($raport->kelas_id, $raport->semester_id);
+        }
 
         $raport->update([
             'status' => $validated['status'],
@@ -195,7 +273,35 @@ class CetakRaportController extends Controller
             'updated_by' => $user->id,
         ]);
 
-        return back()->with('success', 'Status raport santri berhasil diperbarui.');
+        $namaSantri = $raport->santri?->nama_lengkap ?? 'Santri';
+        $label = match ($validated['status']) {
+            'final' => 'difinalisasi',
+            'published' => 'dipublikasikan (dapat diakses di Portal Wali)',
+            default => 'dikembalikan ke draft (ditahan dari Portal Wali)',
+        };
+
+        return back()->with('success', "Raport {$namaSantri} berhasil {$label}.");
+    }
+
+    private function canPublishOrReopen(User $user): bool
+    {
+        return $user->isSuperAdmin() || $user->hasPermission('rapor.publish');
+    }
+
+    private function authorizeStatusManager(User $user, Kelas $kelas): void
+    {
+        if (! $this->workspace->canEditWaliModule($user, $kelas) && ! $this->canPublishOrReopen($user)) {
+            abort(403, "Anda bukan wali kelas {$kelas->nama_kelas}.");
+        }
+    }
+
+    private function canViewPrintForKelas(User $user, ?Kelas $kelas): bool
+    {
+        if ($user->hasAnyRole(['super_admin', 'mudir']) || $this->canPublishOrReopen($user)) {
+            return true;
+        }
+
+        return $kelas !== null && (int) $kelas->wali_kelas_id === (int) $user->id;
     }
 
     public function printRaport(Request $request, Raport $raport): Response
@@ -203,7 +309,7 @@ class CetakRaportController extends Controller
         $user = $request->user();
         $raport->loadMissing('kelas');
 
-        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $raport->kelas?->wali_kelas_id !== (int) $user->id) {
+        if (! $this->canViewPrintForKelas($user, $raport->kelas)) {
             abort(403, 'Anda tidak berhak mencetak raport santri kelas ini.');
         }
 
@@ -219,7 +325,7 @@ class CetakRaportController extends Controller
     public function printKelasRaport(Request $request, Kelas $kelas): Response
     {
         $user = $request->user();
-        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
+        if (! $this->canViewPrintForKelas($user, $kelas)) {
             abort(403, 'Anda tidak berhak mencetak raport kelas ini.');
         }
 
@@ -247,10 +353,8 @@ class CetakRaportController extends Controller
         $santri->load(['kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas')]);
         $activeKelas = $santri->kelasSantris->first()?->kelas;
 
-        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
-            if (! $activeKelas || (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
-                abort(403, 'Anda tidak berhak mencetak sampul raport santri ini.');
-            }
+        if (! $this->canViewPrintForKelas($user, $activeKelas)) {
+            abort(403, 'Anda tidak berhak mencetak sampul raport santri ini.');
         }
 
         $period = $this->workspace->resolvePeriod($request);
@@ -264,7 +368,7 @@ class CetakRaportController extends Controller
     public function printKelasSampul(Request $request, Kelas $kelas): Response
     {
         $user = $request->user();
-        if (! $user->hasAnyRole(['super_admin', 'mudir']) && (int) $kelas->wali_kelas_id !== (int) $user->id) {
+        if (! $this->canViewPrintForKelas($user, $kelas)) {
             abort(403, 'Anda tidak berhak mencetak sampul raport kelas ini.');
         }
 
@@ -288,10 +392,8 @@ class CetakRaportController extends Controller
         $santri->load(['orangTua', 'kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas.waliKelas')]);
         $activeKelas = $santri->kelasSantris->first()?->kelas;
 
-        if (! $user->hasAnyRole(['super_admin', 'mudir'])) {
-            if (! $activeKelas || (int) $activeKelas->wali_kelas_id !== (int) $user->id) {
-                abort(403, 'Anda tidak berhak mencetak biodata santri ini.');
-            }
+        if (! $this->canViewPrintForKelas($user, $activeKelas)) {
+            abort(403, 'Anda tidak berhak mencetak biodata santri ini.');
         }
 
         $period = $this->workspace->resolvePeriod($request);

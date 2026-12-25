@@ -30,13 +30,13 @@ class TahfidzPengaturanSeeder extends Seeder
             'mode_periode_kehadiran' => 'semester',
             'bulan_kehadiran_aktif' => null,
             'sertakan_kelas_13_dan_khatam' => true,
-            'judul_raport_tahsin' => 'LAPORAN HASIL BELAJAR TAHSIN AL-QURAN',
-            'judul_raport_tahfidz' => 'LAPORAN HASIL BELAJAR TAHFIDZ AL-QURAN',
+            'judul_raport_tahsin' => 'Laporan Capaian Tahsin',
+            'judul_raport_tahfidz' => 'Laporan Capaian Tahfizh',
             'tampilkan_rekap_setoran' => true,
             'tampilkan_riwayat_sertifikat' => true,
             'tampilkan_kehadiran_halaqah' => true,
             'tampilkan_ttd_mudir' => true,
-            'tampilkan_ttd_koordinator' => false,
+            'tampilkan_ttd_koordinator' => true,
         ];
 
         if (Schema::hasColumn('tahfidz_pengaturans', 'sesi_absensi_halaqah')) {

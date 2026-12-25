@@ -1,0 +1,35 @@
+[[data-source]]
+comment = ""
+database = ""
+driver = "mysql"
+host = "localhost"
+id = "26eea2b5-8504-4639-a676-e3c096e6ea60"
+name = "Work"
+port = 3306
+properties = []
+readOnly = false
+savePassword = false
+ssl = "prefer"
+sslCaFile = ""
+sslCertFile = ""
+sslKeyFile = ""
+url = ""
+urlOnly = false
+user = "root"
+vendor = "mariadb"
+
+[data-source.introspection]
+allDatabases = true
+allSchemas = true
+databases = []
+objectFilter = ""
+schemas = []
+showSystem = false
+showTemplates = false
+
+[data-source.options]
+defaultSchema = ""
+singleDatabase = false
+startupScript = ""
+timeZone = ""
+transaction = "auto"
