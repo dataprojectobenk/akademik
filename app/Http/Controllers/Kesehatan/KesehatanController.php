@@ -7,7 +7,6 @@ use App\Enums\Kesehatan\StatusVerifikasiKesehatan;
 use App\Http\Controllers\Controller;
 use App\Models\KesehatanPerawatan;
 use App\Models\Santri;
-use App\Models\Semester;
 use App\Services\Kesehatan\KesehatanService;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
@@ -146,7 +145,7 @@ class KesehatanController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'santri_id' => ['required', 'integer', 'exists:santris,id'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
@@ -156,7 +155,7 @@ class KesehatanController extends Controller
             'catatan_verifikasi' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan data kesehatan');
         $santri = Santri::query()->findOrFail($validated['santri_id']);
 
         $this->kesehatanService->createDirectRecord($santri, $semester, $validated, $request->user()->id);
@@ -166,6 +165,8 @@ class KesehatanController extends Controller
 
     public function verify(Request $request, KesehatanPerawatan $perawatan): RedirectResponse
     {
+        $this->workspace->resolveActiveSemesterOrFail($perawatan->semester_id, 'Verifikasi laporan kesehatan');
+
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected'])],
             'status_perawatan' => ['nullable', Rule::in(['dirawat_uks', 'istirahat_asrama', 'pulang_sakit'])],
@@ -187,6 +188,8 @@ class KesehatanController extends Controller
 
     public function markRecovered(Request $request, KesehatanPerawatan $perawatan): RedirectResponse
     {
+        $this->workspace->resolveActiveSemesterOrFail($perawatan->semester_id, 'Pembaruan status sembuh');
+
         $validated = $request->validate([
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:'.$perawatan->tanggal_mulai->format('Y-m-d')],
             'tindakan_medis' => ['nullable', 'string', 'max:2000'],

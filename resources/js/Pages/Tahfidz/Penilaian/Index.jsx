@@ -491,24 +491,7 @@ export default function TahfidzPenilaianIndex({
 
                     {/* Filter Bar */}
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
-                            <div>
-                                <label className="block text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
-                                    Periode Semester
-                                </label>
-                                <select
-                                    value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                                    onChange={(e) => navigateFilters({ semester_id: e.target.value, halaqah_id: '' })}
-                                    className="mt-0.5 h-8 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-800 sm:mt-1 sm:h-9 sm:px-2.5 sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {semesters.map((s) => (
-                                        <option key={s.id} value={String(s.id)}>
-                                            {s.nama} · {s.tahun_ajaran} {s.is_active ? '(Aktif)' : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                             <div>
                                 <label className="block text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
                                     Kelompok Halaqah
@@ -530,7 +513,7 @@ export default function TahfidzPenilaianIndex({
                                 </select>
                             </div>
 
-                            <div className="col-span-2 sm:col-span-1">
+                            <div>
                                 <label className="hidden text-[11px] font-medium text-slate-500 sm:block dark:text-gray-400">
                                     Cari Santri
                                 </label>

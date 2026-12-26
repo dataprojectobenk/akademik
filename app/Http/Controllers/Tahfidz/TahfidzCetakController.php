@@ -212,10 +212,10 @@ class TahfidzCetakController extends Controller
         $this->authorizeCetakManager($user, $halaqah);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Hitung ulang raport Tahfidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci.');
         }
@@ -240,11 +240,11 @@ class TahfidzCetakController extends Controller
         $this->authorizeCetakManager($user, $halaqah);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'status' => ['required', Rule::enum(StatusRaportTahfidz::class)],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pembaruan status raport Tahfidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci.');
         }
@@ -306,6 +306,8 @@ class TahfidzCetakController extends Controller
             abort(403, 'Anda tidak berhak mengubah status raport Tahfidz ini.');
         }
 
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Pembaruan status raport Tahfidz');
+
         if ($raport->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci.');
         }
@@ -341,6 +343,7 @@ class TahfidzCetakController extends Controller
     {
         $user = $request->user();
         $raport->loadMissing(['halaqah', 'santri']);
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Cetak raport Tahfidz');
 
         $this->authorizeRaportViewer($user, $raport);
 
@@ -398,6 +401,7 @@ class TahfidzCetakController extends Controller
     {
         $user = $request->user();
         $sertifikat->loadMissing(['santri', 'semester']);
+        $this->workspace->resolveActiveSemesterOrFail($sertifikat->semester_id, 'Cetak sertifikat Tahfidz');
 
         if (! $user->hasAnyRole(['super_admin', 'mudir', 'pj_tahfidz'])) {
             $hasAccess = TahfidzHalaqahSantri::query()

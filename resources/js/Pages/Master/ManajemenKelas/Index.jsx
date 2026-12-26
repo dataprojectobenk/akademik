@@ -203,17 +203,17 @@ export default function ManajemenKelasIndex({
                     periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum Ada Periode'
                 }
             >
-                <div className="mx-auto max-w-7xl space-y-4">
+                <div className="mx-auto max-w-7xl space-y-2.5 sm:space-y-4">
                     {/* Header */}
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                                <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
-                                    Manajemen Kelas &amp; Anggota Rombel
+                                <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                                    Manajemen Kelas
                                 </h1>
                                 {selectedTa?.is_active && (
                                     <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                        Tertaut Tahun Aktif
+                                        Tahun Aktif
                                     </span>
                                 )}
                             </div>
@@ -222,16 +222,16 @@ export default function ManajemenKelasIndex({
                             </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <Link
                                 href={appUrl('/rombel')}
-                                className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
+                                className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3 sm:text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                             >
-                                &larr; Rombel &amp; Wali Kelas
+                                &larr; Rombel
                             </Link>
                             <Link
                                 href={appUrl('/santri')}
-                                className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
+                                className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3 sm:text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                             >
                                 Data Santri
                             </Link>
@@ -241,68 +241,54 @@ export default function ManajemenKelasIndex({
                     <FormErrorAlert errors={pageErrors} />
 
                     {/* Selector Tahun Ajaran & Kelas Target */}
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3.5 dark:border-[#1F2937] dark:bg-[#111827]">
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-12 md:gap-3">
                             <div className="md:col-span-4">
-                                <label htmlFor="mk-ta" className="block text-[11px] font-medium text-slate-500 dark:text-gray-400">
-                                    Tahun Ajaran
-                                </label>
-                                <select
-                                    id="mk-ta"
-                                    value={selectedTa?.id ? String(selectedTa.id) : ''}
-                                    onChange={(e) =>
-                                        navigateContext({
-                                            tahun_ajaran_id: e.target.value,
-                                            kelas_id: '',
-                                        })
-                                    }
-                                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {tahunAjarans.map((ta) => (
-                                        <option key={ta.id} value={String(ta.id)}>
-                                            {ta.nama} {ta.is_active ? '(Tahun Aktif)' : ''} · {ta.kelas_count} kelas
-                                        </option>
-                                    ))}
-                                </select>
+                                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px] sm:font-medium sm:normal-case dark:text-gray-400">
+                                    Tahun Ajaran Aktif
+                                </span>
+                                <div className="mt-0.5 flex h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-800 sm:mt-1 sm:h-9 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                    {selectedTa ? `${selectedTa.nama} · ${selectedTa.kelas_count} kelas` : 'Belum diatur'}
+                                </div>
                             </div>
 
                             <div className="md:col-span-5">
-                                <label htmlFor="mk-kelas" className="block text-[11px] font-medium text-slate-500 dark:text-gray-400">
-                                    Kelas Target Dikelola
+                                <label htmlFor="mk-kelas" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px] sm:font-medium sm:normal-case dark:text-gray-400">
+                                    Kelas Target
                                 </label>
                                 <select
                                     id="mk-kelas"
                                     value={activeTargetKelas?.id ? String(activeTargetKelas.id) : ''}
                                     onChange={(e) => navigateContext({ kelas_id: e.target.value })}
-                                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium text-slate-800 sm:mt-1 sm:h-9 sm:px-2.5 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                 >
                                     {kelasList.length === 0 ? (
-                                        <option value="">-- Belum ada kelas di Tahun Ajaran ini --</option>
+                                        <option value="">-- Belum ada kelas --</option>
                                     ) : (
                                         kelasList.map((k) => (
                                             <option key={k.id} value={String(k.id)}>
-                                                {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'} · {k.santri_count} santri)
+                                                {k.nama_kelas} ({k.jenis_kelamin === 'P' ? 'Pi' : 'Pa'} · {k.santri_count})
                                             </option>
                                         ))
                                     )}
                                 </select>
                             </div>
 
-                            <div className="flex flex-col justify-end md:col-span-3">
+                            <div className="col-span-2 flex flex-col justify-end md:col-span-3">
                                 {activeTargetKelas ? (
-                                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] dark:border-gray-800 dark:bg-[#0B0F17]">
+                                    <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] md:block dark:border-gray-800 dark:bg-[#0B0F17]">
                                         <div className="font-semibold text-slate-800 dark:text-gray-200">
                                             Wali: {activeTargetKelas.wali_kelas_nama}
                                         </div>
                                         <div className="text-slate-500 dark:text-gray-400">
-                                            {activeTargetKelas.jenjang.toUpperCase()} · Tingkat {activeTargetKelas.tingkat_kelas} ·{' '}
+                                            {activeTargetKelas.jenjang.toUpperCase()} · {activeTargetKelas.tingkat_kelas} ·{' '}
                                             {activeTargetKelas.jenis_kelamin === 'P' ? 'Akhwat' : 'Ikhwan'}
                                         </div>
                                     </div>
                                 ) : (
                                     <Link
                                         href={appUrl('/rombel')}
-                                        className="inline-flex h-9 items-center justify-center rounded-lg bg-[#059669] px-3 text-xs font-semibold text-white hover:bg-[#047857]"
+                                        className="inline-flex h-8 items-center justify-center rounded-lg bg-[#059669] px-3 text-xs font-semibold text-white hover:bg-[#047857] sm:h-9"
                                     >
                                         + Buat Kelas di Rombel
                                     </Link>

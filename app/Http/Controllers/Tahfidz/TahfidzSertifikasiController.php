@@ -258,7 +258,7 @@ class TahfidzSertifikasiController extends Controller
     {
         $validated = $this->validatePayload($request, requireContext: true);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan sertifikasi PTM/PAM');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, data sertifikasi tidak dapat ditambahkan.');
         }
@@ -292,6 +292,7 @@ class TahfidzSertifikasiController extends Controller
     public function update(Request $request, TahfidzSertifikat $sertifikat): RedirectResponse
     {
         $semester = $sertifikat->semester;
+        $this->workspace->resolveActiveSemesterOrFail($sertifikat->semester_id, 'Pembaruan sertifikasi PTM/PAM');
         if ($semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, data sertifikasi tidak dapat diubah.');
         }
@@ -324,6 +325,7 @@ class TahfidzSertifikasiController extends Controller
     public function destroy(Request $request, TahfidzSertifikat $sertifikat): RedirectResponse
     {
         $semester = $sertifikat->semester;
+        $this->workspace->resolveActiveSemesterOrFail($sertifikat->semester_id, 'Penghapusan sertifikasi PTM/PAM');
         if ($semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, data sertifikasi tidak dapat dihapus.');
         }
@@ -356,7 +358,7 @@ class TahfidzSertifikasiController extends Controller
         ];
 
         if ($requireContext) {
-            $rules['semester_id'] = ['required', 'integer', 'exists:semesters,id'];
+            $rules['semester_id'] = ['nullable', 'integer', 'exists:semesters,id'];
             $rules['santri_id'] = ['required', 'integer', 'exists:santris,id'];
         }
 

@@ -46,7 +46,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'santri_id' => ['required', 'integer', 'exists:santris,id'],
             'kategori_id' => ['nullable', 'integer', 'exists:pesantren_pelanggaran_kategoris,id'],
             'tanggal' => ['required', 'date'],
@@ -57,7 +57,8 @@ class PelanggaranPerizinanController extends Controller
             'status' => ['nullable', Rule::in(array_column(StatusPelanggaran::cases(), 'value'))],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan pelanggaran');
+        $validated['semester_id'] = $semester->id;
         $santri = Santri::query()->findOrFail($validated['santri_id']);
         $this->authorizeSantriScope($user, $santri, $semester);
 
@@ -73,6 +74,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $pelanggaran->loadMissing(['santri', 'semester']);
+        $this->workspace->resolveActiveSemesterOrFail($pelanggaran->semester_id, 'Pembaruan status pelanggaran');
         if ($pelanggaran->santri && $pelanggaran->semester) {
             $this->authorizeSantriScope($user, $pelanggaran->santri, $pelanggaran->semester);
         }
@@ -101,6 +103,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $pelanggaran->loadMissing(['santri', 'semester']);
+        $this->workspace->resolveActiveSemesterOrFail($pelanggaran->semester_id, 'Penghapusan catatan pelanggaran');
         if ($pelanggaran->santri && $pelanggaran->semester) {
             $this->authorizeSantriScope($user, $pelanggaran->santri, $pelanggaran->semester);
         }
@@ -118,7 +121,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'santri_id' => ['required', 'integer', 'exists:santris,id'],
             'jenis_izin' => ['required', Rule::in(array_column(JenisPerizinan::cases(), 'value'))],
             'keperluan' => ['required', 'string', 'max:255'],
@@ -136,7 +139,8 @@ class PelanggaranPerizinanController extends Controller
             'catatan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan perizinan');
+        $validated['semester_id'] = $semester->id;
         $santri = Santri::query()->findOrFail($validated['santri_id']);
         $this->authorizeSantriScope($user, $santri, $semester);
 
@@ -152,6 +156,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $perizinan->loadMissing(['santri', 'semester']);
+        $this->workspace->resolveActiveSemesterOrFail($perizinan->semester_id, 'Verifikasi perizinan');
         if ($perizinan->santri && $perizinan->semester) {
             $this->authorizeSantriScope($user, $perizinan->santri, $perizinan->semester);
         }
@@ -182,6 +187,7 @@ class PelanggaranPerizinanController extends Controller
         $this->authorizeWrite($user);
 
         $perizinan->loadMissing(['santri', 'semester']);
+        $this->workspace->resolveActiveSemesterOrFail($perizinan->semester_id, 'Pencatatan kepulangan santri');
         if ($perizinan->santri && $perizinan->semester) {
             $this->authorizeSantriScope($user, $perizinan->santri, $perizinan->semester);
         }

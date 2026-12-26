@@ -39,10 +39,7 @@ class ManajemenKelasController extends Controller
             ?? $tahunAjarans->firstWhere('is_active', true)?->id
             ?? $tahunAjarans->first()?->id;
 
-        $requestedTaId = $request->integer('tahun_ajaran_id');
-        $selectedTa = $requestedTaId
-            ? ($tahunAjarans->firstWhere('id', $requestedTaId) ?? $tahunAjarans->firstWhere('id', $activeTaId))
-            : $tahunAjarans->firstWhere('id', $activeTaId);
+        $selectedTa = $tahunAjarans->firstWhere('id', $activeTaId);
 
         $kelasList = $selectedTa
             ? Kelas::query()

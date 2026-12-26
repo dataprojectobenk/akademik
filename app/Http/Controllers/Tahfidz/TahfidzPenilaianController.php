@@ -264,7 +264,7 @@ class TahfidzPenilaianController extends Controller
         }
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.santri_id' => ['required', 'integer', 'exists:santris,id'],
             'entries.*.nilai_bacaan_halaman_acak' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -274,7 +274,7 @@ class TahfidzPenilaianController extends Controller
             'entries.*.rekomendasi_kenaikan_mustawa' => ['nullable', 'boolean'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan nilai Tahsin');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, nilai Tahsin tidak dapat disimpan.');
         }
@@ -354,7 +354,7 @@ class TahfidzPenilaianController extends Controller
         }
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.santri_id' => ['required', 'integer', 'exists:santris,id'],
             'entries.*.total_juz_akhir' => ['nullable', 'numeric', 'min:0', 'max:30'],
@@ -363,7 +363,7 @@ class TahfidzPenilaianController extends Controller
             'entries.*.rekomendasi_kenaikan_mustawa' => ['nullable', 'boolean'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan rekap penilaian Tahfizh');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, rekap penilaian Tahfizh tidak dapat disimpan.');
         }
@@ -442,7 +442,7 @@ class TahfidzPenilaianController extends Controller
         }
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'santri_id' => ['required', 'integer', 'exists:santris,id'],
             'juz_ke' => ['required', 'integer', 'min:1', 'max:30'],
             'nilai_tasmi' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -453,7 +453,7 @@ class TahfidzPenilaianController extends Controller
             'catatan' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan nilai ujian juz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, nilai ujian juz tidak dapat ditambahkan.');
         }
@@ -528,6 +528,7 @@ class TahfidzPenilaianController extends Controller
     public function updateJuz(Request $request, TahfidzRaportJuz $raportJuz): RedirectResponse
     {
         $raport = $raportJuz->raport()->with(['semester', 'halaqah'])->firstOrFail();
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Pembaruan nilai ujian juz');
         if ($raport->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, nilai ujian juz tidak dapat diubah.');
         }
@@ -590,6 +591,7 @@ class TahfidzPenilaianController extends Controller
     public function destroyJuz(Request $request, TahfidzRaportJuz $raportJuz): RedirectResponse
     {
         $raport = $raportJuz->raport()->with(['semester', 'halaqah'])->firstOrFail();
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Penghapusan nilai ujian juz');
         if ($raport->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, nilai ujian juz tidak dapat dihapus.');
         }
@@ -649,12 +651,12 @@ class TahfidzPenilaianController extends Controller
 
         $validated = $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'mode' => ['required', Rule::in(['tahsin', 'tahfizh'])],
             'halaqah_id' => ['nullable', 'integer', 'exists:tahfidz_halaqahs,id'],
         ]);
 
-        $semester = Semester::query()->with('tahunAjaran')->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pratinjau impor penilaian Tahfidz');
         $targetHalaqah = ! empty($validated['halaqah_id'])
             ? TahfidzHalaqah::query()->with('mustawa')->find($validated['halaqah_id'])
             : null;
@@ -683,7 +685,7 @@ class TahfidzPenilaianController extends Controller
         $this->authorizeImportOperator($request->user());
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'mode' => ['required', Rule::in(['tahsin', 'tahfizh'])],
             'rows' => ['required', 'array', 'min:1'],
             'rows.*.is_valid' => ['required', 'boolean'],
@@ -705,7 +707,7 @@ class TahfidzPenilaianController extends Controller
             'rows.*.catatan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Impor penilaian Tahfidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, impor penilaian dibatalkan.');
         }

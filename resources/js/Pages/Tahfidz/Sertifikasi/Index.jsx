@@ -314,20 +314,6 @@ export default function TahfidzSertifikasiIndex({
                     <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-12 sm:gap-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">
                         <div className="sm:col-span-3">
                             <select
-                                aria-label="Filter semester"
-                                value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                                onChange={(e) => navigateFilters({ semester_id: e.target.value })}
-                                className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] sm:h-9 sm:px-2.5 sm:text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                            >
-                                {semesters.map((s) => (
-                                    <option key={s.id} value={String(s.id)}>
-                                        {s.nama} · {s.tahun_ajaran} {s.is_active ? '(Aktif)' : ''}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="sm:col-span-2">
-                            <select
                                 aria-label="Filter jenis ujian"
                                 value={jenisFilter}
                                 onChange={(e) => {
@@ -375,7 +361,7 @@ export default function TahfidzSertifikasiIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="col-span-2 flex gap-1.5 sm:col-span-3">
+                        <div className="col-span-2 flex gap-1.5 sm:col-span-5">
                             <input
                                 type="search"
                                 placeholder="Cari santri, NIS, no. sertifikat..."

@@ -168,10 +168,15 @@ class DataTransferController extends Controller
             'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
+        $activeSemester = Semester::query()->where('is_active', true)->firstOrFail();
+        if (! empty($validated['semester_id']) && (int) $validated['semester_id'] !== (int) $activeSemester->id) {
+            return back()->with('error', 'Impor nilai E-Rapor hanya diizinkan pada semester aktif.');
+        }
+
         $file = $request->file('file');
         $result = $this->raportImporter->import(
             filePath: $file->getRealPath(),
-            semesterId: ! empty($validated['semester_id']) ? (int) $validated['semester_id'] : null,
+            semesterId: $activeSemester->id,
             actingUserId: $request->user()?->id,
         );
 

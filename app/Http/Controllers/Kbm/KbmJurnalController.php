@@ -263,6 +263,7 @@ class KbmJurnalController extends Controller
         $validated = $this->validateJurnalRequest($request);
         $kelasMapel = KelasMataPelajaran::query()->with('semester', 'kelas')->findOrFail($validated['kelas_mata_pelajaran_id']);
         $this->workspace->authorizeMapelEditor($request->user(), $kelasMapel);
+        $this->workspace->resolveActiveSemesterOrFail($kelasMapel->semester_id, 'Pencatatan jurnal KBM');
 
         if ($kelasMapel->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci sehingga jurnal & absensi tidak dapat ditambahkan.');
@@ -287,6 +288,7 @@ class KbmJurnalController extends Controller
         $jurnal->loadMissing('kelasMataPelajaran.semester', 'kelasMataPelajaran.kelas');
         $kelasMapel = $jurnal->kelasMataPelajaran;
         $this->workspace->authorizeMapelEditor($request->user(), $kelasMapel);
+        $this->workspace->resolveActiveSemesterOrFail($kelasMapel->semester_id, 'Pembaruan jurnal KBM');
 
         if ($kelasMapel->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci sehingga jurnal & absensi tidak dapat diubah.');
@@ -317,6 +319,7 @@ class KbmJurnalController extends Controller
     {
         $jurnal->loadMissing('kelasMataPelajaran.semester');
         $this->workspace->authorizeMapelEditor($request->user(), $jurnal->kelasMataPelajaran);
+        $this->workspace->resolveActiveSemesterOrFail($jurnal->kelasMataPelajaran?->semester_id, 'Penghapusan jurnal KBM');
 
         if ($jurnal->kelasMataPelajaran?->semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci sehingga jurnal tidak dapat dihapus.');
@@ -334,9 +337,7 @@ class KbmJurnalController extends Controller
     {
         $user = $request->user();
         $period = $this->workspace->resolvePeriod($request);
-        $semester = $request->filled('semester_id')
-            ? $period['selectedSemester']
-            : ($period['activeSemester'] ?? $period['selectedSemester']);
+        $semester = $period['activeSemester'] ?? $period['selectedSemester'];
 
         $isGlobalViewer = $user->hasAnyRole(['super_admin', 'mudir']);
         $kelasList = $this->workspace->resolveAccessibleKelas($user, $semester, 'nilai');

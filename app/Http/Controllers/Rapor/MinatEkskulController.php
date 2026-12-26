@@ -193,7 +193,7 @@ class MinatEkskulController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'ekstrakurikuler_id' => ['required', 'integer', 'exists:ekstrakurikulers,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.raport_id' => ['required', 'integer', 'exists:raports,id'],
@@ -202,6 +202,7 @@ class MinatEkskulController extends Controller
             'entries.*.nilai_inovasi' => ['nullable', Rule::in(['A', 'B', 'C', 'D'])],
         ]);
 
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan nilai ekstrakurikuler');
         $ekskul = Ekstrakurikuler::query()->findOrFail($validated['ekstrakurikuler_id']);
         $isAllowed = $user->isSuperAdmin()
             || (int) $kelas->wali_kelas_id === (int) $user->id
@@ -214,12 +215,12 @@ class MinatEkskulController extends Controller
         $raports = Raport::query()
             ->with('semester')
             ->where('kelas_id', $kelas->id)
-            ->where('semester_id', $validated['semester_id'])
+            ->where('semester_id', $semester->id)
             ->whereIn('id', array_column($validated['entries'], 'raport_id'))
             ->get()
             ->keyBy('id');
 
-        if ($raports->first()?->semester?->is_locked) {
+        if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga data ekstrakurikuler tidak dapat diubah.');
         }
 
@@ -273,6 +274,7 @@ class MinatEkskulController extends Controller
             ->with('semester')
             ->where('kelas_id', $kelas->id)
             ->findOrFail($validated['kelas_mata_pelajaran_id']);
+        $this->workspace->resolveActiveSemesterOrFail($km->semester_id, 'Penyimpanan minat mata pelajaran');
 
         if ($km->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');

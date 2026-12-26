@@ -365,18 +365,10 @@ export default function TahfidzHalaqahIndex({
                     {/* KPI & Filter Strip */}
                     <div className="grid grid-cols-1 gap-2.5 sm:gap-3 lg:grid-cols-12">
                         <div className="rounded-lg border border-slate-200 bg-white p-3 lg:col-span-4 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Tahun Ajaran</div>
-                            <select
-                                value={selectedTahunAjaranId ? String(selectedTahunAjaranId) : ''}
-                                onChange={(e) => handleChangeTahunAjaran(e.target.value)}
-                                className="mt-1 h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                            >
-                                {tahunAjarans.map((ta) => (
-                                    <option key={ta.id} value={String(ta.id)}>
-                                        {ta.nama} {ta.is_active ? '(Aktif)' : ''}
-                                    </option>
-                                ))}
-                            </select>
+                            <div className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Tahun Ajaran Aktif</div>
+                            <div className="mt-1 flex h-8 items-center rounded border border-emerald-200 bg-emerald-50/70 px-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                {tahunAjarans.find((ta) => String(ta.id) === String(selectedTahunAjaranId))?.nama ?? 'Belum diatur'}
+                            </div>
                         </div>
                         <div className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:col-span-8">
                             <div className="rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">

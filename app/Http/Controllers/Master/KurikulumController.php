@@ -35,10 +35,7 @@ class KurikulumController extends Controller
             ->get();
 
         $activeSemester = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
-        $selectedSemesterId = $request->integer('semester_id') ?: $activeSemester?->id;
-        $selectedSemester = $selectedSemesterId
-            ? Semester::query()->with('tahunAjaran')->find($selectedSemesterId)
-            : $activeSemester;
+        $selectedSemester = $activeSemester ?? Semester::query()->with('tahunAjaran')->orderByDesc('id')->first();
 
         $kelasQuery = Kelas::query()
             ->with(['waliKelas:id,nama_lengkap,niy'])
@@ -187,14 +184,10 @@ class KurikulumController extends Controller
             ->get();
 
         $activeSemester = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
-        $selectedTahunAjaranId = $request->integer('tahun_ajaran_id') ?: $activeSemester?->tahun_ajaran_id;
-        $selectedSemester = $selectedTahunAjaranId
-            ? Semester::query()
-                ->where('tahun_ajaran_id', $selectedTahunAjaranId)
-                ->orderByDesc('is_active')
-                ->orderBy('kode_angka')
-                ->first()
-            : $activeSemester;
+        $selectedTahunAjaranId = $activeSemester?->tahun_ajaran_id
+            ?? $tahunAjarans->firstWhere('is_active', true)?->id
+            ?? $tahunAjarans->first()?->id;
+        $selectedSemester = $activeSemester;
 
         $kelasQuery = Kelas::query()
             ->with(['waliKelas:id,nama_lengkap,niy', 'tahunAjaran:id,nama'])

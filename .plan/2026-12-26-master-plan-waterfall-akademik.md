@@ -2,7 +2,7 @@
 
 - **Proyek**: Sistem Informasi Akademik Pesantren Mafatih (`D:\Project\mafatih\akademik`)
 - **Tanggal Pembaruan**: 26 Desember 2026
-- **Basis Snapshot Kode**: 46 file migrasi, **84/84 test lulus** (`1.587 assertions`), `npm run build` sukses
+- **Basis Snapshot Kode**: 47 file migrasi, **86/86 test lulus** (`1.622 assertions`), `npm run build` sukses
 - **Tujuan Dokumen**: Peta jalan pengembangan terstruktur berbasis metode **Waterfall** (*Requirements → System & DB Design → Implementation → Integration → Testing/Verification → Deployment*) lengkap dengan status progres `[x]` (selesai) dan `[ ]` (belum dikerjakan) untuk pemantauan fitur.
 
 ---
@@ -12,10 +12,10 @@
 | Fase Waterfall | Fokus Utama | Status |
 | :--- | :--- | :---: |
 | **Fase 1: Requirements & Architecture** | ADR, stack teknologi, RBAC, desain integrasi & aturan bisnis | Selesai (Diperbarui berkala) |
-| **Fase 2: System & Database Design** | Skema MySQL/SQLite, ERD, 46 migrasi, seeder & kontrak API | Selesai untuk modul aktif; tersisa skema 2 modul pesantren |
-| **Fase 3: Implementation (Core & Modul)** | Master Data, Manajemen Kelas, E-Rapor, Tahfidz, KBM, UKS, Pelanggaran & Izin | Sebagian Besar Selesai (tersisa 2 modul manajemen pesantren) |
+| **Fase 2: System & Database Design** | Skema MySQL/SQLite, ERD, 47 migrasi, seeder & kontrak API | Selesai untuk modul aktif; tersisa skema `Koordinasi Sarpras` |
+| **Fase 3: Implementation (Core & Modul)** | Master Data, Manajemen Kelas, E-Rapor, Tahfidz, KBM, UKS, Pelanggaran & Absensi Harian | Sebagian Besar Selesai (tersisa `Koordinasi Sarpras`) |
 | **Fase 4: Integration & API** | API Portal Wali & impor DB kantin selesai; push job kantin & BWA tertunda | Parsial (API & Impor Selesai; Push Sync Belum) |
-| **Fase 5: Testing & Verification** | Feature test per modul, build produksi Vite, Pint code formatting | Lulus untuk modul selesai (`84/84`); modul baru menyusul |
+| **Fase 5: Testing & Verification** | Feature test per modul, build produksi Vite, Pint code formatting | Lulus untuk modul selesai (`86/86`); modul baru menyusul |
 | **Fase 6: Deployment & Maintenance** | Konfigurasi Apache subfolder, `.env.production`, panduan operasional | Siap Deploy untuk rilis inti; update bertahap saat modul baru rilis |
 
 ---
@@ -30,22 +30,22 @@
 
 ### 1.2 Kebijakan Integrasi Lanjutan (Menunggu Keputusan Final Eksternal)
 - [ ] Konfirmasi jadwal implementasi Push Sinkronisasi Santri dari `akademik` → `kasa_apps` / BWA-Digibi (tergantung kesiapan Fase 0 BWA pada `kasa_apps`).
-- [ ] Analisis kebutuhan & aturan bisnis detail 2 modul Manajemen Pesantren lanjutan (`Absensi Santri Harian` asrama/shalat dan `Koordinasi Sarpras`).
+- [ ] Analisis kebutuhan & aturan bisnis modul Manajemen Pesantren tersisa (`Koordinasi Sarpras`).
 
 ---
 
 ## Fase 2 — Perancangan Sistem & Database (*System & Database Design*)
 
-### 2.1 Skema Database Selesai (46 Migrasi)
+### 2.1 Skema Database Selesai (47 Migrasi)
 - [x] Skema Inti Auth & RBAC: `users`, `personal_access_tokens`, `jabatans`, `roles`, `role_user`, `cache`, `jobs` (`0001_01_01_*`, `2026_12_11_143925_*`, `2026_12_12_100001_*`, `2026_12_21_100003_*`).
 - [x] Skema Master Akademik & Kurikulum: `pengaturan_lembagas`, `tahun_ajarans`, `semesters`, `kelas` (termasuk `jenis_kelamin`), `santris`, `santri_orang_tuas`, `kelas_santris`, `mata_pelajarans`, `kelas_mata_pelajarans`, `ekstrakurikulers`, `aspek_sikap_perilakus` (`2026_12_11_100001` s.d. `100011`, `2026_12_12_100002`).
 - [x] Skema E-Rapor Akademik: `raports`, `raport_nilais`, `raport_ekstrakurikulers`, `raport_sikap_perilakus`, `raport_prestasis` (`2026_12_11_100012` s.d. `100016`).
 - [x] Skema Tahfidz & Tahsin (Mustawa 1–6): `tahfidz_mustawas`, `tahfidz_halaqahs`, `tahfidz_halaqah_santris`, `tahfidz_profils`, `tahfidz_setorans`, `tahfidz_sertifikats`, `tahfidz_sertifikat_juzs`, `tahfidz_raports`, `tahfidz_raport_tahsins`, `tahfidz_raport_juzs`, `tahfidz_raport_kehadirans`, `tahfidz_pengaturans`, `tahfidz_absensi_sesis`, `tahfidz_absensi_ketidakhadirans` (`2026_12_16_100001` s.d. `2026_12_20_100001`).
 - [x] Skema Jurnal KBM & Divisi Kesehatan: `kbm_jurnal_pertemuans`, `kbm_absensi_ketidakhadirans`, `kesehatan_perawatans`, serta pemisahan izin `kbm.rekap.pengampu` / `wali` / `admin` (`2026_12_21_100001` s.d. `100004`).
 - [x] Skema Catatan Pelanggaran & Perizinan Asrama: `pesantren_pelanggaran_kategoris`, `pesantren_pelanggarans`, `pesantren_perizinans` (`2026_12_26_100001`).
+- [x] Skema Absensi Santri Harian: `pesantren_absensi_kegiatans`, `pesantren_absensi_sesis`, `pesantren_absensi_ketidakhadirans` (`2026_12_26_100002`).
 
 ### 2.2 Skema Database Belum Dibuat
-- [ ] Skema tabel **Absensi Santri Harian** (shalat berjamaah, asrama/malam, apel/kegiatan umum pesantren).
 - [ ] Skema tabel **Koordinasi Sarpras** (inventaris kelas/asrama, laporan kerusakan, tindak lanjut perbaikan).
 - [ ] *(Opsional bila push job diaktifkan)* Tabel log antrean sinkronisasi (`integration_sync_logs`) untuk memantau status push `akademik` → `kasa_apps`.
 
@@ -90,9 +90,9 @@
 - [x] Rekap Absensi Pengampu (per pertemuan `ptm`), Wali Kelas, & Admin (satuan hari) + sinkronisasi ke E-Rapor ([`KbmRekapAbsensiController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Kbm/KbmRekapAbsensiController.php), [`KbmAbsensiService.php`](file:///D:/Project/mafatih/akademik/app/Services/Kbm/KbmAbsensiService.php)).
 - [x] Unit Kesehatan Santri (UKS) & alur verifikasi 2 arah laporan sakit kelas (`pending`/`approved`/`rejected`) ([`KesehatanController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Kesehatan/KesehatanController.php), [`KesehatanService.php`](file:///D:/Project/mafatih/akademik/app/Services/Kesehatan/KesehatanService.php)).
 - [x] **Modul Catatan Pelanggaran & Perizinan Asrama** (`pesantren.pelanggaran`): master tata tertib & poin, pencatatan kasus, progres pembinaan, perizinan keluar/pulang dengan deteksi terlambat otomatis, dan ekspor Excel ([`PelanggaranPerizinanController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Pesantren/PelanggaranPerizinanController.php), [`Pelanggaran/Index.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Pages/Pesantren/Pelanggaran/Index.jsx)).
+- [x] **Modul Absensi Santri Harian** (`pesantren.absensi`): *Negative Attendance* shalat wajib & kegiatan asrama, deteksi otomatis sakit UKS & izin keluar/pulang, rekap bulanan/semester, dan ekspor Excel ([`AbsensiHarianController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Pesantren/AbsensiHarianController.php), [`AbsensiHarian/Index.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Pages/Pesantren/AbsensiHarian/Index.jsx)).
 
 ### 3.6 Modul Manajemen Pesantren Lanjutan (Belum Dikerjakan — Menu `planned: true`)
-- [ ] **Modul Absensi Santri Harian** (`pesantren.absensi` di [`ZenithShell.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Components/ZenithShell.jsx#L96-L102)): pencatatan absensi shalat wajib, kegiatan asrama/malam, & rekap kedisiplinan kehadiran harian.
 - [ ] **Modul Koordinasi Sarpras** (`pesantren.sarpras` di [`ZenithShell.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Components/ZenithShell.jsx#L110-L116)): inventaris fasilitas kelas/asrama, tiket laporan kerusakan dari asatidz/musyrif, dan status tindak lanjut perbaikan.
 
 ---
@@ -111,7 +111,7 @@
 
 ## Fase 5 — Pengujian & Verifikasi (*Testing & Verification*)
 
-### 5.1 Test Suite yang Sudah Ada & Lulus (84 Tests / 1.587 Assertions)
+### 5.1 Test Suite yang Sudah Ada & Lulus (86 Tests / 1.622 Assertions)
 - [x] [`AuthAndRbacTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/AuthAndRbacTest.php) & [`SubfolderDeploymentAndApiSecurityTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/SubfolderDeploymentAndApiSecurityTest.php)
 - [x] [`RaportSchemaAndSeederTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/RaportSchemaAndSeederTest.php) & [`MasterDataStage3ATest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/MasterDataStage3ATest.php)
 - [x] [`KurikulumTransitionAndKenaikanKelasTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/KurikulumTransitionAndKenaikanKelasTest.php)
@@ -119,9 +119,10 @@
 - [x] [`TahfidzSchemaAndSeederTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzSchemaAndSeederTest.php), [`TahfidzStage2Test.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzStage2Test.php), [`TahfidzStage3Test.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzStage3Test.php), [`TahfidzStage3BTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzStage3BTest.php), [`TahfidzStage4Test.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzStage4Test.php), [`TahfidzStage5Test.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzStage5Test.php), [`TahfidzRegressionAndRateLimitTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/TahfidzRegressionAndRateLimitTest.php)
 - [x] [`KbmJurnalAndKesehatanTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/KbmJurnalAndKesehatanTest.php)
 - [x] [`PelanggaranAndPerizinanTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/PelanggaranAndPerizinanTest.php)
+- [x] [`AbsensiHarianPesantrenTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/AbsensiHarianPesantrenTest.php)
 
 ### 5.2 Pengujian yang Belum Ada (Menunggu Fitur Terkait)
-- [ ] Feature test untuk modul **Absensi Santri Harian** dan **Koordinasi Sarpras**.
+- [ ] Feature test untuk modul **Koordinasi Sarpras**.
 - [ ] Feature test untuk **Push Sync Santri** (`SyncSantriToKantinJob` dengan `Http::fake()`).
 - [ ] Uji UAT (*User Acceptance Test*) end-to-end dengan data riil MySQL sebelum pergantian semester / pelaporan resmi.
 
@@ -141,6 +142,5 @@
 
 ## Prioritas Eksekusi Sisa Pekerjaan (Rekomendasi Urutan)
 
-1. **Prioritas 1 (Operasional Harian Kepesantrenan)**: Implementasi **Absensi Santri Harian** (`pesantren.absensi`) untuk pencatatan kehadiran shalat wajib dan kegiatan asrama.
-2. **Prioritas 2 (Fasilitas)**: Implementasi **Koordinasi Sarpras** (`pesantren.sarpras`).
-3. **Prioritas 3 (Otomasi Lintas Sistem)**: Implementasi **Push Sync Santri (`SyncSantriToKantinJob`)** ke `kasa_apps` setelah Fase 0 integrasi BWA/kantin disepakati.
+1. **Prioritas Berikutnya (Fasilitas)**: Implementasi **Koordinasi Sarpras** (`pesantren.sarpras`).
+2. **Prioritas Lintas Sistem**: Implementasi **Push Sync Santri (`SyncSantriToKantinJob`)** ke `kasa_apps` setelah Fase 0 integrasi BWA/kantin disepakati.

@@ -48,8 +48,8 @@ class TahfidzHalaqahController extends Controller
         $activeSemester = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
         $tahunAjarans = TahunAjaran::query()->orderByDesc('tahun_mulai')->get(['id', 'nama', 'is_active']);
 
-        $selectedTahunAjaranId = $request->integer('tahun_ajaran_id')
-            ?: $activeSemester?->tahun_ajaran_id
+        $selectedTahunAjaranId = $activeSemester?->tahun_ajaran_id
+            ?: $tahunAjarans->firstWhere('is_active', true)?->id
             ?: $tahunAjarans->first()?->id;
 
         $mustawas = TahfidzMustawa::query()->orderBy('urutan')->get();
@@ -212,23 +212,32 @@ class TahfidzHalaqahController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $activeSemester = Semester::query()->where('is_active', true)->first();
+        $activeTaId = $activeSemester?->tahun_ajaran_id
+            ?? TahunAjaran::query()->where('is_active', true)->value('id')
+            ?? TahunAjaran::query()->orderByDesc('tahun_mulai')->value('id');
+
         $validated = $request->validate([
-            'tahun_ajaran_id' => ['required', 'integer', 'exists:tahun_ajarans,id'],
+            'tahun_ajaran_id' => ['nullable', 'integer', 'exists:tahun_ajarans,id'],
             'mustawa_id' => ['required', 'integer', 'exists:tahfidz_mustawas,id'],
             'nama_halaqah' => [
                 'required',
                 'string',
                 'max:100',
                 Rule::unique('tahfidz_halaqahs', 'nama_halaqah')
-                    ->where('tahun_ajaran_id', $request->integer('tahun_ajaran_id')),
+                    ->where('tahun_ajaran_id', $activeTaId),
             ],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'muhaffizh_id' => ['nullable', 'integer', 'exists:users,id'],
             'is_active' => ['boolean'],
         ]);
 
+        if (! empty($validated['tahun_ajaran_id']) && (int) $validated['tahun_ajaran_id'] !== (int) $activeTaId) {
+            return back()->withErrors(['tahun_ajaran_id' => 'Penambahan halaqah hanya diizinkan pada Tahun Ajaran aktif.']);
+        }
+
         TahfidzHalaqah::query()->create([
-            'tahun_ajaran_id' => $validated['tahun_ajaran_id'],
+            'tahun_ajaran_id' => $activeTaId,
             'mustawa_id' => $validated['mustawa_id'],
             'nama_halaqah' => trim($validated['nama_halaqah']),
             'jenis_kelamin' => $validated['jenis_kelamin'],
@@ -455,8 +464,13 @@ class TahfidzHalaqahController extends Controller
 
     public function commitImport(Request $request): RedirectResponse
     {
+        $activeSemester = Semester::query()->where('is_active', true)->first();
+        $activeTaId = $activeSemester?->tahun_ajaran_id
+            ?? TahunAjaran::query()->where('is_active', true)->value('id')
+            ?? TahunAjaran::query()->orderByDesc('tahun_mulai')->value('id');
+
         $validated = $request->validate([
-            'tahun_ajaran_id' => ['required', 'integer', 'exists:tahun_ajarans,id'],
+            'tahun_ajaran_id' => ['nullable', 'integer', 'exists:tahun_ajarans,id'],
             'rows' => ['required', 'array', 'min:1'],
             'rows.*.santri_id' => ['nullable', 'integer', 'exists:santris,id'],
             'rows.*.mustawa_id' => ['nullable', 'integer', 'exists:tahfidz_mustawas,id'],
@@ -466,8 +480,12 @@ class TahfidzHalaqahController extends Controller
             'rows.*.juz_saat_ini' => ['nullable', 'integer', 'min:1', 'max:30'],
         ]);
 
+        if (! empty($validated['tahun_ajaran_id']) && (int) $validated['tahun_ajaran_id'] !== (int) $activeTaId) {
+            return back()->withErrors(['tahun_ajaran_id' => 'Impor halaqah hanya diizinkan pada Tahun Ajaran aktif.']);
+        }
+
         $result = $this->importService->commitImport(
-            (int) $validated['tahun_ajaran_id'],
+            (int) $activeTaId,
             $validated['rows'],
             $request->user()->id
         );

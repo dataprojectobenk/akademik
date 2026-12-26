@@ -8,7 +8,6 @@ use App\Models\Kelas;
 use App\Models\Raport;
 use App\Models\RaportPrestasi;
 use App\Models\Santri;
-use App\Models\Semester;
 use App\Services\Kbm\KbmAbsensiService;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
@@ -115,10 +114,10 @@ class AbsensiPrestasiController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Sinkronisasi absensi dari KBM');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }
@@ -137,7 +136,7 @@ class AbsensiPrestasiController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.raport_id' => ['required', 'integer', 'exists:raports,id'],
             'entries.*.sakit' => ['required', 'integer', 'min:0', 'max:200'],
@@ -145,7 +144,7 @@ class AbsensiPrestasiController extends Controller
             'entries.*.tanpa_keterangan' => ['required', 'integer', 'min:0', 'max:200'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan rekap ketidakhadiran');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }
@@ -181,6 +180,7 @@ class AbsensiPrestasiController extends Controller
     {
         $user = $request->user();
         $this->workspace->authorizeWaliOrAdmin($user, $raport->kelas);
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Penambahan catatan prestasi');
 
         if ($raport->semester?->is_locked || $raport->status !== 'draft') {
             return back()->with('error', 'Semester atau raport ini sudah terkunci.');
@@ -210,6 +210,7 @@ class AbsensiPrestasiController extends Controller
         }
 
         $this->workspace->authorizeWaliOrAdmin($request->user(), $raport->kelas);
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Penghapusan catatan prestasi');
 
         if ($raport->semester?->is_locked || $raport->status !== 'draft') {
             return back()->with('error', 'Semester atau raport ini sudah terkunci.');

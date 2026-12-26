@@ -204,21 +204,9 @@ export default function RombelIndex({
                         {/* Filter Bar */}
                         <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50/60 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937] dark:bg-[#0B0F17]/60">
                             <div className="flex flex-wrap items-center gap-2">
-                                <label htmlFor="rombel-filter-ta" className="text-xs font-medium text-slate-600 dark:text-gray-300">
-                                    Tahun Ajaran:
-                                </label>
-                                <select
-                                    id="rombel-filter-ta"
-                                    value={selectedTahunAjaranId ? String(selectedTahunAjaranId) : ''}
-                                    onChange={(e) => handleChangeTahunAjaran(e.target.value)}
-                                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 focus:border-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-600 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
-                                >
-                                    {tahunAjarans.map((ta) => (
-                                        <option key={ta.id} value={String(ta.id)}>
-                                            {ta.nama} {ta.is_active ? '(Aktif)' : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                <span className="inline-flex h-9 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                    TA Aktif: {tahunAjarans.find((ta) => String(ta.id) === String(selectedTahunAjaranId))?.nama ?? '-'}
+                                </span>
 
                                 <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-gray-700 dark:bg-[#111827]">
                                     {[
@@ -394,22 +382,10 @@ export default function RombelIndex({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {!editingKelas && (
                             <div className="sm:col-span-2">
-                                <label htmlFor="km-ta" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
-                                    Tahun Ajaran
-                                </label>
-                                <select
-                                    id="km-ta"
-                                    aria-invalid={Boolean(kelasForm.errors.tahun_ajaran_id)}
-                                    value={kelasForm.data.tahun_ajaran_id}
-                                    onChange={(e) => kelasForm.setData('tahun_ajaran_id', e.target.value)}
-                                    className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(kelasForm.errors.tahun_ajaran_id))}`}
-                                >
-                                    {tahunAjarans.map((ta) => (
-                                        <option key={ta.id} value={String(ta.id)}>
-                                            {ta.nama}
-                                        </option>
-                                    ))}
-                                </select>
+                                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                    Rombel baru akan ditambahkan ke Tahun Ajaran Aktif:{' '}
+                                    <strong>{tahunAjarans.find((ta) => String(ta.id) === String(kelasForm.data.tahun_ajaran_id))?.nama ?? '-'}</strong>
+                                </div>
                                 <FieldError message={kelasForm.errors.tahun_ajaran_id} />
                             </div>
                         )}

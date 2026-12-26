@@ -125,13 +125,13 @@ export default function KesehatanIndex({
                     periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum Ada Periode'
                 }
             >
-                <div className="mx-auto max-w-7xl space-y-4">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
-                                Unit Kesehatan Santri (Divisi Kesehatan / UKS)
+                <div className="mx-auto max-w-7xl space-y-2.5 sm:space-y-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                                Unit Kesehatan Santri (UKS)
                             </h1>
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
+                            <p className="mt-0.5 hidden text-xs text-slate-500 sm:block dark:text-gray-400">
                                 Pencatatan santri sakit/dirawat yang otomatis memberi tahu asatidz di kelas serta verifikasi laporan sakit mendadak dari KBM.
                             </p>
                         </div>
@@ -153,82 +153,84 @@ export default function KesehatanIndex({
                                     });
                                     setCreateModalOpen(true);
                                 }}
-                                className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3.5 text-xs font-semibold text-white hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950"
+                                className="inline-flex h-8 w-fit items-center rounded-lg bg-[#0B1713] px-3 text-[11px] font-semibold text-white hover:bg-[#162C24] sm:h-9 sm:px-3.5 sm:text-xs dark:bg-emerald-500 dark:text-slate-950"
                             >
                                 + Catat Santri Sakit / Dirawat
                             </button>
                         )}
                     </div>
 
-                    {/* KPI */}
-                    <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                                Menunggu Pemeriksaan UKS
+                    {/* KPI Compact Strip */}
+                    <section className="grid grid-cols-3 gap-1.5 sm:gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('pending')}
+                            className="rounded-xl border border-amber-200 bg-amber-50/50 p-2 text-left transition-colors hover:bg-amber-50 sm:p-4 dark:border-amber-900/50 dark:bg-amber-950/20"
+                        >
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 sm:text-[11px] dark:text-amber-300">
+                                <span className="sm:hidden">Antrean UKS</span>
+                                <span className="hidden sm:inline">Menunggu Pemeriksaan UKS</span>
                             </p>
-                            <p className="mt-1 font-mono text-2xl font-bold text-amber-900 dark:text-amber-200">
+                            <p className="mt-0.5 font-mono text-lg font-bold text-amber-900 sm:mt-1 sm:text-2xl dark:text-amber-200">
                                 {summary.pending_count}
                             </p>
-                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                            <p className="hidden text-[11px] text-amber-700 sm:block dark:text-amber-400">
                                 Laporan sakit mendadak dari kelas
                             </p>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                                Sedang Sakit / Dirawat Aktif
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('active')}
+                            className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2 text-left transition-colors hover:bg-emerald-50 sm:p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20"
+                        >
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-800 sm:text-[11px] dark:text-emerald-300">
+                                <span className="sm:hidden">Dirawat</span>
+                                <span className="hidden sm:inline">Sedang Sakit / Dirawat Aktif</span>
                             </p>
-                            <p className="mt-1 font-mono text-2xl font-bold text-emerald-900 dark:text-emerald-200">
+                            <p className="mt-0.5 font-mono text-lg font-bold text-emerald-900 sm:mt-1 sm:text-2xl dark:text-emerald-200">
                                 {summary.active_count}
                             </p>
-                            <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                            <p className="hidden text-[11px] text-emerald-700 sm:block dark:text-emerald-400">
                                 Otomatis tampil di jurnal kelas asatidz
                             </p>
-                        </div>
-                        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                Riwayat Sembuh / Ditolak
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('history')}
+                            className="rounded-xl border border-slate-200 bg-white p-2 text-left transition-colors hover:bg-slate-50 sm:p-4 dark:border-[#1F2937] dark:bg-[#111827]"
+                        >
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Riwayat</span>
+                                <span className="hidden sm:inline">Riwayat Sembuh / Ditolak</span>
                             </p>
-                            <p className="mt-1 font-mono text-2xl font-bold text-slate-900 dark:text-white">
+                            <p className="mt-0.5 font-mono text-lg font-bold text-slate-900 sm:mt-1 sm:text-2xl dark:text-white">
                                 {summary.history_count}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-gray-400">
+                            <p className="hidden text-[11px] text-slate-500 sm:block dark:text-gray-400">
                                 Tercatat pada semester terpilih
                             </p>
-                        </div>
+                        </button>
                     </section>
 
                     {/* Filter */}
-                    <section className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center dark:border-[#1F2937] dark:bg-[#111827]">
-                        <select
-                            aria-label="Semester"
-                            value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                            onChange={(e) => applyFilter({ semester_id: e.target.value })}
-                            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                        >
-                            {semesters.map((s) => (
-                                <option key={s.id} value={String(s.id)}>
-                                    {s.tahun_ajaran} · {s.nama} {s.is_active ? '(Aktif)' : ''}
-                                </option>
-                            ))}
-                        </select>
-
+                    <section className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 applyFilter({ q: searchText });
                             }}
-                            className="flex flex-1 items-center gap-2"
+                            className="flex flex-1 items-center gap-1.5 sm:gap-2"
                         >
                             <input
                                 type="search"
                                 placeholder="Cari nama atau NIS santri..."
                                 value={searchText}
                                 onChange={(e) => setSearchText(e.target.value)}
-                                className="h-9 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                className="h-8 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs sm:h-9 sm:px-3 dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                             />
                             <button
                                 type="submit"
-                                className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
+                                className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                             >
                                 Cari
                             </button>
@@ -236,23 +238,24 @@ export default function KesehatanIndex({
                     </section>
 
                     {/* Tabs */}
-                    <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-[#1F2937]">
+                    <div className="flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 dark:border-[#1F2937]">
                         {[
-                            { id: 'pending', label: `Antrean Laporan Kelas (${summary.pending_count})` },
-                            { id: 'active', label: `Sedang Sakit / Dirawat (${summary.active_count})` },
-                            { id: 'history', label: `Riwayat (${summary.history_count})` },
+                            { id: 'pending', label: `Antrean (${summary.pending_count})`, fullLabel: `Antrean Laporan Kelas (${summary.pending_count})` },
+                            { id: 'active', label: `Dirawat (${summary.active_count})`, fullLabel: `Sedang Sakit / Dirawat (${summary.active_count})` },
+                            { id: 'history', label: `Riwayat (${summary.history_count})`, fullLabel: `Riwayat (${summary.history_count})` },
                         ].map((tab) => (
                             <button
                                 key={tab.id}
                                 type="button"
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`relative px-3.5 py-2.5 text-xs font-semibold ${
+                                className={`relative shrink-0 whitespace-nowrap px-3 py-2 text-[11px] font-semibold sm:px-3.5 sm:py-2.5 sm:text-xs ${
                                     activeTab === tab.id
                                         ? 'text-emerald-700 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-emerald-600 dark:text-emerald-400'
                                         : 'text-slate-500 hover:text-slate-800 dark:text-gray-400'
                                 }`}
                             >
-                                {tab.label}
+                                <span className="sm:hidden">{tab.label}</span>
+                                <span className="hidden sm:inline">{tab.fullLabel}</span>
                             </button>
                         ))}
                     </div>

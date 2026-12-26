@@ -10,7 +10,6 @@ use App\Models\PengaturanLembaga;
 use App\Models\Raport;
 use App\Models\RaportNilai;
 use App\Models\Santri;
-use App\Models\Semester;
 use App\Models\User;
 use App\Services\Raport\RaportNilaiCalculator;
 use App\Services\Raport\RaportWorkspaceService;
@@ -126,10 +125,10 @@ class CetakRaportController extends Controller
         $this->authorizeStatusManager($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Hitung ulang peringkat raport');
         $this->workspace->ensureKelasRosterWithRaports($kelas, $semester, $user->id);
         $this->calculator->recalculateKelasRanking($kelas->id, $semester->id);
 
@@ -142,12 +141,12 @@ class CetakRaportController extends Controller
         $this->authorizeStatusManager($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'status' => ['required', Rule::in(['draft', 'final', 'published'])],
             'only_final' => ['nullable', 'boolean'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pembaruan status raport kelas');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }
@@ -200,13 +199,13 @@ class CetakRaportController extends Controller
         $this->authorizeStatusManager($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'status' => ['required', Rule::in(['draft', 'final', 'published'])],
             'raport_ids' => ['required', 'array', 'min:1'],
             'raport_ids.*' => ['integer'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pembaruan status raport terpilih');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }
@@ -249,6 +248,7 @@ class CetakRaportController extends Controller
         $user = $request->user();
         $raport->loadMissing('kelas.waliKelas', 'semester', 'santri:id,nama_lengkap');
         $this->authorizeStatusManager($user, $raport->kelas);
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Pembaruan status raport santri');
 
         if ($raport->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
@@ -308,6 +308,7 @@ class CetakRaportController extends Controller
     {
         $user = $request->user();
         $raport->loadMissing('kelas');
+        $this->workspace->resolveActiveSemesterOrFail($raport->semester_id, 'Cetak raport santri');
 
         if (! $this->canViewPrintForKelas($user, $raport->kelas)) {
             abort(403, 'Anda tidak berhak mencetak raport santri kelas ini.');

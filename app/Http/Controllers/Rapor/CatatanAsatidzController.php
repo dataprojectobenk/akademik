@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Rapor;
 use App\Http\Controllers\Controller;
 use App\Models\Kelas;
 use App\Models\Raport;
-use App\Models\Semester;
+use App\Models\Santri;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +34,7 @@ class CatatanAsatidzController extends Controller
             $roster = $this->workspace->ensureKelasRosterWithRaports($activeKelas, $semester, $user->id);
 
             $rows = $roster->values()->map(function (array $item, int $idx) {
-                /** @var \App\Models\Santri $santri */
+                /** @var Santri $santri */
                 $santri = $item['santri'];
                 /** @var Raport $raport */
                 $raport = $item['raport'];
@@ -76,14 +76,14 @@ class CatatanAsatidzController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.raport_id' => ['required', 'integer', 'exists:raports,id'],
             'entries.*.catatan_asatidz' => ['nullable', 'string', 'max:2000'],
             'entries.*.tanggapan_orang_tua' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan catatan asatidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }

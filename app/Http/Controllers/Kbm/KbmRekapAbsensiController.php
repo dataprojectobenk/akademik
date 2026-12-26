@@ -53,10 +53,10 @@ class KbmRekapAbsensiController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Sinkronisasi rekap absensi KBM');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci sehingga absensi raport tidak dapat disinkronkan.');
         }
@@ -136,11 +136,7 @@ class KbmRekapAbsensiController extends Controller
         /** @var User $user */
         $user = $request->user();
         $period = $this->workspace->resolvePeriod($request);
-
-        // Semua tampilan menggunakan periode semester aktif saat ini kecuali diminta eksplisit di query.
-        $semester = $request->filled('semester_id')
-            ? $period['selectedSemester']
-            : ($period['activeSemester'] ?? $period['selectedSemester']);
+        $semester = $period['activeSemester'] ?? $period['selectedSemester'];
 
         $kelasList = $this->resolveScopedKelas($user, $semester, $scope);
 

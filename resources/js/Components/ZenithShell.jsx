@@ -91,8 +91,8 @@ export const NAV_GROUPS = [
             {
                 id: 'absensi-harian',
                 label: 'Absensi Santri Harian',
+                href: '/absensi-harian',
                 icon: 'clock',
-                planned: true,
                 permissions: ['pesantren.absensi'],
                 roles: ['super_admin', 'mudir', 'wali_kelas', 'musyrif'],
             },

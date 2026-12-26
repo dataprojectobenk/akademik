@@ -8,7 +8,6 @@ use App\Models\Kelas;
 use App\Models\Raport;
 use App\Models\RaportSikapPerilaku;
 use App\Models\Santri;
-use App\Models\Semester;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -137,12 +136,12 @@ class SikapPerilakuController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'scores' => ['required', 'array'],
             'scores.*' => ['nullable', Rule::in(['A', 'B', 'C', 'D'])],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan nilai sikap & perilaku');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga nilai sikap & perilaku tidak dapat diubah.');
         }
@@ -184,11 +183,11 @@ class SikapPerilakuController extends Controller
         $this->workspace->authorizeWaliOrAdmin($user, $kelas);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'predikat' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pengisian default sikap & perilaku');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci.');
         }

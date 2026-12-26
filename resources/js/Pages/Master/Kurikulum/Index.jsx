@@ -432,31 +432,11 @@ export default function KurikulumIndex({
                                 {/* Integrated Class Selector & Action Bar */}
                                 <div className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/60 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937] dark:bg-[#0B0F17]/60">
                                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-                                        <div className="flex items-center gap-2">
-                                            <label htmlFor="kur-sem-select" className="text-xs font-semibold text-slate-700 dark:text-gray-200">
-                                                Semester:
-                                            </label>
-                                            <select
-                                                id="kur-sem-select"
-                                                value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                                                onChange={(e) =>
-                                                    router.get(
-                                                        appUrl('/kurikulum'),
-                                                        { semester_id: e.target.value },
-                                                        { preserveState: true, replace: true },
-                                                    )
-                                                }
-                                                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 dark:border-gray-700 dark:bg-[#111827] dark:text-white"
-                                            >
-                                                {tahunAjarans.flatMap((ta) =>
-                                                    ta.semesters.map((sem) => (
-                                                        <option key={sem.id} value={String(sem.id)}>
-                                                            {sem.nama} · {ta.nama} {sem.is_active ? '(Aktif)' : ''}
-                                                        </option>
-                                                    )),
-                                                )}
-                                            </select>
-                                        </div>
+                                        {selectedSemester && (
+                                            <span className="inline-flex h-9 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                Periode Aktif: {selectedSemester.nama} · {selectedSemester.tahun_ajaran}
+                                            </span>
+                                        )}
 
                                         <div className="flex items-center gap-2">
                                             <label htmlFor="kur-kelas-select" className="text-xs font-semibold text-slate-700 dark:text-gray-200">

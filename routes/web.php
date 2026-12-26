@@ -11,6 +11,7 @@ use App\Http\Controllers\Master\DataTransferController;
 use App\Http\Controllers\Master\KurikulumController;
 use App\Http\Controllers\Master\ManajemenKelasController;
 use App\Http\Controllers\Master\SantriController;
+use App\Http\Controllers\Pesantren\AbsensiHarianController;
 use App\Http\Controllers\Pesantren\PelanggaranPerizinanController;
 use App\Http\Controllers\Rapor\AbsensiPrestasiController;
 use App\Http\Controllers\Rapor\CatatanAsatidzController;
@@ -266,6 +267,16 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::post('/pelanggaran/kategori', [PelanggaranPerizinanController::class, 'storeKategori'])->name('pelanggaran.kategori.store');
         Route::put('/pelanggaran/kategori/{kategori}', [PelanggaranPerizinanController::class, 'updateKategori'])->name('pelanggaran.kategori.update');
         Route::get('/pelanggaran/export', [PelanggaranPerizinanController::class, 'exportExcel'])->name('pelanggaran.export');
+    });
+
+    // Modul Absensi Santri Harian (Shalat & Asrama)
+    Route::middleware('permission:pesantren.absensi')->group(function () {
+        Route::get('/absensi-harian', [AbsensiHarianController::class, 'index'])->name('absensi-harian.index');
+        Route::post('/absensi-harian', [AbsensiHarianController::class, 'store'])->name('absensi-harian.store');
+        Route::delete('/absensi-harian/sesi/{sesi}', [AbsensiHarianController::class, 'destroy'])->name('absensi-harian.destroy');
+        Route::post('/absensi-harian/kegiatan', [AbsensiHarianController::class, 'storeKegiatan'])->name('absensi-harian.kegiatan.store');
+        Route::put('/absensi-harian/kegiatan/{kegiatan}', [AbsensiHarianController::class, 'updateKegiatan'])->name('absensi-harian.kegiatan.update');
+        Route::get('/absensi-harian/export', [AbsensiHarianController::class, 'exportExcel'])->name('absensi-harian.export');
     });
 
     // Modul Tahfidz & Tahsin — Fase 2 (Pengaturan Fleksibel, Mustawa, Halaqah & Impor Sheet)

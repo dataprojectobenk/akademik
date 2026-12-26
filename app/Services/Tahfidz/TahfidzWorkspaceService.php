@@ -57,7 +57,7 @@ class TahfidzWorkspaceService
     }
 
     /**
-     * Ambil daftar semester dan semester terpilih (default semester aktif).
+     * Kunci periode operasional Tahfidz ke semester aktif tunggal.
      *
      * @return array{
      *     semesters: Collection<int, Semester>,
@@ -67,23 +67,48 @@ class TahfidzWorkspaceService
      */
     public function resolvePeriod(Request $request): array
     {
-        $semesters = Semester::query()
+        $activeSemester = Semester::query()
             ->with('tahunAjaran:id,tahun_mulai,tahun_selesai,nama,is_active')
-            ->orderByDesc('is_active')
+            ->where('is_active', true)
             ->orderByDesc('id')
-            ->get();
+            ->first()
+            ?? Semester::query()
+                ->with('tahunAjaran:id,tahun_mulai,tahun_selesai,nama,is_active')
+                ->orderByDesc('id')
+                ->first();
 
-        $activeSemester = $semesters->firstWhere('is_active', true) ?? $semesters->first();
-        $requestedId = $request->integer('semester_id');
-        $selectedSemester = $requestedId
-            ? ($semesters->firstWhere('id', $requestedId) ?? $activeSemester)
-            : $activeSemester;
+        $semesters = $activeSemester ? collect([$activeSemester]) : collect();
 
         return [
             'semesters' => $semesters,
-            'selectedSemester' => $selectedSemester,
+            'selectedSemester' => $activeSemester,
             'activeSemester' => $activeSemester,
         ];
+    }
+
+    /**
+     * Pastikan mutasi/akses operasional Tahfidz hanya berlangsung pada semester aktif tunggal.
+     */
+    public function resolveActiveSemesterOrFail(int|string|null $requestedSemesterId = null, string $context = 'Operasi Tahfidz'): Semester
+    {
+        $activeSemester = Semester::query()
+            ->with('tahunAjaran:id,tahun_mulai,tahun_selesai,nama,is_active')
+            ->where('is_active', true)
+            ->orderByDesc('id')
+            ->first()
+            ?? Semester::query()
+                ->with('tahunAjaran:id,tahun_mulai,tahun_selesai,nama,is_active')
+                ->orderByDesc('id')
+                ->firstOrFail();
+
+        if ($requestedSemesterId !== null && $requestedSemesterId !== '' && (int) $requestedSemesterId !== (int) $activeSemester->id) {
+            $label = "{$activeSemester->nama} · ".($activeSemester->tahunAjaran?->nama ?? '-');
+            throw ValidationException::withMessages([
+                'semester_id' => "{$context} hanya diizinkan pada periode semester aktif ({$label}).",
+            ]);
+        }
+
+        return $activeSemester;
     }
 
     /**

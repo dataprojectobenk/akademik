@@ -286,7 +286,7 @@ class TahfidzSetoranController extends Controller
     {
         $validated = $this->validateSetoran($request, requireContext: true);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan setoran harian');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, setoran baru tidak dapat ditambahkan.');
         }
@@ -330,6 +330,7 @@ class TahfidzSetoranController extends Controller
     public function update(Request $request, TahfidzSetoran $setoran): RedirectResponse
     {
         $semester = $setoran->semester;
+        $this->workspace->resolveActiveSemesterOrFail($setoran->semester_id, 'Pembaruan setoran harian');
         if ($semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, setoran tidak dapat diubah.');
         }
@@ -360,6 +361,7 @@ class TahfidzSetoranController extends Controller
     public function destroy(Request $request, TahfidzSetoran $setoran): RedirectResponse
     {
         $semester = $setoran->semester;
+        $this->workspace->resolveActiveSemesterOrFail($setoran->semester_id, 'Penghapusan setoran harian');
         if ($semester?->is_locked) {
             return back()->with('error', 'Semester telah dikunci, setoran tidak dapat dihapus.');
         }
@@ -388,7 +390,7 @@ class TahfidzSetoranController extends Controller
         $this->workspace->authorizeHalaqahEditor($request->user(), $halaqah);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.santri_id' => ['required', 'integer', 'exists:santris,id'],
             'entries.*.bulan' => ['required', 'integer', 'min:1', 'max:12'],
@@ -396,7 +398,7 @@ class TahfidzSetoranController extends Controller
             'entries.*.predikat' => ['nullable', Rule::enum(PredikatKehadiranHalaqah::class)],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Penyimpanan kehadiran halaqah');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, kehadiran halaqah tidak dapat diubah.');
         }
@@ -484,7 +486,7 @@ class TahfidzSetoranController extends Controller
         ];
 
         if ($requireContext) {
-            $rules['semester_id'] = ['required', 'integer', 'exists:semesters,id'];
+            $rules['semester_id'] = ['nullable', 'integer', 'exists:semesters,id'];
             $rules['halaqah_id'] = ['required', 'integer', 'exists:tahfidz_halaqahs,id'];
             $rules['santri_id'] = ['required', 'integer', 'exists:santris,id'];
         }

@@ -244,7 +244,7 @@ class TahfidzAbsensiController extends Controller
         $validSesiCodes = collect($pengaturan->resolvedSesiAbsensi())->pluck('kode')->all();
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'halaqah_id' => ['required', 'integer', 'exists:tahfidz_halaqahs,id'],
             'tanggal' => ['required', 'date'],
             'waktu_sesi' => ['required', 'string', Rule::in($validSesiCodes)],
@@ -255,7 +255,7 @@ class TahfidzAbsensiController extends Controller
             'exceptions.*.keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pencatatan absensi halaqah');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, absensi harian tidak dapat disimpan.');
         }
@@ -291,13 +291,13 @@ class TahfidzAbsensiController extends Controller
     public function syncRaport(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'halaqah_id' => ['required', 'integer', 'exists:tahfidz_halaqahs,id'],
             'bulan' => ['required', 'integer', 'min:1', 'max:12'],
             'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Sinkronisasi absensi tahfidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, rekap raport tidak dapat diubah.');
         }
@@ -357,12 +357,12 @@ class TahfidzAbsensiController extends Controller
 
         $validated = $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'bulan' => ['required', 'integer', 'min:1', 'max:12'],
             'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
         ]);
 
-        $semester = Semester::query()->with('tahunAjaran')->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Pratinjau impor absensi tahfidz');
         $pengaturan = $this->workspace->resolvePengaturan();
 
         $preview = $this->importService->preview(
@@ -384,7 +384,7 @@ class TahfidzAbsensiController extends Controller
         $this->authorizeAdminImport($request);
 
         $validated = $request->validate([
-            'semester_id' => ['required', 'integer', 'exists:semesters,id'],
+            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
             'rows' => ['required', 'array', 'min:1'],
             'rows.*.is_valid' => ['required', 'boolean'],
             'rows.*.santri_id' => ['nullable', 'integer', 'exists:santris,id'],
@@ -400,7 +400,7 @@ class TahfidzAbsensiController extends Controller
             'rows.*.catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $semester = Semester::query()->findOrFail($validated['semester_id']);
+        $semester = $this->workspace->resolveActiveSemesterOrFail($validated['semester_id'] ?? null, 'Impor rekap kehadiran tahfidz');
         if ($semester->is_locked) {
             return back()->with('error', 'Semester telah dikunci, impor rekap kehadiran dibatalkan.');
         }

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Rapor;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kelas;
-use App\Models\Semester;
 use App\Services\Raport\RaportSpreadsheetService;
 use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\RedirectResponse;
@@ -48,13 +47,10 @@ class NonAkademikTransferController extends Controller
             'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
         ]);
 
-        $semester = ! empty($validated['semester_id'])
-            ? Semester::query()->findOrFail((int) $validated['semester_id'])
-            : ($this->workspace->resolvePeriod($request)['selectedSemester']);
-
-        if (! $semester) {
-            return back()->with('error', 'Periode semester aktif belum ditemukan.');
-        }
+        $semester = $this->workspace->resolveActiveSemesterOrFail(
+            $validated['semester_id'] ?? null,
+            'Impor data non-akademik E-Rapor',
+        );
 
         if ($semester->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga data E-Rapor tidak dapat diimpor.');

@@ -289,23 +289,23 @@ export default function PelanggaranIndex({
                     periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum Ada Periode'
                 }
             >
-                <div className="mx-auto max-w-7xl space-y-4">
+                <div className="mx-auto max-w-7xl space-y-2.5 sm:space-y-4">
                     {/* Header */}
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
-                            <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
-                                Catatan Pelanggaran &amp; Perizinan Asrama
+                            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                                Pelanggaran &amp; Perizinan Asrama
                             </h1>
-                            <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
+                            <p className="mt-0.5 hidden text-xs text-slate-500 sm:block dark:text-gray-400">
                                 Pencatatan kedisiplinan santri, akumulasi poin tata tertib, pembinaan musyrif, serta kontrol izin keluar dan pulang pondok.
                             </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             {selectedSemester && (
                                 <a
                                     href={exportHref}
-                                    className="inline-flex h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
+                                    className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 sm:h-9 sm:px-3 sm:text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200"
                                 >
                                     Ekspor Excel
                                 </a>
@@ -315,16 +315,16 @@ export default function PelanggaranIndex({
                                     <button
                                         type="button"
                                         onClick={openIzinModal}
-                                        className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                        className="inline-flex h-8 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 sm:h-9 sm:px-3 sm:text-xs dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                                     >
-                                        + Catat Perizinan
+                                        + Izin
                                     </button>
                                     <button
                                         type="button"
                                         onClick={openPelanggaranModal}
-                                        className="inline-flex h-9 items-center rounded-lg bg-[#0B1713] px-3.5 text-xs font-semibold text-white hover:bg-[#162C24] dark:bg-emerald-500 dark:text-slate-950"
+                                        className="inline-flex h-8 items-center rounded-lg bg-[#0B1713] px-2.5 text-[11px] font-semibold text-white hover:bg-[#162C24] sm:h-9 sm:px-3.5 sm:text-xs dark:bg-emerald-500 dark:text-slate-950"
                                     >
-                                        + Catat Pelanggaran
+                                        + Pelanggaran
                                     </button>
                                 </>
                             )}
@@ -334,55 +334,65 @@ export default function PelanggaranIndex({
                     <FormErrorAlert errors={pageErrors} />
 
                     {/* KPI Strip */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                            <p className="text-[11px] font-medium text-slate-500 dark:text-gray-400">Kasus Pelanggaran</p>
-                            <p className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-white">{summary.total_kasus}</p>
-                        </div>
-                        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/50 dark:bg-amber-950/25">
-                            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">Dalam Pembinaan</p>
-                            <p className="mt-1 font-mono text-xl font-bold text-amber-900 dark:text-amber-200">{summary.dalam_pembinaan}</p>
-                        </div>
-                        <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 dark:border-sky-900/50 dark:bg-sky-950/25">
-                            <p className="text-[11px] font-medium text-sky-800 dark:text-sky-300">Sedang Izin Keluar</p>
-                            <p className="mt-1 font-mono text-xl font-bold text-sky-900 dark:text-sky-200">{summary.sedang_keluar}</p>
-                        </div>
-                        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 dark:border-rose-900/50 dark:bg-rose-950/25">
-                            <p className="text-[11px] font-medium text-rose-800 dark:text-rose-300">Izin Terlambat</p>
-                            <p className="mt-1 font-mono text-xl font-bold text-rose-900 dark:text-rose-200">{summary.terlambat_count}</p>
-                        </div>
+                    <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('pelanggaran')}
+                            className="rounded-xl border border-slate-200 bg-white p-2 text-left sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]"
+                        >
+                            <p className="truncate text-[10px] font-medium text-slate-500 sm:text-[11px] dark:text-gray-400">
+                                <span className="sm:hidden">Kasus</span>
+                                <span className="hidden sm:inline">Kasus Pelanggaran</span>
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-slate-900 sm:mt-1 sm:text-xl dark:text-white">{summary.total_kasus}</p>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('pelanggaran')}
+                            className="rounded-xl border border-amber-200 bg-amber-50/70 p-2 text-left sm:p-3 dark:border-amber-900/50 dark:bg-amber-950/25"
+                        >
+                            <p className="truncate text-[10px] font-medium text-amber-800 sm:text-[11px] dark:text-amber-300">
+                                <span className="sm:hidden">Bina</span>
+                                <span className="hidden sm:inline">Dalam Pembinaan</span>
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-amber-900 sm:mt-1 sm:text-xl dark:text-amber-200">{summary.dalam_pembinaan}</p>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('perizinan')}
+                            className="rounded-xl border border-sky-200 bg-sky-50/70 p-2 text-left sm:p-3 dark:border-sky-900/50 dark:bg-sky-950/25"
+                        >
+                            <p className="truncate text-[10px] font-medium text-sky-800 sm:text-[11px] dark:text-sky-300">
+                                <span className="sm:hidden">Izin</span>
+                                <span className="hidden sm:inline">Sedang Izin Keluar</span>
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-sky-900 sm:mt-1 sm:text-xl dark:text-sky-200">{summary.sedang_keluar}</p>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('perizinan')}
+                            className="rounded-xl border border-rose-200 bg-rose-50/70 p-2 text-left sm:p-3 dark:border-rose-900/50 dark:bg-rose-950/25"
+                        >
+                            <p className="truncate text-[10px] font-medium text-rose-800 sm:text-[11px] dark:text-rose-300">
+                                <span className="sm:hidden">Telat</span>
+                                <span className="hidden sm:inline">Izin Terlambat</span>
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-rose-900 sm:mt-1 sm:text-xl dark:text-rose-200">{summary.terlambat_count}</p>
+                        </button>
                     </div>
 
                     {/* Filter Bar */}
-                    <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-[#1F2937] dark:bg-[#111827]">
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                            <div className="sm:col-span-3">
-                                <label htmlFor="plg-sem" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                    Periode Semester
-                                </label>
-                                <select
-                                    id="plg-sem"
-                                    value={selectedSemester?.id ? String(selectedSemester.id) : ''}
-                                    onChange={(e) => applyFilter({ semester_id: e.target.value })}
-                                    className="mt-1 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                                >
-                                    {semesters.map((s) => (
-                                        <option key={s.id} value={String(s.id)}>
-                                            {s.nama} · {s.tahun_ajaran}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="sm:col-span-3">
+                    <section className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3 dark:border-[#1F2937] dark:bg-[#111827]">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:gap-2.5">
+                            <div className="sm:col-span-4">
                                 <label htmlFor="plg-kelas" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
-                                    Filter Kelas
+                                    Kelas
                                 </label>
                                 <select
                                     id="plg-kelas"
                                     value={activeKelasId}
                                     onChange={(e) => applyFilter({ kelas_id: e.target.value })}
-                                    className="mt-1 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
+                                    className="mt-0.5 h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                 >
                                     <option value="all">Semua Kelas</option>
                                     {kelasOptions.map((k) => (
@@ -393,7 +403,7 @@ export default function PelanggaranIndex({
                                 </select>
                             </div>
 
-                            <div className="sm:col-span-6">
+                            <div className="sm:col-span-8">
                                 <label htmlFor="plg-search" className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">
                                     Cari Santri (Nama / NIS)
                                 </label>
@@ -402,14 +412,14 @@ export default function PelanggaranIndex({
                                         e.preventDefault();
                                         applyFilter({ q: searchText });
                                     }}
-                                    className="mt-1 flex gap-1.5"
+                                    className="mt-0.5 flex gap-1.5"
                                 >
                                     <input
                                         id="plg-search"
                                         type="text"
                                         value={searchText}
                                         onChange={(e) => setSearchText(e.target.value)}
-                                        placeholder="Ketik nama atau NIS santri..."
+                                        placeholder="Ketik nama atau NIS..."
                                         className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
                                     />
                                     <button
@@ -424,24 +434,25 @@ export default function PelanggaranIndex({
                     </section>
 
                     {/* Tabs */}
-                    <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2 dark:border-gray-800">
+                    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2 dark:border-gray-800">
                         {[
-                            { id: 'pelanggaran', label: `Catatan Pelanggaran (${pelanggaranRows.length})` },
-                            { id: 'poin', label: `Akumulasi Poin (${poinRows.length})` },
-                            { id: 'perizinan', label: `Perizinan Keluar & Pulang (${perizinanRows.length})` },
-                            { id: 'kategori', label: `Tata Tertib & Poin (${kategoris.length})` },
+                            { id: 'pelanggaran', shortLabel: `Pelanggaran (${pelanggaranRows.length})`, label: `Catatan Pelanggaran (${pelanggaranRows.length})` },
+                            { id: 'poin', shortLabel: `Poin (${poinRows.length})`, label: `Akumulasi Poin (${poinRows.length})` },
+                            { id: 'perizinan', shortLabel: `Perizinan (${perizinanRows.length})`, label: `Perizinan Keluar & Pulang (${perizinanRows.length})` },
+                            { id: 'kategori', shortLabel: `Tata Tertib (${kategoris.length})`, label: `Tata Tertib & Poin (${kategoris.length})` },
                         ].map((tab) => (
                             <button
                                 key={tab.id}
                                 type="button"
                                 onClick={() => setActiveTab(tab.id)}
-                                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-3 sm:text-xs ${
                                     activeTab === tab.id
                                         ? 'bg-[#0B1713] text-white dark:bg-emerald-500 dark:text-slate-950'
                                         : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-[#111827] dark:text-gray-300 dark:hover:bg-gray-800'
                                 }`}
                             >
-                                {tab.label}
+                                <span className="sm:hidden">{tab.shortLabel}</span>
+                                <span className="hidden sm:inline">{tab.label}</span>
                             </button>
                         ))}
                     </div>

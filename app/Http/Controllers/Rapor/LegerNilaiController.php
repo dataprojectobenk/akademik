@@ -166,6 +166,7 @@ class LegerNilaiController extends Controller
     {
         $user = $request->user();
         $this->workspace->authorizeMapelEditor($user, $kelasMataPelajaran);
+        $this->workspace->resolveActiveSemesterOrFail($kelasMataPelajaran->semester_id, 'Penyimpanan leger nilai');
 
         if ($kelasMataPelajaran->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga nilai tidak dapat diubah.');
@@ -239,6 +240,7 @@ class LegerNilaiController extends Controller
     {
         $user = $request->user();
         $this->workspace->authorizeMapelEditor($user, $kelasMataPelajaran);
+        $this->workspace->resolveActiveSemesterOrFail($kelasMataPelajaran->semester_id, 'Pembaruan status input nilai');
 
         if ($kelasMataPelajaran->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga status mapel tidak dapat diubah.');
@@ -283,6 +285,7 @@ class LegerNilaiController extends Controller
     {
         $user = $request->user();
         $this->workspace->authorizeMapelEditor($user, $kelasMataPelajaran);
+        $this->workspace->resolveActiveSemesterOrFail($kelasMataPelajaran->semester_id, 'Impor nilai Excel');
 
         if ($kelasMataPelajaran->semester?->is_locked) {
             return back()->with('error', 'Semester sudah dikunci sehingga nilai tidak dapat diimpor.');
