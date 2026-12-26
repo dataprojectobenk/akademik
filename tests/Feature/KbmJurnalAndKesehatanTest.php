@@ -233,7 +233,7 @@ class KbmJurnalAndKesehatanTest extends TestCase
         $rekapRowsBefore = collect($rekapBefore['props']['santriRows'])->keyBy('santri_id');
         $this->assertSame(1, $rekapRowsBefore->get($santriDirawat->id)['raport_sakit_hari']);
         $this->assertSame(0, $rekapRowsBefore->get($santriSakitKelas->id)['raport_sakit_hari']);
-        $this->assertSame(4, $rekapRowsBefore->get($santriSakitKelas->id)['sakit_pending_jp']);
+        $this->assertSame(1, $rekapRowsBefore->get($santriSakitKelas->id)['sakit_pending_hari']);
 
         // 4. Divisi Kesehatan memverifikasi: Approve Santri 2 (benar sakit), Reject Santri 3 -> ubah jadi Alpa
         $this->actingAs($kesehatanUser, 'web')->patch("/kesehatan/{$pendingSantri2->id}/verify", [
@@ -362,6 +362,11 @@ class KbmJurnalAndKesehatanTest extends TestCase
 
         $this->assertSame(['Rekap Absensi', 'Jurnal Pembelajaran', 'Info Aturan'], $sheetNames);
         $this->assertContains('Raport Sakit (Hr)', $waliHeaders);
+        $this->assertContains('Sakit Pending (Hr)', $waliHeaders);
+        $this->assertContains('Raport Izin (Hr)', $waliHeaders);
+        $this->assertContains('Raport Alpa (Hr)', $waliHeaders);
+        $this->assertNotContains('Total JP', $waliHeaders);
+        $this->assertNotContains('Sakit (JP)', $waliHeaders);
 
         // 8. Verifikasi Rekap Khusus Guru Pengampu: hanya mapel ampuan (tanpa 'Semua Mapel') & hitung per pertemuan
         $rekapPengampu = $this->actingAs($ustadz1, 'web')

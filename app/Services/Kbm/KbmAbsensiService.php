@@ -358,6 +358,7 @@ class KbmAbsensiService
      * @param  array{jp_per_hari?: int, ambang_jp_tidak_masuk?: int, terlambat_dihitung_hadir?: bool}|null  $settings
      * @return array<int, array{
      *     sakit_hari: int,
+     *     sakit_pending_hari: int,
      *     izin_hari: int,
      *     alpa_hari: int,
      *     total_hari_tidak_masuk: int,
@@ -466,6 +467,7 @@ class KbmAbsensiService
             ksort($days);
 
             $sakitHari = 0;
+            $sakitPendingHari = 0;
             $izinHari = 0;
             $alpaHari = 0;
             $breakdown = [];
@@ -474,6 +476,10 @@ class KbmAbsensiService
                 $totalAbsenJp = $d['sakit'] + $d['izin'] + $d['alpa'];
                 $counted = $totalAbsenJp >= $ambangJp;
                 $kategori = null;
+
+                if (! $counted && $d['pending_sakit'] > 0 && ($totalAbsenJp + $d['pending_sakit']) >= $ambangJp) {
+                    $sakitPendingHari++;
+                }
 
                 if ($counted) {
                     // Pilih kategori dengan JP terbanyak; jika seri, prioritas: sakit > izin > alpa
@@ -503,6 +509,7 @@ class KbmAbsensiService
 
             $result[$sid] = [
                 'sakit_hari' => $sakitHari,
+                'sakit_pending_hari' => $sakitPendingHari,
                 'izin_hari' => $izinHari,
                 'alpa_hari' => $alpaHari,
                 'total_hari_tidak_masuk' => $sakitHari + $izinHari + $alpaHari,
@@ -608,6 +615,7 @@ class KbmAbsensiService
             $santri = $ks->santri;
             $stat = $filteredStats[$santri->id] ?? [
                 'sakit_hari' => 0,
+                'sakit_pending_hari' => 0,
                 'izin_hari' => 0,
                 'alpa_hari' => 0,
                 'total_hari_tidak_masuk' => 0,
@@ -659,6 +667,7 @@ class KbmAbsensiService
                 'terlambat_count' => $stat['terlambat_count'],
                 'persen_hadir' => $persenHadir,
                 'raport_sakit_hari' => $raportDaily['sakit_hari'],
+                'sakit_pending_hari' => $raportDaily['sakit_pending_hari'] ?? 0,
                 'raport_izin_hari' => $raportDaily['izin_hari'],
                 'raport_alpa_hari' => $raportDaily['alpa_hari'],
                 'raport_total_hari' => $raportDaily['total_hari_tidak_masuk'],
@@ -814,6 +823,7 @@ class KbmAbsensiService
 
             $stat = $calculated[$santri->id] ?? [
                 'sakit_hari' => 0,
+                'sakit_pending_hari' => 0,
                 'izin_hari' => 0,
                 'alpa_hari' => 0,
                 'total_hari_tidak_masuk' => 0,
@@ -864,6 +874,7 @@ class KbmAbsensiService
                 'terlambat_count' => $stat['terlambat_count'],
                 'persen_hadir' => $persenHadir,
                 'raport_sakit_hari' => $stat['sakit_hari'],
+                'sakit_pending_hari' => $stat['sakit_pending_hari'] ?? 0,
                 'raport_izin_hari' => $stat['izin_hari'],
                 'raport_alpa_hari' => $stat['alpa_hari'],
                 'raport_total_hari' => $stat['total_hari_tidak_masuk'],
@@ -1042,12 +1053,8 @@ class KbmAbsensiService
             }
             $headers = [
                 ...$headers,
-                'Total JP',
-                'Sakit (JP)',
-                'Sakit Pending (JP)',
-                'Izin (JP)',
-                'Alpa (JP)',
                 'Raport Sakit (Hr)',
+                'Sakit Pending (Hr)',
                 'Raport Izin (Hr)',
                 'Raport Alpa (Hr)',
             ];
@@ -1064,12 +1071,8 @@ class KbmAbsensiService
                 }
                 $vals = [
                     ...$vals,
-                    (int) $row['total_jp'],
-                    (int) $row['sakit_jp'],
-                    (int) $row['sakit_pending_jp'],
-                    (int) $row['izin_jp'],
-                    (int) $row['alpa_jp'],
                     (int) $row['raport_sakit_hari'],
+                    (int) ($row['sakit_pending_hari'] ?? 0),
                     (int) $row['raport_izin_hari'],
                     (int) $row['raport_alpa_hari'],
                 ];

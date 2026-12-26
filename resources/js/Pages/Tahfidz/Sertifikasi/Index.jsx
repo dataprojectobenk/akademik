@@ -8,6 +8,8 @@ import {
     scrollToFirstFormError,
 } from '../../../Components/FormErrorFeedback';
 import ModalDialog from '../../../Components/ModalDialog';
+import SantriSearchSelect from '../../../Components/SantriSearchSelect';
+import SearchableSelect from '../../../Components/SearchableSelect';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -532,18 +534,13 @@ export default function TahfidzSertifikasiIndex({
                                 <label htmlFor="sf-santri" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                                     Santri
                                 </label>
-                                <select
+                                <SantriSearchSelect
                                     id="sf-santri"
                                     value={form.data.santri_id}
-                                    onChange={(e) => handleSantriChange(e.target.value)}
-                                    className={`mt-1 h-9 w-full rounded-lg border bg-white px-2.5 text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.santri_id))}`}
-                                >
-                                    {santriOptions.map((s) => (
-                                        <option key={s.id} value={String(s.id)}>
-                                            {s.nis} — {s.nama_lengkap}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={santriOptions}
+                                    onChange={(val) => handleSantriChange(val)}
+                                    hasError={Boolean(form.errors.santri_id)}
+                                />
                                 <FieldError message={form.errors.santri_id} />
                             </div>
                         )}
@@ -641,18 +638,18 @@ export default function TahfidzSertifikasiIndex({
                                     </div>
                                     <div className="sm:col-span-3">
                                         <label className="block text-[10px] text-slate-500">Penguji</label>
-                                        <select
+                                        <SearchableSelect
                                             value={slot.penguji_id}
-                                            onChange={(e) => updateJuzSlot(idx, 'penguji_id', e.target.value)}
-                                            className="mt-0.5 h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs dark:border-gray-700 dark:bg-[#111827] dark:text-white"
-                                        >
-                                            <option value="">-- Penguji --</option>
-                                            {asatidzOptions.map((u) => (
-                                                <option key={u.id} value={String(u.id)}>
-                                                    {u.nama_lengkap}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            emptyOptionLabel="-- Penguji --"
+                                            placeholder="Cari penguji..."
+                                            heightClass="h-8"
+                                            wrapperClass="mt-0.5"
+                                            options={asatidzOptions.map((u) => ({
+                                                value: String(u.id),
+                                                label: u.nama_lengkap,
+                                            }))}
+                                            onChange={(val) => updateJuzSlot(idx, 'penguji_id', val)}
+                                        />
                                     </div>
                                     <div className="sm:col-span-3">
                                         <label className="block text-[10px] text-slate-500">Tgl Ujian</label>

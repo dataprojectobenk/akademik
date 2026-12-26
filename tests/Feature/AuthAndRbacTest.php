@@ -216,6 +216,7 @@ class AuthAndRbacTest extends TestCase
         ]);
         $operator = User::factory()->create(['role' => 'operator_santri', 'is_active' => true]);
 
+        $this->actingAs($operator, 'web')->get('/manajemen-kelas')->assertForbidden();
         $this->actingAs($operator, 'web')->get('/kenaikan-kelas')->assertForbidden();
         $this->actingAs($operator, 'web')->get('/jabatan-akses')->assertForbidden();
         $this->actingAs($operator, 'web')->get('/asatidz')->assertOk();

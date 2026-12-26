@@ -8,6 +8,7 @@ import {
     scrollToFirstFormError,
 } from '../../../Components/FormErrorFeedback';
 import ModalDialog from '../../../Components/ModalDialog';
+import SantriSearchSelect from '../../../Components/SantriSearchSelect';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -1048,18 +1049,13 @@ export default function TahfidzSetoranIndex({
                             <label htmlFor="st-santri" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                                 Santri
                             </label>
-                            <select
+                            <SantriSearchSelect
                                 id="st-santri"
                                 value={form.data.santri_id}
-                                onChange={(e) => form.setData('santri_id', e.target.value)}
-                                className={`mt-1 h-9 w-full rounded-lg border bg-white px-3 text-xs dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(form.errors.santri_id))}`}
-                            >
-                                {rekapSantris.map((s) => (
-                                    <option key={s.santri_id} value={String(s.santri_id)}>
-                                        {s.nis} — {s.nama_lengkap}
-                                    </option>
-                                ))}
-                            </select>
+                                options={rekapSantris}
+                                onChange={(val) => form.setData('santri_id', val)}
+                                hasError={Boolean(form.errors.santri_id)}
+                            />
                             <FieldError message={form.errors.santri_id} />
                         </div>
                     )}

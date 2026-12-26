@@ -8,9 +8,10 @@ use App\Http\Controllers\Kesehatan\KesehatanController;
 use App\Http\Controllers\Master\AccessControlController;
 use App\Http\Controllers\Master\AsatidzController;
 use App\Http\Controllers\Master\DataTransferController;
-use App\Http\Controllers\Master\KenaikanKelasController;
 use App\Http\Controllers\Master\KurikulumController;
+use App\Http\Controllers\Master\ManajemenKelasController;
 use App\Http\Controllers\Master\SantriController;
+use App\Http\Controllers\Pesantren\PelanggaranPerizinanController;
 use App\Http\Controllers\Rapor\AbsensiPrestasiController;
 use App\Http\Controllers\Rapor\CatatanAsatidzController;
 use App\Http\Controllers\Rapor\CetakRaportController;
@@ -140,8 +141,11 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     });
 
     Route::middleware('permission:kurikulum.manage')->group(function () {
-        Route::get('/kenaikan-kelas', [KenaikanKelasController::class, 'index'])->name('kenaikan-kelas.index');
-        Route::post('/kenaikan-kelas/execute', [KenaikanKelasController::class, 'execute'])->name('kenaikan-kelas.execute');
+        Route::get('/manajemen-kelas', [ManajemenKelasController::class, 'index'])->name('manajemen-kelas.index');
+        Route::post('/manajemen-kelas/assign', [ManajemenKelasController::class, 'assign'])->name('manajemen-kelas.assign');
+        Route::post('/manajemen-kelas/remove', [ManajemenKelasController::class, 'remove'])->name('manajemen-kelas.remove');
+
+        Route::get('/kenaikan-kelas', fn () => redirect()->route('manajemen-kelas.index'))->name('kenaikan-kelas.index');
     });
 
     // Tahap 5 — Modul Penilaian & E-Rapor
@@ -246,6 +250,22 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::post('/kesehatan', [KesehatanController::class, 'store'])->name('kesehatan.store');
         Route::patch('/kesehatan/{perawatan}/verify', [KesehatanController::class, 'verify'])->name('kesehatan.verify');
         Route::patch('/kesehatan/{perawatan}/sembuh', [KesehatanController::class, 'markRecovered'])->name('kesehatan.sembuh');
+    });
+
+    // Modul Catatan Pelanggaran & Perizinan Asrama
+    Route::middleware('permission:pesantren.pelanggaran')->group(function () {
+        Route::get('/pelanggaran', [PelanggaranPerizinanController::class, 'index'])->name('pelanggaran.index');
+        Route::post('/pelanggaran/kasus', [PelanggaranPerizinanController::class, 'storePelanggaran'])->name('pelanggaran.kasus.store');
+        Route::patch('/pelanggaran/kasus/{pelanggaran}/status', [PelanggaranPerizinanController::class, 'updatePelanggaranStatus'])->name('pelanggaran.kasus.status');
+        Route::delete('/pelanggaran/kasus/{pelanggaran}', [PelanggaranPerizinanController::class, 'destroyPelanggaran'])->name('pelanggaran.kasus.destroy');
+
+        Route::post('/pelanggaran/izin', [PelanggaranPerizinanController::class, 'storePerizinan'])->name('pelanggaran.izin.store');
+        Route::patch('/pelanggaran/izin/{perizinan}/verify', [PelanggaranPerizinanController::class, 'verifyPerizinan'])->name('pelanggaran.izin.verify');
+        Route::patch('/pelanggaran/izin/{perizinan}/kembali', [PelanggaranPerizinanController::class, 'returnPerizinan'])->name('pelanggaran.izin.kembali');
+
+        Route::post('/pelanggaran/kategori', [PelanggaranPerizinanController::class, 'storeKategori'])->name('pelanggaran.kategori.store');
+        Route::put('/pelanggaran/kategori/{kategori}', [PelanggaranPerizinanController::class, 'updateKategori'])->name('pelanggaran.kategori.update');
+        Route::get('/pelanggaran/export', [PelanggaranPerizinanController::class, 'exportExcel'])->name('pelanggaran.export');
     });
 
     // Modul Tahfidz & Tahsin — Fase 2 (Pengaturan Fleksibel, Mustawa, Halaqah & Impor Sheet)

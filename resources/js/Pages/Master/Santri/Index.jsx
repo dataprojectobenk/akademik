@@ -294,10 +294,10 @@ export default function SantriIndex({
                                 {!isArchive && (
                                     <>
                                         <Link
-                                            href={appUrl('/kenaikan-kelas')}
+                                            href={appUrl('/manajemen-kelas')}
                                             className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                                         >
-                                            Naik Kelas Massal
+                                            Manajemen Kelas
                                         </Link>
                                         <button
                                             type="button"

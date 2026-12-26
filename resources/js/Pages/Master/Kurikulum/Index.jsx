@@ -8,6 +8,7 @@ import {
     scrollToFirstFormError,
 } from '../../../Components/FormErrorFeedback';
 import ModalDialog from '../../../Components/ModalDialog';
+import SearchableSelect from '../../../Components/SearchableSelect';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -903,20 +904,21 @@ export default function KurikulumIndex({
                                         <label htmlFor="lb-mudir" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                                             Mudir Aktif
                                         </label>
-                                        <select
+                                        <SearchableSelect
                                             id="lb-mudir"
-                                            aria-invalid={Boolean(lembagaForm.errors.mudir_aktif_id)}
                                             value={lembagaForm.data.mudir_aktif_id}
-                                            onChange={(e) => lembagaForm.setData('mudir_aktif_id', e.target.value)}
-                                            className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(lembagaForm.errors.mudir_aktif_id))}`}
-                                        >
-                                            <option value="">-- Pilih Mudir --</option>
-                                            {asatidzOptions.map((u) => (
-                                                <option key={u.id} value={u.id}>
-                                                    {u.nama_lengkap}
-                                                </option>
-                                            ))}
-                                        </select>
+                                            emptyOptionLabel="-- Pilih Mudir --"
+                                            placeholder="Ketik nama mudir..."
+                                            heightClass="h-10"
+                                            ariaInvalid={Boolean(lembagaForm.errors.mudir_aktif_id)}
+                                            hasError={Boolean(lembagaForm.errors.mudir_aktif_id)}
+                                            options={asatidzOptions.map((u) => ({
+                                                value: String(u.id),
+                                                label: u.nama_lengkap,
+                                                sublabel: u.niy ?? '',
+                                            }))}
+                                            onChange={(val) => lembagaForm.setData('mudir_aktif_id', val)}
+                                        />
                                         <FieldError message={lembagaForm.errors.mudir_aktif_id} />
                                     </div>
                                     <div>
@@ -1666,20 +1668,21 @@ export default function KurikulumIndex({
                         <label htmlFor="ek-pembina" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                             Pembina / Pengampu Ekskul
                         </label>
-                        <select
+                        <SearchableSelect
                             id="ek-pembina"
-                            aria-invalid={Boolean(ekskulForm.errors.pembina_id)}
                             value={ekskulForm.data.pembina_id}
-                            onChange={(e) => ekskulForm.setData('pembina_id', e.target.value)}
-                            className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(ekskulForm.errors.pembina_id))}`}
-                        >
-                            <option value="">-- Belum ditetapkan --</option>
-                            {asatidzOptions.map((u) => (
-                                <option key={u.id} value={u.id}>
-                                    {u.nama_lengkap}
-                                </option>
-                            ))}
-                        </select>
+                            emptyOptionLabel="-- Belum ditetapkan --"
+                            placeholder="Ketik nama pembina ekskul..."
+                            heightClass="h-10"
+                            ariaInvalid={Boolean(ekskulForm.errors.pembina_id)}
+                            hasError={Boolean(ekskulForm.errors.pembina_id)}
+                            options={asatidzOptions.map((u) => ({
+                                value: String(u.id),
+                                label: u.nama_lengkap,
+                                sublabel: u.niy ?? '',
+                            }))}
+                            onChange={(val) => ekskulForm.setData('pembina_id', val)}
+                        />
                         <FieldError message={ekskulForm.errors.pembina_id} />
                         <p className="mt-1 text-[11px] text-slate-500 dark:text-gray-400">
                             Hanya pengampu yang dipilih di sini (beserta wali kelas rombel terkait dan Super Admin) yang dapat melihat serta menginput nilai ekskul ini.

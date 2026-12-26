@@ -2,6 +2,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import ModalDialog from '../../Components/ModalDialog';
+import SantriSearchSelect from '../../Components/SantriSearchSelect';
 import ZenithShell from '../../Components/ZenithShell';
 import { appUrl } from '../../lib/url';
 
@@ -363,19 +364,13 @@ export default function KesehatanIndex({
                         <label htmlFor="kc-santri" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                             Santri <span className="text-rose-600">*</span>
                         </label>
-                        <select
+                        <SantriSearchSelect
                             id="kc-santri"
-                            required
                             value={createForm.data.santri_id}
-                            onChange={(e) => createForm.setData('santri_id', e.target.value)}
-                            className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                        >
-                            {santriOptions.map((s) => (
-                                <option key={s.id} value={String(s.id)}>
-                                    {s.nama_lengkap} ({s.nis} · {s.kelas_nama})
-                                </option>
-                            ))}
-                        </select>
+                            options={santriOptions}
+                            onChange={(val) => createForm.setData('santri_id', val)}
+                            hasError={Boolean(createForm.errors.santri_id)}
+                        />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>

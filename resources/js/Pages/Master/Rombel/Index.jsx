@@ -8,6 +8,7 @@ import {
     scrollToFirstFormError,
 } from '../../../Components/FormErrorFeedback';
 import ModalDialog from '../../../Components/ModalDialog';
+import SearchableSelect from '../../../Components/SearchableSelect';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -168,10 +169,10 @@ export default function RombelIndex({
 
                         <div className="flex flex-wrap shrink-0 items-center justify-between gap-2 sm:justify-end">
                             <Link
-                                href={appUrl('/kenaikan-kelas')}
+                                href={appUrl('/manajemen-kelas')}
                                 className="inline-flex h-9 items-center rounded-lg border border-emerald-600 bg-emerald-50 px-3 text-xs font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                             >
-                                Kenaikan Kelas Massal
+                                Manajemen Kelas
                             </Link>
                             {otherTahunAjarans.length > 0 && (
                                 <button
@@ -284,6 +285,12 @@ export default function RombelIndex({
                                                         Edit / Wali
                                                     </button>
                                                     <Link
+                                                        href={appUrl(`/manajemen-kelas?tahun_ajaran_id=${kelas.tahun_ajaran_id}&kelas_id=${kelas.id}`)}
+                                                        className="rounded border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300"
+                                                    >
+                                                        Kelola Santri
+                                                    </Link>
+                                                    <Link
                                                         href={appUrl(`/kurikulum?kelas_id=${kelas.id}`)}
                                                         className="rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
                                                     >
@@ -349,6 +356,12 @@ export default function RombelIndex({
                                                             >
                                                                 Edit / Wali Kelas
                                                             </button>
+                                                            <Link
+                                                                href={appUrl(`/manajemen-kelas?tahun_ajaran_id=${kelas.tahun_ajaran_id}&kelas_id=${kelas.id}`)}
+                                                                className="rounded border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-medium text-sky-700 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300"
+                                                            >
+                                                                Kelola Santri
+                                                            </Link>
                                                             <Link
                                                                 href={appUrl(`/kurikulum?kelas_id=${kelas.id}`)}
                                                                 className="rounded border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
@@ -494,20 +507,21 @@ export default function RombelIndex({
                             <label htmlFor="km-wali" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                                 Wali Kelas
                             </label>
-                            <select
+                            <SearchableSelect
                                 id="km-wali"
-                                aria-invalid={Boolean(kelasForm.errors.wali_kelas_id)}
                                 value={kelasForm.data.wali_kelas_id}
-                                onChange={(e) => kelasForm.setData('wali_kelas_id', e.target.value)}
-                                className={`mt-1 h-10 w-full rounded-lg border bg-white px-3 text-sm dark:bg-[#0B0F17] dark:text-white ${fieldBorderClass(Boolean(kelasForm.errors.wali_kelas_id))}`}
-                            >
-                                <option value="">-- Belum ditetapkan --</option>
-                                {asatidzOptions.map((u) => (
-                                    <option key={u.id} value={u.id}>
-                                        {u.nama_lengkap}
-                                    </option>
-                                ))}
-                            </select>
+                                emptyOptionLabel="-- Belum ditetapkan --"
+                                placeholder="Ketik nama wali kelas..."
+                                heightClass="h-10"
+                                ariaInvalid={Boolean(kelasForm.errors.wali_kelas_id)}
+                                hasError={Boolean(kelasForm.errors.wali_kelas_id)}
+                                options={asatidzOptions.map((u) => ({
+                                    value: String(u.id),
+                                    label: u.nama_lengkap,
+                                    sublabel: u.niy ?? '',
+                                }))}
+                                onChange={(val) => kelasForm.setData('wali_kelas_id', val)}
+                            />
                             <FieldError message={kelasForm.errors.wali_kelas_id} />
                         </div>
                     </div>

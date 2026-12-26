@@ -135,16 +135,11 @@ export default function KbmRekapIndex({
                                 )}
                                 {rekapScope === 'wali' && (
                                     <>
-                                        Rekap rombel binaan <strong>{activeKelasLabel ?? '-'}</strong> · standar{' '}
-                                        <strong>{aturan.jp_per_hari} JP/hari</strong>, absen{' '}
-                                        <strong>&ge; {aturan.ambang_jp_tidak_masuk} JP</strong> = 1 hari raport.
+                                        Rekap ketidakhadiran rombel binaan <strong>{activeKelasLabel ?? '-'}</strong> dalam satuan hari.
                                     </>
                                 )}
                                 {rekapScope === 'admin' && (
-                                    <>
-                                        Rekap kehadiran seluruh santri · standar <strong>{aturan.jp_per_hari} JP/hari</strong>, absen{' '}
-                                        <strong>&ge; {aturan.ambang_jp_tidak_masuk} JP</strong> = 1 hari raport.
-                                    </>
+                                    <>Rekap ketidakhadiran seluruh santri dalam satuan hari.</>
                                 )}
                             </p>
                         </div>
@@ -329,12 +324,6 @@ export default function KbmRekapIndex({
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-700 dark:border-gray-700 dark:bg-[#111827] dark:text-gray-200">
                             Pertemuan: <strong className="font-mono">{stats.total_pertemuan}</strong>
-                            {!isPengampuView && (
-                                <>
-                                    {' '}
-                                    <span className="text-slate-400">({stats.total_jp} JP)</span>
-                                </>
-                            )}
                         </span>
                         {!isPengampuView && (
                             <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
@@ -388,6 +377,7 @@ export default function KbmRekapIndex({
                                                             {isPengampuView ? (
                                                                 <div className="font-semibold text-amber-700 dark:text-amber-300">
                                                                     {row.sakit_pertemuan ?? 0}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">ptm</span>
                                                                     {(row.sakit_pending_pertemuan ?? 0) > 0 && (
                                                                         <span
                                                                             title="Menunggu verifikasi Divisi Kesehatan"
@@ -398,75 +388,62 @@ export default function KbmRekapIndex({
                                                                     )}
                                                                 </div>
                                                             ) : (
-                                                                <>
-                                                                    <div className="font-semibold text-amber-700 dark:text-amber-300">
-                                                                        {row.sakit_jp}
-                                                                        <span className="ml-0.5 text-[9px] font-normal opacity-75">JP</span>
-                                                                        {row.sakit_pending_jp > 0 && (
-                                                                            <span
-                                                                                title="Menunggu verifikasi Divisi Kesehatan"
-                                                                                className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-                                                                            >
-                                                                                +{row.sakit_pending_jp}p
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                    <div
-                                                                        className={`text-[10px] ${
-                                                                            row.raport_sakit_hari > 0
-                                                                                ? 'font-bold text-amber-800 dark:text-amber-200'
-                                                                                : 'text-slate-400'
-                                                                        }`}
-                                                                    >
-                                                                        {row.raport_sakit_hari} hr
-                                                                    </div>
-                                                                </>
+                                                                <div
+                                                                    className={
+                                                                        row.raport_sakit_hari > 0
+                                                                            ? 'font-bold text-amber-800 dark:text-amber-200'
+                                                                            : 'text-slate-400'
+                                                                    }
+                                                                >
+                                                                    {row.raport_sakit_hari}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">hr</span>
+                                                                    {(row.sakit_pending_hari ?? 0) > 0 && (
+                                                                        <span
+                                                                            title="Menunggu verifikasi Divisi Kesehatan"
+                                                                            className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                                                                        >
+                                                                            +{row.sakit_pending_hari}p
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                             )}
                                                         </td>
                                                         <td className="px-1.5 py-1.5 text-center font-mono">
                                                             {isPengampuView ? (
                                                                 <div className="font-semibold text-sky-700 dark:text-sky-300">
                                                                     {row.izin_pertemuan ?? 0}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">ptm</span>
                                                                 </div>
                                                             ) : (
-                                                                <>
-                                                                    <div className="font-semibold text-sky-700 dark:text-sky-300">
-                                                                        {row.izin_jp}
-                                                                        <span className="ml-0.5 text-[9px] font-normal opacity-75">JP</span>
-                                                                    </div>
-                                                                    <div
-                                                                        className={`text-[10px] ${
-                                                                            row.raport_izin_hari > 0
-                                                                                ? 'font-bold text-sky-800 dark:text-sky-200'
-                                                                                : 'text-slate-400'
-                                                                        }`}
-                                                                    >
-                                                                        {row.raport_izin_hari} hr
-                                                                    </div>
-                                                                </>
+                                                                <div
+                                                                    className={
+                                                                        row.raport_izin_hari > 0
+                                                                            ? 'font-bold text-sky-800 dark:text-sky-200'
+                                                                            : 'text-slate-400'
+                                                                    }
+                                                                >
+                                                                    {row.raport_izin_hari}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">hr</span>
+                                                                </div>
                                                             )}
                                                         </td>
                                                         <td className="px-1.5 py-1.5 text-center font-mono">
                                                             {isPengampuView ? (
                                                                 <div className="font-semibold text-rose-700 dark:text-rose-300">
                                                                     {row.alpa_pertemuan ?? 0}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">ptm</span>
                                                                 </div>
                                                             ) : (
-                                                                <>
-                                                                    <div className="font-semibold text-rose-700 dark:text-rose-300">
-                                                                        {row.alpa_jp}
-                                                                        <span className="ml-0.5 text-[9px] font-normal opacity-75">JP</span>
-                                                                    </div>
-                                                                    <div
-                                                                        className={`text-[10px] ${
-                                                                            row.raport_alpa_hari > 0
-                                                                                ? 'font-bold text-rose-800 dark:text-rose-200'
-                                                                                : 'text-slate-400'
-                                                                        }`}
-                                                                    >
-                                                                        {row.raport_alpa_hari} hr
-                                                                    </div>
-                                                                </>
+                                                                <div
+                                                                    className={
+                                                                        row.raport_alpa_hari > 0
+                                                                            ? 'font-bold text-rose-800 dark:text-rose-200'
+                                                                            : 'text-slate-400'
+                                                                    }
+                                                                >
+                                                                    {row.raport_alpa_hari}
+                                                                    <span className="ml-0.5 text-[9px] font-normal opacity-75">hr</span>
+                                                                </div>
                                                             )}
                                                         </td>
                                                     </tr>
@@ -476,9 +453,9 @@ export default function KbmRekapIndex({
                                     </div>
                                     <div className="border-t border-slate-100 bg-slate-50/60 px-3 py-1.5 text-[10px] text-slate-500 dark:border-gray-800 dark:bg-[#0B0F17]/60 dark:text-gray-400">
                                         {isPengampuView ? (
-                                            <>Keterangan: <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa (dihitung berdasarkan jumlah pertemuan mapel).</>
+                                            <>Keterangan: <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa (dihitung per pertemuan mapel; <strong>ptm</strong> = pertemuan).</>
                                         ) : (
-                                            <>Keterangan: <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa. Baris atas: akumulasi JP · Baris bawah: hari raport (&ge; {aturan.ambang_jp_tidak_masuk} JP/hari).</>
+                                            <>Keterangan: <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa (dihitung dalam satuan <strong>hari</strong>).</>
                                         )}
                                     </div>
                                 </>

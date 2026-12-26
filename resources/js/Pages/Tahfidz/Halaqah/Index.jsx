@@ -8,6 +8,7 @@ import {
     scrollToFirstFormError,
 } from '../../../Components/FormErrorFeedback';
 import ModalDialog from '../../../Components/ModalDialog';
+import SearchableSelect from '../../../Components/SearchableSelect';
 import ZenithShell from '../../../Components/ZenithShell';
 import { appUrl } from '../../../lib/url';
 
@@ -920,19 +921,18 @@ export default function TahfidzHalaqahIndex({
                         <label htmlFor="hq-muhaffizh" className="block text-xs font-medium text-slate-700 dark:text-gray-300">
                             Muhaffizh / Musyrifah Pembimbing
                         </label>
-                        <select
+                        <SearchableSelect
                             id="hq-muhaffizh"
                             value={halaqahForm.data.muhaffizh_id}
-                            onChange={(e) => halaqahForm.setData('muhaffizh_id', e.target.value)}
-                            className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs dark:border-gray-700 dark:bg-[#0B0F17] dark:text-white"
-                        >
-                            <option value="">-- Belum ditetapkan --</option>
-                            {asatidzOptions.map((u) => (
-                                <option key={u.id} value={String(u.id)}>
-                                    {u.nama_lengkap}
-                                </option>
-                            ))}
-                        </select>
+                            emptyOptionLabel="-- Belum ditetapkan --"
+                            placeholder="Ketik nama muhaffizh / musyrifah..."
+                            options={asatidzOptions.map((u) => ({
+                                value: String(u.id),
+                                label: u.nama_lengkap,
+                                sublabel: u.niy ?? '',
+                            }))}
+                            onChange={(val) => halaqahForm.setData('muhaffizh_id', val)}
+                        />
                     </div>
 
                     <div className="flex justify-end gap-2 pt-2">

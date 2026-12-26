@@ -7,6 +7,7 @@ use App\Models\KelasMataPelajaran;
 use App\Models\KelasSantri;
 use App\Models\MataPelajaran;
 use App\Models\Raport;
+use App\Models\RaportNilai;
 use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\TahunAjaran;
@@ -164,140 +165,202 @@ class KurikulumTransitionAndKenaikanKelasTest extends TestCase
         $this->assertSame($activeMapelCount, KelasMataPelajaran::where('kelas_id', $clonedKelas->id)->where('semester_id', $ta2Sem1->id)->count());
     }
 
-    public function test_kenaikan_kelas_massal_handles_promotion_retention_graduation_pengabdian_and_raport_history(): void
+    public function test_manajemen_kelas_tertaut_tahun_aktif_mass_assign_grade_migration_and_remove(): void
     {
         $this->seed(DatabaseSeeder::class);
         $admin = User::where('username', 'admin')->firstOrFail();
 
-        $ta1 = TahunAjaran::where('is_active', true)->firstOrFail();
-        $sem1 = Semester::where('tahun_ajaran_id', $ta1->id)->where('kode_angka', 1)->firstOrFail();
-        $ta2 = TahunAjaran::create([
-            'tahun_mulai' => $ta1->tahun_mulai + 1,
-            'tahun_selesai' => $ta1->tahun_selesai + 1,
-            'nama' => ($ta1->tahun_mulai + 1).' - '.($ta1->tahun_selesai + 1),
+        $taAktif = TahunAjaran::where('is_active', true)->firstOrFail();
+        $semAktif = Semester::where('tahun_ajaran_id', $taAktif->id)->where('is_active', true)->firstOrFail();
+
+        $taLama = TahunAjaran::create([
+            'tahun_mulai' => $taAktif->tahun_mulai - 1,
+            'tahun_selesai' => $taAktif->tahun_selesai - 1,
+            'nama' => ($taAktif->tahun_mulai - 1).' - '.($taAktif->tahun_selesai - 1),
             'is_active' => false,
         ]);
+        $semLama = Semester::create([
+            'tahun_ajaran_id' => $taLama->id,
+            'nama' => 'Ganjil',
+            'kode_angka' => 1,
+            'is_active' => false,
+            'is_locked' => true,
+            'kota_titimangsa' => 'Purwakarta',
+        ]);
 
-        $kelas7A = Kelas::create([
-            'tahun_ajaran_id' => $ta1->id,
+        $kelasLama = Kelas::create([
+            'tahun_ajaran_id' => $taLama->id,
             'jenjang' => 'wustha',
             'tingkat_kelas' => 7,
-            'nama_kelas' => '7A Ikhwan',
-            'jenis_kelamin' => 'L',
-            'kkm_default' => 70,
-        ]);
-        $kelas12A = Kelas::create([
-            'tahun_ajaran_id' => $ta1->id,
-            'jenjang' => 'ulya',
-            'tingkat_kelas' => 12,
-            'nama_kelas' => '12A Ikhwan',
+            'nama_kelas' => '7A Lama',
             'jenis_kelamin' => 'L',
             'kkm_default' => 70,
         ]);
 
-        $target8A = Kelas::create([
-            'tahun_ajaran_id' => $ta2->id,
+        $kelas8A = Kelas::create([
+            'tahun_ajaran_id' => $taAktif->id,
             'jenjang' => 'wustha',
             'tingkat_kelas' => 8,
             'nama_kelas' => '8A Ikhwan',
             'jenis_kelamin' => 'L',
             'kkm_default' => 70,
         ]);
-        $target7ARetain = Kelas::create([
-            'tahun_ajaran_id' => $ta2->id,
+        $kelas8B = Kelas::create([
+            'tahun_ajaran_id' => $taAktif->id,
             'jenjang' => 'wustha',
-            'tingkat_kelas' => 7,
-            'nama_kelas' => '7A Ikhwan',
+            'tingkat_kelas' => 8,
+            'nama_kelas' => '8B Ikhwan',
             'jenis_kelamin' => 'L',
             'kkm_default' => 70,
         ]);
-        $target8BAkhwat = Kelas::create([
-            'tahun_ajaran_id' => $ta2->id,
+        $kelas8Akhwat = Kelas::create([
+            'tahun_ajaran_id' => $taAktif->id,
             'jenjang' => 'wustha',
             'tingkat_kelas' => 8,
-            'nama_kelas' => '8B Akhwat',
+            'nama_kelas' => '8A Akhwat',
             'jenis_kelamin' => 'P',
             'kkm_default' => 70,
         ]);
 
-        $sNaik = Santri::create(['nis' => '2620001', 'nama_lengkap' => 'Santri Naik', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'wustha', 'tingkat_kelas_aktif' => 7, 'status_santri' => 'aktif']);
-        $sTinggal = Santri::create(['nis' => '2620002', 'nama_lengkap' => 'Santri Tinggal', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'wustha', 'tingkat_kelas_aktif' => 7, 'status_santri' => 'aktif']);
-        $sLulus = Santri::create(['nis' => '2620003', 'nama_lengkap' => 'Santri Lulus', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'ulya', 'tingkat_kelas_aktif' => 12, 'status_santri' => 'aktif']);
-        $sPengabdian = Santri::create(['nis' => '2620004', 'nama_lengkap' => 'Santri Pengabdian', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'ulya', 'tingkat_kelas_aktif' => 12, 'status_santri' => 'aktif']);
+        $mapel1 = MataPelajaran::where('is_active', true)->orderBy('id')->firstOrFail();
+        $km8A = KelasMataPelajaran::create([
+            'kelas_id' => $kelas8A->id,
+            'semester_id' => $semAktif->id,
+            'mata_pelajaran_id' => $mapel1->id,
+            'kkm' => 75,
+            'bobot_uh' => 40,
+            'bobot_pts' => 30,
+            'bobot_pas' => 30,
+            'urutan' => 1,
+            'status_input' => 'proses',
+        ]);
+        $km8B = KelasMataPelajaran::create([
+            'kelas_id' => $kelas8B->id,
+            'semester_id' => $semAktif->id,
+            'mata_pelajaran_id' => $mapel1->id,
+            'kkm' => 75,
+            'bobot_uh' => 40,
+            'bobot_pts' => 30,
+            'bobot_pas' => 30,
+            'urutan' => 1,
+            'status_input' => 'belum_mulai',
+        ]);
 
-        KelasSantri::create(['kelas_id' => $kelas7A->id, 'santri_id' => $sNaik->id, 'status' => 'aktif']);
-        KelasSantri::create(['kelas_id' => $kelas7A->id, 'santri_id' => $sTinggal->id, 'status' => 'aktif']);
-        KelasSantri::create(['kelas_id' => $kelas12A->id, 'santri_id' => $sLulus->id, 'status' => 'aktif']);
-        KelasSantri::create(['kelas_id' => $kelas12A->id, 'santri_id' => $sPengabdian->id, 'status' => 'aktif']);
+        $sUnplaced = Santri::create(['nis' => '2620001', 'nama_lengkap' => 'Santri Baru', 'jenis_kelamin' => 'L', 'status_santri' => 'aktif']);
+        $sMutasiNilai = Santri::create(['nis' => '2620002', 'nama_lengkap' => 'Santri Pindah Bernilai', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'wustha', 'tingkat_kelas_aktif' => 8, 'status_santri' => 'aktif']);
+        $sDariTaLama = Santri::create(['nis' => '2620003', 'nama_lengkap' => 'Santri Dari TA Lalu', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'wustha', 'tingkat_kelas_aktif' => 7, 'status_santri' => 'aktif']);
+        $sAkhwat = Santri::create(['nis' => '2620004', 'nama_lengkap' => 'Santri Akhwat', 'jenis_kelamin' => 'P', 'status_santri' => 'aktif']);
+
+        KelasSantri::create(['kelas_id' => $kelas8A->id, 'santri_id' => $sMutasiNilai->id, 'status' => 'aktif']);
+        KelasSantri::create(['kelas_id' => $kelasLama->id, 'santri_id' => $sDariTaLama->id, 'status' => 'aktif']);
 
         $histRaport = Raport::create([
-            'semester_id' => $sem1->id,
-            'kelas_id' => $kelas7A->id,
-            'santri_id' => $sNaik->id,
+            'semester_id' => $semLama->id,
+            'kelas_id' => $kelasLama->id,
+            'santri_id' => $sDariTaLama->id,
             'status' => 'published',
         ]);
 
-        // Page loads with auto-suggested target class 8A
+        $draftRaport = Raport::create([
+            'semester_id' => $semAktif->id,
+            'kelas_id' => $kelas8A->id,
+            'santri_id' => $sMutasiNilai->id,
+            'status' => 'draft',
+            'jumlah_nilai' => 88,
+            'rata_rata_nilai' => 88,
+        ]);
+        $raportNilai = RaportNilai::create([
+            'raport_id' => $draftRaport->id,
+            'kelas_mata_pelajaran_id' => $km8A->id,
+            'nilai_pts' => 86,
+            'uh_1' => 88,
+            'nilai_pas' => 90,
+            'nilai_murni' => 88,
+            'nilai_akademik' => 88,
+            'kkm_snapshot' => 75,
+        ]);
+
+        // 1. Default page loads linked to Tahun Ajaran Aktif without any 'keputusan_naik' column error
         $this->actingAs($admin, 'web')
-            ->get("/kenaikan-kelas?source_tahun_ajaran_id={$ta1->id}&source_kelas_id={$kelas7A->id}&target_tahun_ajaran_id={$ta2->id}")
+            ->get("/manajemen-kelas?kelas_id={$kelas8A->id}")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Master/KenaikanKelas/Index')
-                ->where('suggestedTargetKelasId', $target8A->id)
-                ->has('santriRows', 2)
+                ->component('Master/ManajemenKelas/Index')
+                ->where('selectedTa.id', $taAktif->id)
+                ->where('selectedTa.is_active', true)
+                ->where('activeTargetKelas.id', $kelas8A->id)
+                ->has('currentMembers', 1)
+                ->has('candidateSantris', 2)
             );
 
-        // Gender mismatch rejected
+        // Legacy URL redirects cleanly
         $this->actingAs($admin, 'web')
-            ->post('/kenaikan-kelas/execute', [
-                'source_kelas_id' => $kelas7A->id,
-                'target_tahun_ajaran_id' => $ta2->id,
-                'items' => [
-                    ['santri_id' => $sNaik->id, 'aksi' => 'naik_kelas', 'target_kelas_id' => $target8BAkhwat->id],
-                ],
+            ->get('/kenaikan-kelas')
+            ->assertRedirect(route('manajemen-kelas.index'));
+
+        // 2. Gender mismatch is rejected
+        $this->actingAs($admin, 'web')
+            ->post('/manajemen-kelas/assign', [
+                'target_kelas_id' => $kelas8Akhwat->id,
+                'santri_ids' => [$sUnplaced->id],
+                'confirm_migrate_grades' => false,
             ])
-            ->assertSessionHasErrors('items.0.target_kelas_id');
+            ->assertSessionHasErrors('santri_ids');
 
-        // Execute bulk promotion & retention for 7A
+        // 3. Bulk assign unplaced + from TA lama to kelas 8A
         $this->actingAs($admin, 'web')
-            ->post('/kenaikan-kelas/execute', [
-                'source_kelas_id' => $kelas7A->id,
-                'target_tahun_ajaran_id' => $ta2->id,
-                'items' => [
-                    ['santri_id' => $sNaik->id, 'aksi' => 'naik_kelas', 'target_kelas_id' => $target8A->id],
-                    ['santri_id' => $sTinggal->id, 'aksi' => 'tinggal_kelas', 'target_kelas_id' => $target7ARetain->id],
-                ],
-            ])
-            ->assertRedirect();
-
-        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas7A->id, 'santri_id' => $sNaik->id, 'status' => 'naik_kelas']);
-        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $target8A->id, 'santri_id' => $sNaik->id, 'status' => 'aktif']);
-        $this->assertSame(8, $sNaik->fresh()->tingkat_kelas_aktif);
-
-        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas7A->id, 'santri_id' => $sTinggal->id, 'status' => 'tinggal_kelas']);
-        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $target7ARetain->id, 'santri_id' => $sTinggal->id, 'status' => 'aktif']);
-        $this->assertSame(7, $sTinggal->fresh()->tingkat_kelas_aktif);
-
-        // Execute graduation & pengabdian for 12A
-        $this->actingAs($admin, 'web')
-            ->post('/kenaikan-kelas/execute', [
-                'source_kelas_id' => $kelas12A->id,
-                'target_tahun_ajaran_id' => $ta2->id,
-                'items' => [
-                    ['santri_id' => $sLulus->id, 'aksi' => 'lulus', 'target_kelas_id' => null],
-                    ['santri_id' => $sPengabdian->id, 'aksi' => 'pengabdian', 'target_kelas_id' => null],
-                ],
+            ->post('/manajemen-kelas/assign', [
+                'target_kelas_id' => $kelas8A->id,
+                'santri_ids' => [$sUnplaced->id, $sDariTaLama->id],
+                'confirm_migrate_grades' => false,
             ])
             ->assertRedirect();
 
-        $this->assertSame('lulus', $sLulus->fresh()->status_santri);
-        $this->assertSame('pengabdian', $sPengabdian->fresh()->jenjang_aktif);
-        $this->assertSame(13, $sPengabdian->fresh()->tingkat_kelas_aktif);
-        $this->assertSame('aktif', $sPengabdian->fresh()->status_santri);
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas8A->id, 'santri_id' => $sUnplaced->id, 'status' => 'aktif']);
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas8A->id, 'santri_id' => $sDariTaLama->id, 'status' => 'aktif']);
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelasLama->id, 'santri_id' => $sDariTaLama->id, 'status' => 'naik_kelas']);
+        $this->assertSame(8, $sUnplaced->fresh()->tingkat_kelas_aktif);
 
-        // Historical raport roster in TA 1 still preserves promoted santri
-        $historicalRoster = app(RaportWorkspaceService::class)->ensureKelasRosterWithRaports($kelas7A, $sem1);
+        // Historical raport in TA lama remains accessible
+        $historicalRoster = app(RaportWorkspaceService::class)->ensureKelasRosterWithRaports($kelasLama, $semLama);
         $this->assertCount(1, $historicalRoster);
         $this->assertSame($histRaport->id, $historicalRoster->first()['raport']->id);
+
+        // 4. Moving student with draft grades in same TA requires confirmation first
+        $this->actingAs($admin, 'web')
+            ->post('/manajemen-kelas/assign', [
+                'target_kelas_id' => $kelas8B->id,
+                'santri_ids' => [$sMutasiNilai->id],
+                'confirm_migrate_grades' => false,
+            ])
+            ->assertSessionHasErrors('confirm_migrate_grades');
+
+        // Confirmed move migrates kelas_santris, raport header, and matching mapel grades automatically
+        $this->actingAs($admin, 'web')
+            ->post('/manajemen-kelas/assign', [
+                'target_kelas_id' => $kelas8B->id,
+                'santri_ids' => [$sMutasiNilai->id],
+                'confirm_migrate_grades' => true,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas8A->id, 'santri_id' => $sMutasiNilai->id, 'status' => 'mutasi']);
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas8B->id, 'santri_id' => $sMutasiNilai->id, 'status' => 'aktif']);
+        $this->assertSame($kelas8B->id, $draftRaport->fresh()->kelas_id);
+        $this->assertSame($km8B->id, $raportNilai->fresh()->kelas_mata_pelajaran_id);
+        $this->assertSame(88.0, (float) $raportNilai->fresh()->nilai_akademik);
+
+        // 5. Removing members via mutasi / pengabdian updates status cleanly
+        $this->actingAs($admin, 'web')
+            ->post('/manajemen-kelas/remove', [
+                'kelas_id' => $kelas8A->id,
+                'santri_ids' => [$sUnplaced->id],
+                'exit_status' => 'pengabdian',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('kelas_santris', ['kelas_id' => $kelas8A->id, 'santri_id' => $sUnplaced->id, 'status' => 'lulus']);
+        $this->assertSame('pengabdian', $sUnplaced->fresh()->jenjang_aktif);
+        $this->assertSame(13, $sUnplaced->fresh()->tingkat_kelas_aktif);
     }
 }
