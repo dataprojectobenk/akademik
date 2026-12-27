@@ -13,6 +13,7 @@ use App\Http\Controllers\Master\ManajemenKelasController;
 use App\Http\Controllers\Master\SantriController;
 use App\Http\Controllers\Pesantren\AbsensiHarianController;
 use App\Http\Controllers\Pesantren\PelanggaranPerizinanController;
+use App\Http\Controllers\Pesantren\SarprasController;
 use App\Http\Controllers\Rapor\AbsensiPrestasiController;
 use App\Http\Controllers\Rapor\CatatanAsatidzController;
 use App\Http\Controllers\Rapor\CetakRaportController;
@@ -277,6 +278,30 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
         Route::post('/absensi-harian/kegiatan', [AbsensiHarianController::class, 'storeKegiatan'])->name('absensi-harian.kegiatan.store');
         Route::put('/absensi-harian/kegiatan/{kegiatan}', [AbsensiHarianController::class, 'updateKegiatan'])->name('absensi-harian.kegiatan.update');
         Route::get('/absensi-harian/export', [AbsensiHarianController::class, 'exportExcel'])->name('absensi-harian.export');
+    });
+
+    // Modul Koordinasi Sarpras (Inventaris, Tiket Kerusakan & Peminjaman Alat)
+    Route::middleware('permission:pesantren.sarpras,pesantren.sarpras.manage')->group(function () {
+        Route::get('/sarpras', [SarprasController::class, 'index'])->name('sarpras.index');
+        Route::get('/sarpras/export', [SarprasController::class, 'exportExcel'])->name('sarpras.export');
+
+        Route::post('/sarpras/laporan', [SarprasController::class, 'storeLaporan'])->name('sarpras.laporan.store');
+        Route::delete('/sarpras/laporan/{laporan}', [SarprasController::class, 'destroyLaporan'])->name('sarpras.laporan.destroy');
+
+        Route::post('/sarpras/peminjaman', [SarprasController::class, 'storePeminjaman'])->name('sarpras.peminjaman.store');
+        Route::delete('/sarpras/peminjaman/{peminjaman}', [SarprasController::class, 'destroyPeminjaman'])->name('sarpras.peminjaman.destroy');
+    });
+
+    Route::middleware('permission:pesantren.sarpras.manage')->group(function () {
+        Route::patch('/sarpras/laporan/{laporan}/handle', [SarprasController::class, 'handleLaporan'])->name('sarpras.laporan.handle');
+        Route::patch('/sarpras/peminjaman/{peminjaman}/handle', [SarprasController::class, 'handlePeminjaman'])->name('sarpras.peminjaman.handle');
+
+        Route::post('/sarpras/lokasi', [SarprasController::class, 'storeLokasi'])->name('sarpras.lokasi.store');
+        Route::put('/sarpras/lokasi/{lokasi}', [SarprasController::class, 'updateLokasi'])->name('sarpras.lokasi.update');
+
+        Route::post('/sarpras/inventaris', [SarprasController::class, 'storeInventaris'])->name('sarpras.inventaris.store');
+        Route::put('/sarpras/inventaris/{inventaris}', [SarprasController::class, 'updateInventaris'])->name('sarpras.inventaris.update');
+        Route::delete('/sarpras/inventaris/{inventaris}', [SarprasController::class, 'destroyInventaris'])->name('sarpras.inventaris.destroy');
     });
 
     // Modul Tahfidz & Tahsin — Fase 2 (Pengaturan Fleksibel, Mustawa, Halaqah & Impor Sheet)

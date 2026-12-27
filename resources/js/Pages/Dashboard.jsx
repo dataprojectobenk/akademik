@@ -13,6 +13,7 @@ const ROLE_LABELS = {
     pengampu_tahfidz: 'Pengampu Tahfidz',
     pj_tahfidz: 'PJ Tahfidz',
     kesehatan: 'Divisi Kesehatan / UKS',
+    sarpras: 'Divisi / Koordinator Sarpras',
 };
 
 const STATUS_LABEL_MAP = {

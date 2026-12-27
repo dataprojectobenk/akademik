@@ -1,6 +1,33 @@
 # Panduan Lengkap Penggunaan Aplikasi Akademik & E-Rapor
 
-Panduan ini disusun sebagai urutan kerja praktis agar setiap pengguna (**Tata Usaha / Admin**, **Ustadz Pengampu**, **Wali Kelas**, dan **Mudir**) tahu **harus mulai dari mana**, langkah apa yang dikerjakan lebih dulu, hingga raport siap dicetak.
+Panduan ini disusun sebagai urutan kerja praktis agar setiap pengguna (**Tata Usaha / Admin**, **Ustadz Pengampu**, **Wali Kelas**, **Mudir**, **Tahfidz**, **Musyrif**, **Kesehatan**, dan **Sarpras**) tahu **harus mulai dari mana**, langkah apa yang dikerjakan lebih dulu, hingga operasional harian & raport siap dicetak.
+
+Untuk pembagian akses terbaru dan tangkapan layar per peran, buka [Panduan Penggunaan Akademik Mafatih](PANDUAN_PENGGUNAAN_APLIKASI.md#pembagian-tugas-menurut-peran).
+
+---
+
+## 0. Daftar Akun Demo Aplikasi (Semua Peran)
+
+Daftar berikut digunakan untuk simulasi di lingkungan demo. Siapkan kata sandi melalui `SEED_DEFAULT_PASSWORD` di lingkungan demo sebelum menjalankan [PesantrenDemoSeeder.php](../database/seeders/PesantrenDemoSeeder.php). Untuk penggunaan sehari-hari, masuk dengan akun yang diberikan TU.
+
+| Peran | Username demo | Alur yang bisa dicoba |
+| --- | --- | --- |
+| **Super Admin / TU** | `admin` | Atur periode, data induk, akun, dan izin. Verifikasi serta terbitkan E-Rapor. |
+| **Mudir Ma'had** | `mudir` | Pantau KBM lintas kelas, lihat biodata dan operasional pesantren, serta tinjau keluaran rapor. Coba jurnal dan nilai pada mapel yang ditugaskan. |
+| **Wali Kelas** | `alvy`, `hamzah_dummy`, `hana_dummy` | Kelola data rapor dan rekap KBM kelas binaan, finalisasi rapor, serta catat presensi dan kedisiplinan rombel. |
+| **Ustadz Pengajar** | `fauzi`, `zaki` | Isi jurnal, absensi, nilai, dan remedial mapel yang diampu. Lihat rekap pengampu. |
+| **Musyrif Asrama** | `musyrif` | Lihat biodata santri lintas kelas, kelola sesi absensi, catat pelanggaran dan perizinan, serta ajukan kebutuhan sarpras. |
+| **Musyrif Tahfidz / Pengampu Tahfidz** | `putra`, `hadad`, `syukron` | Catat setoran, absensi, dan nilai halaqah binaan hingga finalisasi dan cetak. |
+| **Pengampu Tahfidz + Wali Kelas** | `rifda` | Pakai satu akun untuk mengelola halaqah binaan dan menjalankan alur E-Rapor rombel binaan. |
+| **PJ Tahfidz** | `pj_tahfidz` | Kelola mustawa, halaqah, dan pengaturan Tahfidz. Pantau penilaian dan kehadiran, lalu terbitkan rapor. |
+| **Divisi Kesehatan / UKS** | `uks` | Tangani antrean laporan sakit KBM, pencatatan perawatan, dan pemulihan. |
+| **Divisi / Koordinator Sarpras** | `sarpras` | Kelola lokasi dan aset, tangani tiket kerusakan, dan catat peminjaman serta pengembalian. |
+
+> **Cara Menjalankan Ulang / Memuat Data Demo 2 Semester (`Ganjil` & `Genap`):**
+> ```bash
+> php artisan db:seed --class=PesantrenDemoSeeder
+> ```
+> Periksa semester aktif di **Master & Kurikulum → Kurikulum & KKM → Periode & Lembaga** sebelum menjajal alur demo. Gunakan akun `admin` untuk beralih antara semester Ganjil dan Genap.
 
 ---
 
@@ -67,8 +94,9 @@ Jika data kelas, santri, dan mapel sudah siap, Anda bisa **melewati bagian ini**
 4. Klik **Simpan Rombel**.
 
 ### Langkah 4 — Masukkan Santri & Tempatkan ke Kelas
-Ada 3 cara memasukkan data santri:
+Ada 4 cara memasukkan & mengelola penempatan data santri:
 - **Cara Manual (Satu per Satu):** Buka **Master & Kurikulum → Data Santri & Biodata** → klik **+ Tambah Santri** → isi NIS, NISN, Nama, Jenis Kelamin, pilih Kelas (kelas Ikhwan hanya untuk Putra; kelas Akhwat hanya untuk Putri), serta lengkapi Biodata Orang Tua/Wali → klik **Simpan**.
+- **Cara Massal di Kelas Tahun Aktif (`Manajemen Kelas`):** Buka **Master & Kurikulum → Manajemen Kelas** → pilih **Kelas Target** pada tahun ajaran aktif → cari/centang banyak santri sekaligus dari daftar kandidat → klik **Tambahkan ke Kelas**. Jika santri sudah memiliki nilai draft pada kelas sebelumnya di tahun yang sama, sistem menampilkan peringatan konfirmasi dan memindahkan nilai mapel yang cocok (`mata_pelajaran_id`) secara otomatis ke kelas tujuan.
 - **Cara Excel / CSV:** Buka **Master & Kurikulum → Impor & Ekspor Data** → unduh template `.xlsx`, isi data santri, lalu unggah pada panel **Impor Santri (Excel / CSV)**.
 - **Cara Tarik dari Aplikasi Kantin (`kasa_apps`):** Pada menu **Impor & Ekspor Data**, klik **Muat Pratinjau dari kasa_apps** → periksa daftar santri dan kelas Ikhwan/Akhwat tujuannya → klik **Impor Santri ke Akademik**.
 
@@ -87,14 +115,13 @@ Ada 3 cara memasukkan data santri:
 
 Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 
+> **Kebijakan Periode Tunggal:** Aplikasi hanya menjalankan **1 periode semester aktif** pada satu waktu yang ditetapkan oleh Super Admin / TU melalui menu **Kurikulum & KKM → Tab Periode & Lembaga**. Setelah ditetapkan, seluruh halaman operasional otomatis mengunci tampilan, input, dan edit pada semester aktif tersebut tanpa opsi dropdown pindah semester.
+
 ### Langkah 6 — Mengisi Nilai Mata Pelajaran (`Leger Nilai Akademik`)
 **Siapa yang mengisi:** Ustadz Pengampu (untuk mapel yang diampunya) atau Admin/TU (untuk semua mapel).
 
-1. Login, lalu buka menu **Akademik & E-Rapor → Leger Nilai Akademik** (atau dari **Beranda**, klik **Mulai Entry Nilai** / **Isi Nilai Kelas**).
-2. Pada panel atas, pilih secara berurutan:
-   - **Periode Semester** (otomatis terisi semester aktif).
-   - **Rombel / Kelas**.
-   - **Mata Pelajaran** yang akan diisi nilainya.
+1. Login, lalu buka menu **Penilaian & E-Rapor → Leger Nilai Akademik** (atau dari **Beranda**, klik **Mulai Entry Nilai** / **Isi Nilai Kelas**).
+2. Pada panel atas, pilih **Rombel / Kelas** lalu **Mata Pelajaran** yang akan diisi nilainya (periode semester otomatis mengikuti semester aktif di header).
 3. Di bawah pilihan filter akan muncul informasi **Pengampu**, **KKM**, dan **Bobot Nilai**.
 4. Isi angka nilai (`0` sampai `100`) pada baris setiap santri:
    - **PTS**: Nilai Penilaian Tengah Semester.
@@ -131,8 +158,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 ### Langkah 7 — Mengisi Ekstrakurikuler & Minat (`Minat & Ekskul`)
 **Siapa yang mengisi:** Wali Kelas, Pembina Ekskul, atau Admin/TU.
 
-1. Buka **Akademik & E-Rapor → Minat & Ekskul**.
-2. Pilih **Periode Semester** dan **Rombel / Kelas**.
+1. Buka **Penilaian & E-Rapor → Minat & Ekskul**.
+2. Pilih **Rombel / Kelas**.
 3. Pada tab **Nilai Ekstrakurikuler**:
    - Pilih kegiatan di dropdown **Ekstrakurikuler** (misal: *Pencak Silat Perisai Diri*).
    - Untuk santri yang **mengikuti** kegiatan tersebut, pilih predikat `A`, `B`, `C`, atau `D` pada kolom **Minat**, **Kesungguhan**, dan **Kreativitas / Inovasi**.
@@ -145,8 +172,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 ### Langkah 8 — Mengisi 11 Aspek Sikap & 11 Aspek Perilaku (`Sikap & Perilaku`)
 **Siapa yang mengisi:** Wali Kelas (untuk kelas binaannya) atau Admin/TU.
 
-1. Buka **Akademik & E-Rapor → Sikap & Perilaku**.
-2. Pilih **Periode Semester** dan **Rombel / Kelas**.
+1. Buka **Penilaian & E-Rapor → Sikap & Perilaku**.
+2. Pilih **Rombel / Kelas**.
 3. **Tips Cepat agar Tidak Mengklik Satu per Satu:**
    - Di kanan atas halaman, klik **Isi Kosong Kelas = B** (atau **Isi Kosong Kelas = A**).
    - Sistem akan langsung mengisi semua aspek yang masih kosong (`-`) untuk seluruh santri di kelas tersebut dengan predikat pilihan Anda.
@@ -158,8 +185,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 ### Langkah 9 — Mengisi Ketidakhadiran & Prestasi (`Absensi & Prestasi`)
 **Siapa yang mengisi:** Wali Kelas atau Admin/TU.
 
-1. Buka **Akademik & E-Rapor → Absensi & Prestasi**.
-2. Pilih **Periode Semester** dan **Rombel / Kelas**.
+1. Buka **Penilaian & E-Rapor → Absensi & Prestasi**.
+2. Pilih **Rombel / Kelas**.
 3. Isi angka jumlah hari **Sakit**, **Izin**, dan **Alpha** pada masing-masing santri (isi `0` jika tidak pernah absen).
 4. Klik **Simpan Absensi**.
 5. Jika ada santri yang memiliki prestasi lomba/tahfidz/akademik selama semester tersebut:
@@ -172,8 +199,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 ### Langkah 10 — Menulis Catatan Wali Kelas (`Catatan Asatidz`)
 **Siapa yang mengisi:** Wali Kelas atau Admin/TU.
 
-1. Buka **Akademik & E-Rapor → Catatan Asatidz**.
-2. Pilih **Periode Semester** dan **Rombel / Kelas**.
+1. Buka **Penilaian & E-Rapor → Catatan Asatidz**.
+2. Pilih **Rombel / Kelas**.
 3. Tuliskan **Catatan Asatidz / Wali Kelas** berupa pesan pembinaan, evaluasi akhlak, ibadah, atau motivasi belajar pada masing-masing santri.
 4. Kolom **Tanggapan Orang Tua** boleh dikosongkan (otomatis menyediakan kotak kosong di lembaran raport untuk ditulis orang tua saat pembagian raport).
 5. Klik **Simpan Catatan Asatidz**.
@@ -183,8 +210,8 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 ## 4. Tahap Verifikasi, Finalisasi & Cetak E-Rapor
 
 ### Langkah 11 — Cek Kesiapan Kelas & Hitung Peringkat (`Cetak E-Rapor`)
-1. Buka **Akademik & E-Rapor → Cetak E-Rapor**.
-2. Pilih **Periode Semester** dan **Rombel / Kelas**.
+1. Buka **Penilaian & E-Rapor → Cetak E-Rapor**.
+2. Pilih **Rombel / Kelas**.
 3. Periksa 3 indikator kesiapan sebelum mencetak:
    - **Kesiapan Cetak Kelas (%)** serta ringkasan jumlah santri yang **Sikap/Perilaku** dan **Catatan** sudah terisi.
    - **Tabel Progress Input Mata Pelajaran**: Pastikan semua mapel sudah terisi PTS/UH/PAS dan kolom **Perlu Rem** bernilai `0` (atau remedial sudah diinput).
@@ -204,7 +231,7 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 2. Untuk mencetak **isi raport satu santri**: klik **Cetak Raport** pada baris nama santri di tabel Rekap Peringkat.
 3. Untuk mencetak **isi raport satu kelas sekaligus**: klik **Cetak Semua Raport** di pojok kanan atas (setiap santri otomatis terpisah di halaman masing-masing).
 4. Untuk mencetak **lembar depan Biodata santri**: klik tombol **Biodata** di baris nama santri.
-5. Untuk melihat dan mengekspor **Daftar Santri Remedial (`.xlsx`)**: buka menu **Akademik & E-Rapor → Daftar Remedial**, pilih filter Semester / Rombel Kelas serta kategori (`Perlu Remedial` atau `Sudah Input Remedial`) untuk melihat matriks **Nilai Akhir** dan **Keterangan** per mata pelajaran (judul mapel *merge* 2 kolom), lalu klik **Ekspor Excel (.xlsx)**.
+5. Untuk melihat dan mengekspor **Daftar Santri Remedial (`.xlsx`)**: buka menu **Penilaian & E-Rapor → Daftar Remedial**, pilih filter **Rombel / Kelas** serta kategori (`Perlu Remedial` atau `Sudah Input Remedial`) untuk melihat matriks **Nilai Akhir** dan **Keterangan** per mata pelajaran (judul mapel *merge* 2 kolom), lalu klik **Ekspor Excel (.xlsx)**.
 6. Pada tampilan pratinjau cetak raport/sampul, klik tombol **Cetak / Simpan PDF (A4)** (atau tekan `Ctrl + P`), pastikan:
    - Ukuran kertas (*Paper size*): **A4**
    - Orientasi (*Layout*): **Portrait**
@@ -228,3 +255,90 @@ Setelah persiapan di atas beres, ikuti urutan pengisian berikut:
 
 - **Kenapa nilai akhir santri yang remedial nilainya 85 tetap tertulis 60?**  
   Sesuai aturan penilaian Pesantren Mafatih, nilai remedial yang mencapai atau melampaui KKM otomatis disesuaikan (**cap KKM**) agar adil bagi santri yang tuntas sejak ujian pertama.
+
+---
+
+## 6. Panduan Modul Jurnal Pembelajaran & Absensi KBM
+
+Modul ini mencatat materi pembelajaran sekaligus absensi pertemuan santri menggunakan metode ***Negative Attendance*** (seluruh santri dianggap hadir secara bawaan; pengajar cukup menandai santri yang sakit, izin, alpa, atau terlambat).
+
+### 6.1 Mengisi Jurnal & Absensi (`Isi Jurnal & Absensi`)
+**Siapa yang mengisi:** Ustadz Pengampu mapel atau Admin/TU.
+1. Buka **Jurnal & Absensi KBM → Isi Jurnal & Absensi**.
+2. Pilih **Rombel / Kelas**, **Mata Pelajaran**, dan **Tanggal**.
+   - Jika ada santri yang sudah berstatus dirawat di UKS pada tanggal tersebut, sistem menampilkan **banner peringatan sakit otomatis** dan menandai santri tersebut sebagai Sakit (`S`).
+3. Isi **Pertemuan Ke-**, rentang **Jam Ke-** (`mulai`–`selesai`, sistem mencegah bentrok jam dengan mapel lain di kelas yang sama), **Status Pertemuan**, **Materi Diajarkan**, dan **Rencana Pertemuan Berikutnya**.
+4. Pada daftar santri di bawahnya, klik tombol **`S`** (Sakit), **`I`** (Izin), **`A`** (Alpa), atau **`T`** (Terlambat) hanya pada santri yang berhalangan.
+   - Jika ada santri mendadak sakit di tengah kelas saat KBM, memilih **`S`** otomatis mengirim laporan berstatus **Menunggu Pemeriksaan UKS** ke Divisi Kesehatan.
+5. Klik **Simpan Jurnal & Absensi**.
+
+### 6.2 Riwayat Jurnal (`Riwayat Jurnal`)
+- Menampilkan arsip materi pembelajaran dan rencana pertemuan berikutnya lintas tanggal/bulan/mapel dengan filter **Kelas**, **Mapel**, dan **Periode (Per Bulan / Satu Semester)**, serta tombol cepat untuk mengedit jurnal.
+
+### 6.3 Rekap Absensi Pengampu, Wali & Admin
+- **Rekap Absensi Pengampu**: Menghitung ketidakhadiran santri per **pertemuan (`ptm`)** untuk setiap mapel yang diampu.
+- **Rekap Absensi Wali**: Menampilkan rekap ketidakhadiran **berdasarkan hari (`hr`)** sesuai aturan lembaga (`6 JP/hari`, ambang tidak masuk `≥ 4 JP/hari` = 1 hari absen raport). Wali Kelas dapat menekan tombol **Sinkronkan ke E-Rapor** untuk langsung menyalin akumulasi hari S/I/A ke halaman **Absensi & Prestasi** pada raport berstatus `draft`.
+- **Rekap Absensi Semua (Admin / Mudir)**: Memantau rekap kehadiran seluruh santri lintas kelas dalam satuan hari serta mengekspor ke Excel (`.xlsx`).
+
+---
+
+## 7. Panduan Modul Tahfidz & Tahsin (Mustawa 1–6)
+
+### 7.1 Persiapan Master & Penempatan (`Mustawa & Halaqah` & `Pengaturan Tahfidz`)
+**Siapa yang mengelola:** PJ Tahfidz atau Super Admin.
+1. Buka **Tahfidz & Tahsin → Pengaturan Tahfidz** untuk menetapkan KKM default Tahsin/Tahfizh, bobot nilai (`Bacaan Acak`, `Halaman Talaqqi`, `Lainnya`, `Tasmi'`, `Munaqosyah`), aturan pembulatan, serta daftar sesi absensi halaqah (mis. *Ba'da Subuh*, *Ba'da Ashar*, *Ba'da Maghrib*).
+2. Buka **Tahfidz & Tahsin → Mustawa & Halaqah**:
+   - Buat kelompok **Halaqah** Banin/Banat, tentukan **Mustawa (M1–M6)** dan **Muhaffizh/Musyrifah**.
+   - Tempatkan santri ke masing-masing halaqah (mendukung pencarian nama/NIS dengan keyboard dan impor Excel migrasi awal).
+
+### 7.2 Setoran Harian & Absensi Halaqah (`Setoran & Kehadiran` & `Absensi Halaqah`)
+**Siapa yang mengisi:** Pengampu Tahfidz (untuk halaqah binaannya) atau PJ Tahfidz (monitoring & impor rekap).
+1. **Setoran Harian (`/tahfidz/setoran`)**: Pilih **Kelompok Halaqah** → klik **+ Setoran** → pilih **Santri**, **Jenis Setoran** (`Ziyadah`, `Dauriyyah`, `Itqoniyyah`), rentang **Juz** & **Halaman** (1–604), **Predikat**, serta catatan kendala → simpan.
+2. **Absensi Halaqah (`/tahfidz/absensi`)**: Pengampu memilih tanggal & waktu sesi halaqah lalu cukup menandai santri yang berhalangan (`S`/`I`/`A`/`T`), kemudian klik **Sinkronkan ke Rekap Bulanan** agar terakumulasi otomatis di rekap kehadiran raport Tahfidz.
+3. **Tab Kehadiran Bulanan (`/tahfidz/setoran?tab=kehadiran`)**: Menampilkan predikat kehadiran (`A`–`D`) bulanan serta fitur impor template rekap kehadiran Excel bagi PJ Tahfidz/Admin.
+
+### 7.3 Penilaian Mustawa, Sertifikasi & Cetak Raport Tahfidz
+1. **Penilaian Mustawa (`/tahfidz/penilaian`)**:
+   - **Mustawa 1 (Tahsin)**: Mengisi nilai *Bacaan Halaman Acak*, *Halaman Talaqqi*, *Nilai Lainnya*, serta rekomendasi kenaikan mustawa.
+   - **Mustawa 2–6 (Tahfizh)**: Mencatat nilai ujian per **Juz** (*Tasmi'* & *Munaqosyah*, termasuk status *Remedial*) dan memperbarui total juz hafalan serta rincian juz pada profil santri.
+   - PJ Tahfidz / Admin juga dapat mengunggah nilai massal lewat template Excel.
+2. **PTM, PAM & Sertifikat (`/tahfidz/sertifikasi`)**: Mencatat ujian sertifikasi paket **PTM (3 Juz)** dan **PAM (6 Juz)** beserta penguji, nomor sertifikat, dan status kelulusan (`Draft`/`Terbit`/`Remedial`).
+3. **Cetak Raport Tahfidz (`/tahfidz/cetak`)**: Cek persentase kesiapan halaqah → **Hitung Ulang**, **Finalisasi**, **Publikasikan** (oleh PJ Tahfidz / Admin), serta cetak **E-Rapor Tahfidz** dan **Sertifikat Juz** berformat A4.
+
+---
+
+## 8. Panduan Modul Manajemen Pesantren (Kesehatan, Harian, Kedisiplinan & Sarpras)
+
+### 8.1 Unit Kesehatan Santri / UKS (`/kesehatan`)
+- **Pencatatan Langsung oleh UKS (`uks` / `admin`)**: Klik **+ Catat Santri Sakit / Dirawat**, cari santri, pilih status (`Dirawat di UKS`, `Istirahat Asrama`, atau `Pulang Sakit`), dan isi keluhan serta tindakan medis. Status ini otomatis memunculkan pengingat sakit di **Jurnal KBM** dan **Absensi Harian**.
+- **Verifikasi Laporan Mendadak dari Kelas**: Laporan sakit yang dikirim guru dari kelas muncul di tab **Menunggu Pemeriksaan UKS**. Petugas UKS dapat memilih **Setujui** (status perawatan aktif) atau **Tolak** (ketidakhadiran di jurnal kelas disesuaikan ke Hadir/Izin/Alpa).
+- **Sembuh**: Jika santri telah pulih, klik **Tandai Sembuh** pada baris kasus aktif.
+
+### 8.2 Absensi Santri Harian (`/absensi-harian`)
+- Super Admin dan Musyrif mencatat absensi lintas kelas. Wali Kelas mengisi untuk rombel binaan. Mudir memakai halaman ini untuk memantau rekap.
+- Mencatat presensi ibadah & kegiatan asrama harian (`Shalat Subuh`, `Apel Pagi`, `Dzuhur`, `Ashar`, `Maghrib`, `Isya`, `Belajar Malam`) dengan metode *Negative Attendance*.
+- Pilih **Kelas / Rombel**, **Sesi Kegiatan**, dan **Tanggal**. Santri yang sedang dirawat di UKS (approved) atau sedang izin keluar/pulang otomatis bertanda `S` / `I` di form.
+- Gunakan tab **Rekap Bulanan / Semester** dan **Ekspor Excel** untuk pelaporan kepengasuhan. Admin/Musyrif juga dapat menambah kegiatan harian baru melalui tombol **Kelola Kegiatan**.
+
+### 8.3 Catatan Pelanggaran & Perizinan Asrama (`/pelanggaran`)
+- Super Admin dan Musyrif mengelola kasus serta tata tertib. Wali Kelas mencatat dan menindaklanjuti kasus santri rombel binaan. Mudir meninjau catatan dan rekap.
+- **Tab Catatan Pelanggaran & Akumulasi Poin**:
+  1. Klik **+ Catat Pelanggaran**, cari santri dengan mengetik nama/NIS, pilih **Kategori Tata Tertib** (tingkat & poin otomatis terisi sesuai master), tulis uraian kejadian & tindakan pembinaan awal.
+  2. Musyrif / Wali Kelas dapat memperbarui status kasus dari `Tercatat` → `Dalam Pembinaan` → `Selesai`, serta melihat papan **Akumulasi Poin** per santri.
+  3. Super Admin dan Musyrif dapat menambah atau mengubah kategori dan poin melalui **Kelola Kategori**.
+- **Tab Perizinan Keluar / Pulang**:
+  1. Klik **+ Catat Perizinan**, isi jenis izin (`Keluar Pondok`, `Pulang`, `Kegiatan Luar`, `Pulang Sakit`), penjemput, waktu keluar, dan estimasi kembali.
+  2. Ketika santri kembali ke pondok, klik **Catat Kembali** dan masukkan waktu kembali aktual. Jika melewati estimasi kembali, sistem otomatis menandai status **`Kembali Terlambat`**.
+
+### 8.4 Koordinasi Sarpras (`/sarpras`)
+Pengajar, wali kelas, dan musyrif dapat melapor atau mengajukan kebutuhan. Mudir memantau data. Koordinator Sarpras dan Super Admin menangani tiket, peminjaman, serta inventaris.
+
+1. **Tab Tiket Kerusakan**:
+   - **Pelapor (`ustadz`, `wali_kelas`, `musyrif`, `sarpras`)**: Klik **+ Laporkan Kerusakan**, pilih **Lokasi/Ruangan** dan **Barang Terkait** *(opsional)*, pilih urgensi (`Rendah`/`Sedang`/`Tinggi`), isi judul & uraian masalah, lalu kirim. Selama masih berstatus `Dilaporkan`, pelapor dapat membatalkan tiketnya.
+   - **Divisi Sarpras (`sarpras` / `admin`)**: Klik **Tindak Lanjuti** untuk mengubah status (`Diproses`, `Menunggu Komponen`, `Selesai Diperbaiki`, atau `Ditolak` beserta alasan), menulis catatan perbaikan, dan memulihkan kondisi aset terkait menjadi `Baik`.
+2. **Tab Peminjaman & Kebutuhan**:
+   - Klik **+ Pinjam Alat** untuk mengajukan peminjaman aset (misal: *Proyektor*, *Mic Wireless*) atau permintaan perlengkapan habis pakai (*Spidol*, *Lampu*), lengkap dengan jumlah, tanggal pakai, dan rencana pengembalian.
+   - Divisi Sarpras memverifikasi (`Disetujui`, `Sedang Dipinjam`, `Selesai / Dikembalikan`, atau `Ditolak`). Peminjaman aktif yang melewati tanggal rencana kembali otomatis ditandai **`Terlambat`**.
+3. **Tab Inventaris Aset & Tab Lokasi & Ruangan**:
+   - Divisi Sarpras dapat menambah/mengubah daftar **Lokasi & Ruangan** (termasuk menautkan ke kelas & penanggung jawab) serta mengelola **Inventaris Aset** per lokasi dan kondisi (`Baik`, `Rusak Ringan`, `Rusak Berat`, `Hilang`).
+   - Klik **Laporkan Rusak** langsung dari baris aset atau **Ekspor Excel** untuk mengunduh laporan 3 sheet lengkap (*Laporan Kerusakan*, *Peminjaman & Kebutuhan*, *Inventaris Aset*).

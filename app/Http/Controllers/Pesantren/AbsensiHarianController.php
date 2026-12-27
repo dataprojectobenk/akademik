@@ -374,7 +374,15 @@ class AbsensiHarianController extends Controller
 
     private function canWrite(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->hasAnyRole(['musyrif', 'wali_kelas']);
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($user->hasRole('mudir') && ! $user->hasAnyRole(['musyrif', 'wali_kelas'])) {
+            return false;
+        }
+
+        return $user->hasPermission('pesantren.absensi');
     }
 
     private function canWriteMaster(User $user): bool
@@ -398,11 +406,11 @@ class AbsensiHarianController extends Controller
 
     private function authorizeKelasScope(User $user, Kelas $kelas): void
     {
-        if ($user->isSuperAdmin() || $user->hasRole('musyrif')) {
+        if ($user->isSuperAdmin() || $user->hasRole('musyrif') || ! $user->hasRole('wali_kelas')) {
             return;
         }
 
-        if ($user->hasRole('wali_kelas') && (int) $kelas->wali_kelas_id === (int) $user->id) {
+        if ((int) $kelas->wali_kelas_id === (int) $user->id) {
             return;
         }
 

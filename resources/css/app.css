@@ -66,3 +66,30 @@ dialog::backdrop {
     overflow: hidden;
     overscroll-behavior: contain;
 }
+
+/* Scrollbar tipis agar sidebar tetap rapi di layar Windows & mode ringkas */
+.zenith-sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.zenith-sidebar-scroll::-webkit-scrollbar {
+    width: 4px;
+}
+
+.zenith-sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.zenith-sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: rgba(148, 163, 184, 0.45);
+}
+
+.zenith-sidebar-scroll-compact {
+    scrollbar-width: none;
+}
+
+.zenith-sidebar-scroll-compact::-webkit-scrollbar {
+    display: none;
+}

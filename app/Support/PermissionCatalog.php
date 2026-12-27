@@ -152,8 +152,13 @@ class PermissionCatalog
                     ],
                     [
                         'key' => 'pesantren.sarpras',
-                        'label' => 'Koordinasi Sarpras',
-                        'description' => 'Mengakses pelaporan fasilitas kelas/asrama dan inventaris.',
+                        'label' => 'Koordinasi Sarpras (Pelapor & Monitoring)',
+                        'description' => 'Melihat inventaris lokasi, melaporkan kerusakan fasilitas, dan mengajukan peminjaman/kebutuhan sarpras.',
+                    ],
+                    [
+                        'key' => 'pesantren.sarpras.manage',
+                        'label' => 'Kelola Divisi Sarpras',
+                        'description' => 'Mengelola master lokasi & inventaris sarpras, menindaklanjuti tiket kerusakan, dan menyetujui peminjaman.',
                     ],
                 ],
             ],
@@ -214,6 +219,7 @@ class PermissionCatalog
             ['kode' => 'pengampu_tahfidz', 'nama' => 'Musyrif / Pengampu Tahfidz', 'deskripsi' => 'Muhaffizh / Musyrifah pembimbing halaqah tahfidz & tahsin', 'is_system' => true, 'urutan' => 6],
             ['kode' => 'pj_tahfidz', 'nama' => 'PJ Tahfidz', 'deskripsi' => 'Penanggung jawab / Koordinator program tahfidz & tahsin', 'is_system' => true, 'urutan' => 7],
             ['kode' => 'kesehatan', 'nama' => 'Divisi Kesehatan / UKS', 'deskripsi' => 'Petugas kesehatan ma\'had yang memeriksa dan memverifikasi kondisi sakit santri', 'is_system' => true, 'urutan' => 8],
+            ['kode' => 'sarpras', 'nama' => 'Divisi / Koordinator Sarpras', 'deskripsi' => 'Pengelola inventaris, perbaikan fasilitas kelas/asrama, dan peminjaman sarpras ma\'had', 'is_system' => true, 'urutan' => 9],
         ];
     }
 
@@ -292,6 +298,7 @@ class PermissionCatalog
                 'deskripsi' => 'Operasional kepengasuhan harian, kedisiplinan, dan sarpras',
                 'permissions' => [
                     'dashboard.view',
+                    'santri.view',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
@@ -340,6 +347,18 @@ class PermissionCatalog
                 ],
                 'is_system' => true,
                 'urutan' => 8,
+            ],
+            [
+                'kode' => 'sarpras',
+                'nama' => 'Divisi / Koordinator Sarpras',
+                'deskripsi' => 'Mengelola inventaris ruangan/aset, tindak lanjut kerusakan fasilitas, dan persetujuan peminjaman alat',
+                'permissions' => [
+                    'dashboard.view',
+                    'pesantren.sarpras',
+                    'pesantren.sarpras.manage',
+                ],
+                'is_system' => true,
+                'urutan' => 9,
             ],
         ];
     }

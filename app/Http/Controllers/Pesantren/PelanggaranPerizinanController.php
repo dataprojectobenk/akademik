@@ -516,7 +516,15 @@ class PelanggaranPerizinanController extends Controller
 
     private function canWrite(User $user): bool
     {
-        return $user->isSuperAdmin() || $user->hasAnyRole(['musyrif', 'wali_kelas']);
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($user->hasRole('mudir') && ! $user->hasAnyRole(['musyrif', 'wali_kelas'])) {
+            return false;
+        }
+
+        return $user->hasPermission('pesantren.pelanggaran');
     }
 
     private function canWriteKategori(User $user): bool
@@ -540,23 +548,21 @@ class PelanggaranPerizinanController extends Controller
 
     private function authorizeSantriScope(User $user, Santri $santri, Semester $semester): void
     {
-        if ($user->isSuperAdmin() || $user->hasRole('musyrif')) {
+        if ($user->isSuperAdmin() || $user->hasRole('musyrif') || ! $user->hasRole('wali_kelas')) {
             return;
         }
 
-        if ($user->hasRole('wali_kelas')) {
-            $isBinaan = KelasSantri::query()
-                ->where('santri_id', $santri->id)
-                ->where('status', 'aktif')
-                ->whereHas('kelas', function ($q) use ($user, $semester): void {
-                    $q->where('tahun_ajaran_id', $semester->tahun_ajaran_id)
-                        ->where('wali_kelas_id', $user->id);
-                })
-                ->exists();
+        $isBinaan = KelasSantri::query()
+            ->where('santri_id', $santri->id)
+            ->where('status', 'aktif')
+            ->whereHas('kelas', function ($q) use ($user, $semester): void {
+                $q->where('tahun_ajaran_id', $semester->tahun_ajaran_id)
+                    ->where('wali_kelas_id', $user->id);
+            })
+            ->exists();
 
-            if ($isBinaan) {
-                return;
-            }
+        if ($isBinaan) {
+            return;
         }
 
         abort(403, "Santri {$santri->nama_lengkap} bukan anggota rombel binaan Anda.");

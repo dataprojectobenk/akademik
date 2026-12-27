@@ -12,8 +12,8 @@
 | Fase Waterfall | Fokus Utama | Status |
 | :--- | :--- | :---: |
 | **Fase 1: Requirements & Architecture** | ADR, stack teknologi, RBAC, desain integrasi & aturan bisnis | Selesai (Diperbarui berkala) |
-| **Fase 2: System & Database Design** | Skema MySQL/SQLite, ERD, 47 migrasi, seeder & kontrak API | Selesai untuk modul aktif; tersisa skema `Koordinasi Sarpras` |
-| **Fase 3: Implementation (Core & Modul)** | Master Data, Manajemen Kelas, E-Rapor, Tahfidz, KBM, UKS, Pelanggaran & Absensi Harian | Sebagian Besar Selesai (tersisa `Koordinasi Sarpras`) |
+| **Fase 2: System & Database Design** | Skema MySQL/SQLite, ERD, 48 migrasi, seeder & kontrak API | Selesai untuk seluruh modul akademik & manajemen pesantren |
+| **Fase 3: Implementation (Core & Modul)** | Master Data, Manajemen Kelas, E-Rapor, Tahfidz, KBM, UKS, Pelanggaran, Absensi Harian & Sarpras | Selesai (seluruh modul internal aktif) |
 | **Fase 4: Integration & API** | API Portal Wali & impor DB kantin selesai; push job kantin & BWA tertunda | Parsial (API & Impor Selesai; Push Sync Belum) |
 | **Fase 5: Testing & Verification** | Feature test per modul, build produksi Vite, Pint code formatting | Lulus untuk modul selesai (`86/86`); modul baru menyusul |
 | **Fase 6: Deployment & Maintenance** | Konfigurasi Apache subfolder, `.env.production`, panduan operasional | Siap Deploy untuk rilis inti; update bertahap saat modul baru rilis |
@@ -30,7 +30,7 @@
 
 ### 1.2 Kebijakan Integrasi Lanjutan (Menunggu Keputusan Final Eksternal)
 - [ ] Konfirmasi jadwal implementasi Push Sinkronisasi Santri dari `akademik` → `kasa_apps` / BWA-Digibi (tergantung kesiapan Fase 0 BWA pada `kasa_apps`).
-- [ ] Analisis kebutuhan & aturan bisnis modul Manajemen Pesantren tersisa (`Koordinasi Sarpras`).
+- [x] Analisis kebutuhan & aturan bisnis modul Manajemen Pesantren (`Koordinasi Sarpras`).
 
 ---
 
@@ -46,7 +46,7 @@
 - [x] Skema Absensi Santri Harian: `pesantren_absensi_kegiatans`, `pesantren_absensi_sesis`, `pesantren_absensi_ketidakhadirans` (`2026_12_26_100002`).
 
 ### 2.2 Skema Database Belum Dibuat
-- [ ] Skema tabel **Koordinasi Sarpras** (inventaris kelas/asrama, laporan kerusakan, tindak lanjut perbaikan).
+- [x] Skema tabel **Koordinasi Sarpras**: `sarpras_lokasis`, `sarpras_inventaris`, `sarpras_laporans`, `sarpras_peminjamans` (`2026_12_26_100003`).
 - [ ] *(Opsional bila push job diaktifkan)* Tabel log antrean sinkronisasi (`integration_sync_logs`) untuk memantau status push `akademik` → `kasa_apps`.
 
 ---
@@ -92,8 +92,7 @@
 - [x] **Modul Catatan Pelanggaran & Perizinan Asrama** (`pesantren.pelanggaran`): master tata tertib & poin, pencatatan kasus, progres pembinaan, perizinan keluar/pulang dengan deteksi terlambat otomatis, dan ekspor Excel ([`PelanggaranPerizinanController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Pesantren/PelanggaranPerizinanController.php), [`Pelanggaran/Index.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Pages/Pesantren/Pelanggaran/Index.jsx)).
 - [x] **Modul Absensi Santri Harian** (`pesantren.absensi`): *Negative Attendance* shalat wajib & kegiatan asrama, deteksi otomatis sakit UKS & izin keluar/pulang, rekap bulanan/semester, dan ekspor Excel ([`AbsensiHarianController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Pesantren/AbsensiHarianController.php), [`AbsensiHarian/Index.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Pages/Pesantren/AbsensiHarian/Index.jsx)).
 
-### 3.6 Modul Manajemen Pesantren Lanjutan (Belum Dikerjakan — Menu `planned: true`)
-- [ ] **Modul Koordinasi Sarpras** (`pesantren.sarpras` di [`ZenithShell.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Components/ZenithShell.jsx#L110-L116)): inventaris fasilitas kelas/asrama, tiket laporan kerusakan dari asatidz/musyrif, dan status tindak lanjut perbaikan.
+- [x] **Modul Koordinasi Sarpras** (`pesantren.sarpras` & `pesantren.sarpras.manage`, role khusus `sarpras`): master lokasi & inventaris aset, tiket laporan kerusakan beserta tindak lanjut perbaikan, peminjaman alat/permintaan kebutuhan dengan deteksi keterlambatan, dan ekspor Excel ([`SarprasController.php`](file:///D:/Project/mafatih/akademik/app/Http/Controllers/Pesantren/SarprasController.php), [`Sarpras/Index.jsx`](file:///D:/Project/mafatih/akademik/resources/js/Pages/Pesantren/Sarpras/Index.jsx)).
 
 ---
 
@@ -122,7 +121,7 @@
 - [x] [`AbsensiHarianPesantrenTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/AbsensiHarianPesantrenTest.php)
 
 ### 5.2 Pengujian yang Belum Ada (Menunggu Fitur Terkait)
-- [ ] Feature test untuk modul **Koordinasi Sarpras**.
+- [x] [`SarprasTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/SarprasTest.php) & [`ActivePeriodLockTest.php`](file:///D:/Project/mafatih/akademik/tests/Feature/ActivePeriodLockTest.php)
 - [ ] Feature test untuk **Push Sync Santri** (`SyncSantriToKantinJob` dengan `Http::fake()`).
 - [ ] Uji UAT (*User Acceptance Test*) end-to-end dengan data riil MySQL sebelum pergantian semester / pelaporan resmi.
 

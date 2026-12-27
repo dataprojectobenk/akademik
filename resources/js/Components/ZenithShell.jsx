@@ -7,7 +7,7 @@ export const NAV_GROUPS = [
     {
         id: 'ringkasan',
         label: 'Ringkasan',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan', 'sarpras'],
         items: [
             {
                 id: 'overview',
@@ -15,7 +15,7 @@ export const NAV_GROUPS = [
                 href: '/dashboard',
                 icon: 'grid',
                 permissions: ['dashboard.view'],
-                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
+                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan', 'sarpras'],
             },
         ],
     },
@@ -64,9 +64,9 @@ export const NAV_GROUPS = [
     {
         id: 'master-data',
         label: 'Master & Kurikulum',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'],
         items: [
-            { id: 'data-santri', label: 'Data Santri & Biodata', href: '/santri', icon: 'users', permissions: ['santri.view', 'santri.manage'], roles: ['super_admin', 'mudir', 'wali_kelas', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'] },
+            { id: 'data-santri', label: 'Data Santri & Biodata', href: '/santri', icon: 'users', permissions: ['santri.view', 'santri.manage'], roles: ['super_admin', 'mudir', 'wali_kelas', 'musyrif', 'pengampu_tahfidz', 'pj_tahfidz', 'kesehatan'] },
             { id: 'asatidz', label: 'Pengguna & Asatidz', href: '/asatidz', icon: 'user-check', permissions: ['asatidz.view', 'asatidz.manage'], roles: ['super_admin'] },
             { id: 'jabatan-akses', label: 'Jabatan & Hak Akses', href: '/jabatan-akses', icon: 'key', permissions: ['asatidz.manage'], roles: ['super_admin'], rolesOnly: ['super_admin'] },
             { id: 'rombel', label: 'Rombel & Wali Kelas', href: '/rombel', icon: 'layers', permissions: ['kurikulum.manage'], roles: ['super_admin'] },
@@ -78,7 +78,7 @@ export const NAV_GROUPS = [
     {
         id: 'pesantren-ops',
         label: 'Manajemen Pesantren',
-        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'kesehatan'],
+        roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'kesehatan', 'sarpras'],
         items: [
             {
                 id: 'kesehatan-uks',
@@ -107,10 +107,10 @@ export const NAV_GROUPS = [
             {
                 id: 'sarpras',
                 label: 'Koordinasi Sarpras',
+                href: '/sarpras',
                 icon: 'building',
-                planned: true,
-                permissions: ['pesantren.sarpras'],
-                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif'],
+                permissions: ['pesantren.sarpras', 'pesantren.sarpras.manage'],
+                roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz', 'musyrif', 'sarpras'],
             },
         ],
     },
@@ -247,6 +247,22 @@ function readStoredScheme() {
     }
 }
 
+function readStoredSidebarCollapsed() {
+    try {
+        return localStorage.getItem('zenith-sidebar-collapsed') === 'true';
+    } catch {
+        return false;
+    }
+}
+
+function writeStoredSidebarCollapsed(collapsed) {
+    try {
+        localStorage.setItem('zenith-sidebar-collapsed', collapsed ? 'true' : 'false');
+    } catch {
+        // Ignore storage errors
+    }
+}
+
 function applyScheme(storedScheme) {
     const effective = storedScheme ?? getSystemScheme();
     const meta = document.querySelector('meta[name="color-scheme"]');
@@ -283,7 +299,7 @@ export default function ZenithShell({
 }) {
     const page = usePage();
     const flash = page.props?.flash ?? {};
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readStoredSidebarCollapsed());
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [kelasDropdownOpen, setKelasDropdownOpen] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
@@ -413,15 +429,30 @@ export default function ZenithShell({
         setRenderedScheme(applyScheme(target === system ? null : target));
     };
 
+    const handleToggleSidebarCollapsed = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            writeStoredSidebarCollapsed(next);
+            return next;
+        });
+    };
+
     const handleLogout = () => {
         router.post(appUrl('/logout'));
     };
 
     const renderSidebarContent = (isCompact) => (
-        <div className="flex h-full flex-col justify-between py-4">
-            <div className="space-y-5 overflow-y-auto px-3">
-                {visibleGroups.map((group) => (
-                    <div key={group.id}>
+        <div className="flex h-full flex-col justify-between py-3">
+            <div
+                className={`flex-1 overflow-y-auto overflow-x-hidden zenith-sidebar-scroll ${
+                    isCompact ? 'zenith-sidebar-scroll-compact space-y-2 px-1.5' : 'space-y-4 px-3'
+                }`}
+            >
+                {visibleGroups.map((group, groupIdx) => (
+                    <div
+                        key={group.id}
+                        className={isCompact && groupIdx > 0 ? 'border-t border-slate-100 pt-2 dark:border-gray-800/80' : ''}
+                    >
                         {!isCompact && (
                             <div className="flex items-center justify-between px-3">
                                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">
@@ -434,7 +465,7 @@ export default function ZenithShell({
                                 )}
                             </div>
                         )}
-                        <nav aria-label={group.label} className="mt-1.5 space-y-0.5">
+                        <nav aria-label={group.label} className={isCompact ? 'space-y-1' : 'mt-1.5 space-y-0.5'}>
                             {group.items.map((item) => {
                                 const isActive = activeNav === item.id;
                                 const isPlanned = Boolean(item.planned);
@@ -445,9 +476,11 @@ export default function ZenithShell({
                                             key={item.id}
                                             aria-disabled="true"
                                             title={isCompact ? `${item.label} (Tahap Lanjut)` : 'Modul disiapkan untuk tahap pengembangan berikutnya'}
-                                            className="flex w-full cursor-not-allowed items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-slate-400/90 dark:text-gray-600"
+                                            className={`flex w-full cursor-not-allowed items-center rounded-lg text-xs text-slate-400/90 dark:text-gray-600 ${
+                                                isCompact ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2 text-left'
+                                            }`}
                                         >
-                                            <span className="flex items-center gap-3 overflow-hidden">
+                                            <span className={isCompact ? 'flex items-center justify-center' : 'flex items-center gap-3 overflow-hidden'}>
                                                 <NavIcon name={item.icon} />
                                                 {!isCompact && <span className="truncate">{item.label}</span>}
                                             </span>
@@ -473,14 +506,19 @@ export default function ZenithShell({
                                             onSelectNav?.(item.id);
                                         }}
                                         aria-current={isActive ? 'page' : undefined}
+                                        aria-label={isCompact ? item.label : undefined}
                                         title={isCompact ? item.label : undefined}
-                                        className={`relative flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                                        className={`relative flex w-full items-center rounded-lg text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+                                            isCompact ? 'justify-center px-0 py-2' : 'justify-between px-3 py-2 text-left'
+                                        } ${
                                             isActive
-                                                ? 'bg-emerald-50/90 font-semibold text-emerald-800 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-emerald-600 dark:bg-emerald-950/45 dark:text-emerald-300 dark:before:bg-emerald-400'
+                                                ? isCompact
+                                                    ? 'bg-emerald-50 font-semibold text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60'
+                                                    : 'bg-emerald-50/90 font-semibold text-emerald-800 before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-emerald-600 dark:bg-emerald-950/45 dark:text-emerald-300 dark:before:bg-emerald-400'
                                                 : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100'
                                         }`}
                                     >
-                                        <span className="flex items-center gap-3 overflow-hidden">
+                                        <span className={isCompact ? 'flex items-center justify-center' : 'flex items-center gap-3 overflow-hidden'}>
                                             <NavIcon name={item.icon} />
                                             {!isCompact && <span className="truncate">{item.label}</span>}
                                         </span>
@@ -492,13 +530,46 @@ export default function ZenithShell({
                 ))}
             </div>
 
-            <div className="border-t border-slate-200 px-3 pt-3 dark:border-[#1F2937]">
-                <div className={`flex items-center ${isCompact ? 'justify-center' : 'justify-between'} gap-2`}>
-                    <div className="flex items-center gap-2.5 overflow-hidden">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1713] text-xs font-bold text-white dark:bg-emerald-500 dark:text-slate-950">
+            <div className={`border-t border-slate-200 pt-3 dark:border-[#1F2937] ${isCompact ? 'px-1.5' : 'px-3'}`}>
+                {isCompact ? (
+                    <div className="flex flex-col items-center gap-2">
+                        <div
+                            title={user?.nama_lengkap ?? 'Tata Usaha'}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1713] text-xs font-bold text-white dark:bg-emerald-500 dark:text-slate-950"
+                        >
                             {userInitials}
                         </div>
-                        {!isCompact && (
+                        <button
+                            type="button"
+                            onClick={handleToggleSidebarCollapsed}
+                            aria-label="Perluas sidebar"
+                            title="Perluas sidebar"
+                            className="hidden h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                        >
+                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                            </svg>
+                        </button>
+                        {user && (
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                aria-label="Keluar dari sistem"
+                                title="Keluar"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                            >
+                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                </svg>
+                            </button>
+                        )}
+                    </div>
+                ) : (
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 overflow-hidden">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1713] text-xs font-bold text-white dark:bg-emerald-500 dark:text-slate-950">
+                                {userInitials}
+                            </div>
                             <div className="min-w-0">
                                 <p className="truncate text-xs font-semibold text-slate-800 dark:text-gray-200">
                                     {user?.nama_lengkap ?? 'Tata Usaha'}
@@ -507,13 +578,11 @@ export default function ZenithShell({
                                     {user?.role_label ?? user?.role?.replace('_', ' ') ?? 'super admin'}
                                 </p>
                             </div>
-                        )}
-                    </div>
-                    {!isCompact && (
+                        </div>
                         <div className="flex items-center gap-1">
                             <button
                                 type="button"
-                                onClick={() => setSidebarCollapsed((prev) => !prev)}
+                                onClick={handleToggleSidebarCollapsed}
                                 aria-label="Perkecil sidebar"
                                 title="Perkecil sidebar"
                                 className="hidden rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:inline-flex dark:hover:bg-gray-800 dark:hover:text-gray-200"
@@ -536,8 +605,8 @@ export default function ZenithShell({
                                 </button>
                             )}
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -680,7 +749,7 @@ export default function ZenithShell({
                     {sidebarCollapsed && (
                         <button
                             type="button"
-                            onClick={() => setSidebarCollapsed(false)}
+                            onClick={handleToggleSidebarCollapsed}
                             aria-label="Perluas sidebar"
                             title="Perluas sidebar"
                             className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:inline-flex dark:text-gray-400 dark:hover:bg-gray-800"
