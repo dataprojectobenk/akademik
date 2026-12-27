@@ -1,6 +1,6 @@
 # Rencana Perbaikan Bug Hasil Pengujian Browser QA
 
-> **Status:** Menunggu Persetujuan
+> **Status:** Selesai Diimplementasikan
 > **Tanggal:** 2026-12-27
 > **Sumber Temuan:** Pengujian browser real 10 akun peran pada `http://127.0.0.1:8000` (rekaman [recording.mp4](file:///C:/Users/Dokter%20Komputer/.gemini/antigravity-cli/brain/ead19fe3-e96d-4834-ac4f-41c13a2d7db3/recording.mp4))
 
@@ -51,25 +51,25 @@ Memperbaiki seluruh bug fungsional, ketidakkonsistenan data periode aktif, kejan
 ## 4. Tahapan Eksekusi Bertahap (Checklist)
 
 ### Fase 1: Perbaikan Shell, UI Minor, & Controller Prop
-- [ ] Perbarui `ZenithShell.jsx` agar fallback ke `page.props?.auth?.user` saat prop `user` tidak dikirim.
-- [ ] Teruskan `user={auth?.user}` di `resources/js/Pages/Pesantren/Sarpras/Index.jsx`.
-- [ ] Tambahkan `'kelas_count' => $kelasList->count()` pada `selectedTa` di `ManajemenKelasController.php`.
-- [ ] Perbaiki `$\ge$` → `&ge;` di `resources/js/Pages/Rapor/Nilai/Index.jsx`.
-- [ ] Terapkan helper `formatJuzLabel` di `resources/js/Pages/Tahfidz/Setoran/Index.jsx` agar tidak tampil `"Juz Juz ..."`.
+- [x] Perbarui `ZenithShell.jsx` agar fallback ke `page.props?.auth?.user` saat prop `user` tidak dikirim.
+- [x] Teruskan `user={auth?.user}` di `resources/js/Pages/Pesantren/Sarpras/Index.jsx`.
+- [x] Tambahkan `'kelas_count' => $kelasList->count()` pada `selectedTa` di `ManajemenKelasController.php`.
+- [x] Perbaiki `$\ge$` → `&ge;` di `resources/js/Pages/Rapor/Nilai/Index.jsx`.
+- [x] Terapkan helper `formatJuzLabel` di `resources/js/Pages/Tahfidz/Setoran/Index.jsx` agar tidak tampil `"Juz Juz ..."`.
 
 ### Fase 2: Konsistensi Periode Aktif & Seeder Akun Demo
-- [ ] Periksa & rapikan query tanpa `$semester` pada `RoleDashboardService.php` agar tidak menghitung lintas semester secara inkonsisten.
-- [ ] Perbarui `PesantrenDemoSeeder.php` agar seluruh akun demo (`mudir`, `putra`, dll.) selalu mendapat password demo standar saat seeder dijalankan.
-- [ ] Jalankan seeder / sinkronisasi DB lokal agar `Tahun Ajaran 2025 - 2026` (`Ganjil`) berstatus aktif dan akun `mudir` serta `putra` dapat login memakai `password`.
+- [x] Periksa & rapikan query tanpa `$semester` pada `RoleDashboardService.php` agar tidak menghitung lintas semester secara inkonsisten.
+- [x] Perbarui `PesantrenDemoSeeder.php` agar seluruh akun demo (`mudir`, `putra`, dll.) selalu mendapat password demo standar saat seeder dijalankan.
+- [x] Jalankan seeder / sinkronisasi DB lokal agar `Tahun Ajaran 2025 - 2026` (`Ganjil`) berstatus aktif dan akun `mudir` serta `putra` dapat login memakai `password`.
 
 ### Fase 3: Automated Tests & Build
-- [ ] Tambahkan/perbarui assertion feature test pada `tests/Feature/` untuk `ManajemenKelasController` (`selectedTa.kelas_count`) dan skenario terkait.
-- [ ] Jalankan `vendor/bin/pint --dirty --format agent`.
-- [ ] Jalankan `npm run build` untuk kompilasi aset frontend React/Inertia.
-- [ ] Jalankan PHPUnit suite terdampak (`php artisan test --compact ...`).
+- [x] Tambahkan/perbarui assertion feature test pada `tests/Feature/` untuk `ManajemenKelasController` (`selectedTa.kelas_count`) dan skenario terkait.
+- [x] Jalankan `vendor/bin/pint --dirty --format agent`.
+- [x] Jalankan `npm run build` untuk kompilasi aset frontend React/Inertia.
+- [x] Jalankan PHPUnit suite terdampak (`php artisan test --compact ...`).
 
 ### Fase 4: Verifikasi Ulang Real di Browser
-- [ ] Uji ulang di browser:
+- [x] Uji ulang di browser:
   - Akun `sarpras` membuka `/sarpras` (pastikan sidebar, nama profil, dan tombol Logout sesuai `sarpras`, bukan `TU / Admin`).
   - Akun `mudir` dan `putra` berhasil login memakai `password` dan dashboard/fitur tampil sesuai amanah.
   - `/dashboard` menampilkan periode aktif `Ganjil · 2025 - 2026` dan KPI terisi (bukan `0`), serta metrik UKS selaras dengan `/kesehatan`.
