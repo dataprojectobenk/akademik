@@ -197,7 +197,7 @@ class RoleDashboardService
 
         $uksPending = KesehatanPerawatan::query()
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Pending->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $sarprasTiketAktif = SarprasLaporan::query()
@@ -206,17 +206,17 @@ class RoleDashboardService
                 StatusLaporanSarpras::Diproses->value,
                 StatusLaporanSarpras::MenungguKomponen->value,
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $sarprasPinjamMenunggu = SarprasPeminjaman::query()
             ->where('status', StatusPeminjamanSarpras::Menunggu->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $pelanggaranAktif = PesantrenPelanggaran::query()
             ->whereIn('status', [StatusPelanggaran::Tercatat->value, StatusPelanggaran::Pembinaan->value])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         if ($uksPending > 0) {
@@ -305,7 +305,7 @@ class RoleDashboardService
             ->with(['santri:id,nis,nama_lengkap'])
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Approved->value)
             ->where('status_perawatan', '!=', StatusPerawatanKesehatan::Sembuh->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->orderByDesc('tanggal_mulai')
             ->limit(5)
             ->get();
@@ -313,22 +313,22 @@ class RoleDashboardService
         $santriDirawatCount = KesehatanPerawatan::query()
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Approved->value)
             ->where('status_perawatan', '!=', StatusPerawatanKesehatan::Sembuh->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $izinKeluarCount = PesantrenPerizinan::query()
             ->where('status', StatusPerizinan::Keluar->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $izinTerlambatCount = PesantrenPerizinan::query()
             ->where('status', StatusPerizinan::Terlambat->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $pelanggaranAktifCount = PesantrenPelanggaran::query()
             ->whereIn('status', [StatusPelanggaran::Tercatat->value, StatusPelanggaran::Pembinaan->value])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $sarprasKritis = SarprasLaporan::query()
@@ -339,7 +339,7 @@ class RoleDashboardService
                 StatusLaporanSarpras::Diproses->value,
                 StatusLaporanSarpras::MenungguKomponen->value,
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->orderByDesc('tanggal_lapor')
             ->limit(4)
             ->get()
@@ -482,7 +482,7 @@ class RoleDashboardService
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Approved->value)
             ->where('status_perawatan', '!=', StatusPerawatanKesehatan::Sembuh->value)
             ->whereHas('santri.kelasSantris', fn ($q) => $q->whereIn('kelas_id', $kelasIds)->where('status', 'aktif'))
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->orderByDesc('tanggal_mulai')
             ->limit(6)
             ->get()
@@ -497,7 +497,7 @@ class RoleDashboardService
             ->with(['santri:id,nama_lengkap,nis'])
             ->whereIn('status', [StatusPerizinan::Keluar->value, StatusPerizinan::Terlambat->value])
             ->whereHas('santri.kelasSantris', fn ($q) => $q->whereIn('kelas_id', $kelasIds)->where('status', 'aktif'))
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->limit(6)
             ->get()
             ->map(fn (PesantrenPerizinan $iz) => [
@@ -509,7 +509,7 @@ class RoleDashboardService
         $pelanggaranAktif = PesantrenPelanggaran::query()
             ->whereIn('status', [StatusPelanggaran::Tercatat->value, StatusPelanggaran::Pembinaan->value])
             ->whereHas('santri.kelasSantris', fn ($q) => $q->whereIn('kelas_id', $kelasIds)->where('status', 'aktif'))
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         if ($pendingMapels->isNotEmpty()) {
@@ -650,17 +650,17 @@ class RoleDashboardService
     {
         $tiketBaru = SarprasLaporan::query()
             ->where('status', StatusLaporanSarpras::Dilaporkan->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $tiketDiproses = SarprasLaporan::query()
             ->whereIn('status', [StatusLaporanSarpras::Diproses->value, StatusLaporanSarpras::MenungguKomponen->value])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $pinjamMenunggu = SarprasPeminjaman::query()
             ->whereIn('status', [StatusPeminjamanSarpras::Menunggu->value, StatusPeminjamanSarpras::Dipinjam->value])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $asetBermasalah = SarprasInventaris::query()
@@ -675,7 +675,7 @@ class RoleDashboardService
                 StatusLaporanSarpras::Diproses->value,
                 StatusLaporanSarpras::MenungguKomponen->value,
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->orderByRaw("CASE urgensi WHEN 'tinggi' THEN 1 WHEN 'sedang' THEN 2 ELSE 3 END")
             ->orderByDesc('tanggal_lapor')
             ->limit(6)
@@ -699,7 +699,7 @@ class RoleDashboardService
                 StatusPeminjamanSarpras::Disetujui->value,
                 StatusPeminjamanSarpras::Dipinjam->value,
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->orderBy('tanggal_kembali_rencana')
             ->limit(6)
             ->get()
@@ -934,7 +934,7 @@ class RoleDashboardService
     private function buildKesehatanSection(?Semester $semester, array &$urgentTasks): array
     {
         $baseQuery = KesehatanPerawatan::query()
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id));
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'));
 
         $pendingCount = (clone $baseQuery)->where('status_verifikasi', StatusVerifikasiKesehatan::Pending->value)->count();
         $dirawatCount = (clone $baseQuery)
@@ -953,7 +953,7 @@ class RoleDashboardService
                 'santri.kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas:id,nama_kelas'),
                 'pelapor:id,nama_lengkap',
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Pending->value)
             ->orderByDesc('created_at')
             ->limit(6)
@@ -972,7 +972,7 @@ class RoleDashboardService
                 'santri:id,nis,nama_lengkap',
                 'santri.kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas:id,nama_kelas'),
             ])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->where('status_verifikasi', StatusVerifikasiKesehatan::Approved->value)
             ->where('status_perawatan', '!=', StatusPerawatanKesehatan::Sembuh->value)
             ->orderByDesc('tanggal_mulai')
@@ -1019,22 +1019,22 @@ class RoleDashboardService
     {
         $izinKeluar = PesantrenPerizinan::query()
             ->where('status', StatusPerizinan::Keluar->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $izinTerlambat = PesantrenPerizinan::query()
             ->where('status', StatusPerizinan::Terlambat->value)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $pelanggaranAktif = PesantrenPelanggaran::query()
             ->whereIn('status', [StatusPelanggaran::Tercatat->value, StatusPelanggaran::Pembinaan->value])
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         $sesiHariIni = PesantrenAbsensiSesi::query()
             ->whereDate('tanggal', $today)
-            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id))
+            ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
             ->count();
 
         if ($izinTerlambat > 0) {

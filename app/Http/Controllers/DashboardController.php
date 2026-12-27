@@ -6,9 +6,9 @@ use App\Models\Kelas;
 use App\Models\KelasMataPelajaran;
 use App\Models\Raport;
 use App\Models\Santri;
-use App\Models\Semester;
 use App\Models\User;
 use App\Services\Dashboard\RoleDashboardService;
+use App\Services\Raport\RaportWorkspaceService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,12 +17,13 @@ class DashboardController extends Controller
 {
     public function __construct(
         private readonly RoleDashboardService $roleDashboard,
+        private readonly RaportWorkspaceService $workspace,
     ) {}
 
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $semesterAktif = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
+        $semesterAktif = $this->workspace->resolvePeriod($request)['activeSemester'];
 
         $hasAcademicAccess = $user->isSuperAdmin()
             || $user->hasAnyPermission(['rapor.progress', 'rapor.nilai', 'rapor.minat', 'rapor.sikap', 'rapor.absensi', 'rapor.catatan', 'rapor.cetak']);

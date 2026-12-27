@@ -307,6 +307,7 @@ export default function ZenithShell({
 }) {
     const page = usePage();
     const flash = page.props?.flash ?? {};
+    const resolvedUser = user ?? (disableRouteNavigation ? null : page.props?.auth?.user ?? null);
     const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readStoredSidebarCollapsed());
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
     const [kelasDropdownOpen, setKelasDropdownOpen] = useState(false);
@@ -321,10 +322,10 @@ export default function ZenithShell({
     const searchInputRef = useRef(null);
     const dropdownRef = useRef(null);
 
-    const userRole = user?.role ?? 'super_admin';
-    const userRoles = Array.isArray(user?.roles) && user.roles.length > 0 ? user.roles : [userRole];
-    const userPermissions = Array.isArray(user?.permissions) ? user.permissions : null;
-    const userInitials = getInitials(user?.nama_lengkap ?? 'Tata Usaha');
+    const userRole = resolvedUser?.role ?? 'super_admin';
+    const userRoles = Array.isArray(resolvedUser?.roles) && resolvedUser.roles.length > 0 ? resolvedUser.roles : [userRole];
+    const userPermissions = Array.isArray(resolvedUser?.permissions) ? resolvedUser.permissions : null;
+    const userInitials = getInitials(resolvedUser?.nama_lengkap ?? 'Tata Usaha');
 
     const canSeeItem = (item) => {
         if (Array.isArray(item.rolesOnly) && !item.rolesOnly.some((r) => userRoles.includes(r))) {
@@ -542,7 +543,7 @@ export default function ZenithShell({
                 {isCompact ? (
                     <div className="flex flex-col items-center gap-2">
                         <div
-                            title={user?.nama_lengkap ?? 'Tata Usaha'}
+                            title={resolvedUser?.nama_lengkap ?? 'Tata Usaha'}
                             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1713] text-xs font-bold text-white dark:bg-emerald-500 dark:text-slate-950"
                         >
                             {userInitials}
@@ -558,7 +559,7 @@ export default function ZenithShell({
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
                             </svg>
                         </button>
-                        {user && (
+                        {resolvedUser && (
                             <button
                                 type="button"
                                 onClick={handleLogout}
@@ -580,10 +581,10 @@ export default function ZenithShell({
                             </div>
                             <div className="min-w-0">
                                 <p className="truncate text-xs font-semibold text-slate-800 dark:text-gray-200">
-                                    {user?.nama_lengkap ?? 'Tata Usaha'}
+                                    {resolvedUser?.nama_lengkap ?? 'Tata Usaha'}
                                 </p>
                                 <p className="truncate text-[10px] uppercase text-slate-400 dark:text-gray-500">
-                                    {user?.role_label ?? user?.role?.replace('_', ' ') ?? 'super admin'}
+                                    {resolvedUser?.role_label ?? resolvedUser?.role?.replace('_', ' ') ?? 'super admin'}
                                 </p>
                             </div>
                         </div>
@@ -599,7 +600,7 @@ export default function ZenithShell({
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
                                 </svg>
                             </button>
-                            {user && (
+                            {resolvedUser && (
                                 <button
                                     type="button"
                                     onClick={handleLogout}
@@ -773,7 +774,7 @@ export default function ZenithShell({
                             {userInitials}
                         </div>
                         <span className="max-w-28 truncate text-xs font-semibold text-slate-800 dark:text-gray-200">
-                            {user?.username ?? 'Admin'}
+                            {resolvedUser?.username ?? 'Admin'}
                         </span>
                     </div>
                 </div>

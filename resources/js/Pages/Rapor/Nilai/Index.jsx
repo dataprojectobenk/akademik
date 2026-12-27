@@ -508,7 +508,7 @@ export default function LegerNilaiIndex({
                             {canEditMapel && (
                                 <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-[#1F2937] dark:bg-[#0B0F17]/60">
                                     <p className="text-[11px] text-slate-500 dark:text-gray-400">
-                                        Komponen kosong dihitung 0 saat kalkulasi nilai murni. Nilai remedial $\ge$ KKM ({activeMapel.kkm}) otomatis dikunci di KKM.
+                                        Komponen kosong dihitung 0 saat kalkulasi nilai murni. Nilai remedial &ge; KKM ({activeMapel.kkm}) otomatis dikunci di KKM.
                                     </p>
                                     <button
                                         type="submit"

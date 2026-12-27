@@ -53,7 +53,8 @@ export default function SarprasIndex({
     options = {},
     summary = { aset_baik: 0, aset_rusak: 0, laporan_aktif: 0, peminjaman_aktif: 0, peminjaman_overdue: 0 },
 }) {
-    const { flash, errors: pageErrors } = usePage().props;
+    const { auth, flash, errors: pageErrors } = usePage().props;
+    const user = auth?.user;
     const [activeTab, setActiveTab] = useState('laporan');
     const [searchText, setSearchText] = useState(filters.q ?? '');
 
@@ -324,6 +325,7 @@ export default function SarprasIndex({
             <Head title="Koordinasi Sarpras" />
             <ZenithShell
                 activeNav="sarpras"
+                user={user}
                 periodeLabel={periodeAktif ? `${periodeAktif.semester} · ${periodeAktif.tahun_ajaran}` : 'Belum Ada Periode'}
             >
                 <div className="space-y-3 sm:space-y-5">

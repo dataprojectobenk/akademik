@@ -143,7 +143,7 @@ class PesantrenDemoSeeder extends Seeder
     {
         $hashedPassword = Hash::make((string) env('SEED_DEFAULT_PASSWORD', 'password'));
 
-        $admin = User::query()->firstOrCreate(
+        $admin = User::query()->updateOrCreate(
             ['username' => 'admin'],
             [
                 'password' => $hashedPassword,
@@ -156,7 +156,7 @@ class PesantrenDemoSeeder extends Seeder
             ]
         );
 
-        $mudir = User::query()->firstOrCreate(
+        $mudir = User::query()->updateOrCreate(
             ['username' => 'mudir'],
             [
                 'password' => $hashedPassword,
@@ -169,7 +169,7 @@ class PesantrenDemoSeeder extends Seeder
             ]
         );
 
-        $alvy = User::query()->firstOrCreate(
+        $alvy = User::query()->updateOrCreate(
             ['username' => 'alvy'],
             [
                 'password' => $hashedPassword,
@@ -182,7 +182,7 @@ class PesantrenDemoSeeder extends Seeder
             ]
         );
 
-        $fauzi = User::query()->firstOrCreate(
+        $fauzi = User::query()->updateOrCreate(
             ['username' => 'fauzi'],
             [
                 'password' => $hashedPassword,
@@ -195,7 +195,7 @@ class PesantrenDemoSeeder extends Seeder
             ]
         );
 
-        $zaki = User::query()->firstOrCreate(
+        $zaki = User::query()->updateOrCreate(
             ['username' => 'zaki'],
             [
                 'password' => $hashedPassword,
@@ -222,7 +222,7 @@ class PesantrenDemoSeeder extends Seeder
         );
         $musyrif->syncRoles(['musyrif'], 'musyrif');
 
-        $putra = User::query()->firstOrCreate(
+        $putra = User::query()->updateOrCreate(
             ['username' => 'putra'],
             [
                 'password' => $hashedPassword,
@@ -235,7 +235,7 @@ class PesantrenDemoSeeder extends Seeder
             ]
         );
 
-        $rifda = User::query()->firstOrCreate(
+        $rifda = User::query()->updateOrCreate(
             ['username' => 'rifda'],
             [
                 'password' => $hashedPassword,
@@ -249,7 +249,7 @@ class PesantrenDemoSeeder extends Seeder
         );
         $rifda->syncRoles(['pengampu_tahfidz', 'wali_kelas'], 'pengampu_tahfidz');
 
-        $pjTahfidz = User::query()->firstOrCreate(
+        $pjTahfidz = User::query()->updateOrCreate(
             ['username' => 'pj_tahfidz'],
             [
                 'password' => $hashedPassword,

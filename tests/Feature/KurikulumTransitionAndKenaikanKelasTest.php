@@ -288,6 +288,7 @@ class KurikulumTransitionAndKenaikanKelasTest extends TestCase
                 ->component('Master/ManajemenKelas/Index')
                 ->where('selectedTa.id', $taAktif->id)
                 ->where('selectedTa.is_active', true)
+                ->where('selectedTa.kelas_count', Kelas::query()->where('tahun_ajaran_id', $taAktif->id)->count())
                 ->where('activeTargetKelas.id', $kelas8A->id)
                 ->has('currentMembers', 1)
                 ->has('candidateSantris', 2)

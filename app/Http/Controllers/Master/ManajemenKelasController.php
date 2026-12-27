@@ -229,6 +229,7 @@ class ManajemenKelasController extends Controller
                 'id' => $selectedTa->id,
                 'nama' => $selectedTa->nama,
                 'is_active' => (bool) $selectedTa->is_active || (int) $selectedTa->id === (int) $activeTaId,
+                'kelas_count' => $kelasList->count(),
             ] : null,
             'kelasList' => $kelasList->map(fn (Kelas $k) => [
                 'id' => $k->id,

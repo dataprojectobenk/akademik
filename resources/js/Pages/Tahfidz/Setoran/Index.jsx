@@ -27,6 +27,14 @@ const KEHADIRAN_LEGENDA = [
     { kode: 'D', label: 'Belum Ujian Kenaikan Juz / Buruk dan Sangat Perlu Perbaikan' },
 ];
 
+function formatJuzLabel(juz) {
+    const raw = String(juz ?? '').trim();
+    if (!raw) {
+        return 'Juz -';
+    }
+    return /^juz\b/i.test(raw) ? raw : `Juz ${raw}`;
+}
+
 const SETORAN_FIELD_IDS = {
     santri_id: 'st-santri',
     tanggal_setor: 'st-tgl',
@@ -592,7 +600,7 @@ export default function TahfidzSetoranIndex({
 
                                                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                                                     <div className="font-mono text-slate-700 dark:text-gray-200">
-                                                        Juz {row.juz || '-'} · Hal {row.no_halaman || '-'} ({row.jumlah_halaman} hal)
+                                                        {formatJuzLabel(row.juz)} · Hal {row.no_halaman || '-'} ({row.jumlah_halaman} hal)
                                                     </div>
                                                     {row.predikat && (
                                                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-300">
@@ -677,7 +685,7 @@ export default function TahfidzSetoranIndex({
                                                                 </span>
                                                             </td>
                                                             <td className="px-3.5 py-2.5 font-mono whitespace-nowrap text-slate-700 dark:text-gray-200">
-                                                                Juz {row.juz || '-'} · Hal {row.no_halaman || '-'}
+                                                                {formatJuzLabel(row.juz)} · Hal {row.no_halaman || '-'}
                                                             </td>
                                                             <td className="px-3.5 py-2.5 text-center font-mono font-semibold text-slate-900 dark:text-white">
                                                                 {row.jumlah_halaman}
