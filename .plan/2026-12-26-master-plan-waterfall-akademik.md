@@ -131,7 +131,7 @@
 
 ### 6.1 Kesiapan Deploy Inti
 - [x] Konfigurasi environment & subfolder Apache (`.env.example`, `.env.apache.example`, `.htaccess`, script `npm run build:akademik`).
-- [x] Dokumentasi pengguna & operator ([`PANDUAN_AKADEMIK_DAN_ERAPOR.md`](file:///D:/Project/mafatih/akademik/docs/PANDUAN_AKADEMIK_DAN_ERAPOR.md), [`INSTRUKSI_RESMI_PENGISIAN_ERAPOR.md`](file:///D:/Project/mafatih/akademik/docs/INSTRUKSI_RESMI_PENGISIAN_ERAPOR.md), [`PANDUAN_DEPLOY_APACHE.md`](file:///D:/Project/mafatih/akademik/docs/PANDUAN_DEPLOY_APACHE.md)).
+- [x] Dokumentasi pengguna & operator ([`PANDUAN_AKADEMIK_DAN_ERAPOR.md`](file:///D:/Project/mafatih/akademik/doc/PANDUAN_AKADEMIK_DAN_ERAPOR.md), [`INSTRUKSI_RESMI_PENGISIAN_ERAPOR.md`](file:///D:/Project/mafatih/akademik/doc/INSTRUKSI_RESMI_PENGISIAN_ERAPOR.md), [`PANDUAN_DEPLOY_APACHE.md`](file:///D:/Project/mafatih/akademik/doc/PANDUAN_DEPLOY_APACHE.md)).
 
 ### 6.2 Aktivitas Rilis Berikutnya
 - [ ] Pembaruan panduan operasional untuk modul Tahfidz, Jurnal KBM, Kesehatan, Kenaikan Kelas Massal, dan Kontrol Draft E-Rapor.
