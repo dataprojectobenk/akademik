@@ -20,6 +20,7 @@ use App\Http\Controllers\Rapor\CetakRaportController;
 use App\Http\Controllers\Rapor\LegerNilaiController;
 use App\Http\Controllers\Rapor\MinatEkskulController;
 use App\Http\Controllers\Rapor\NonAkademikTransferController;
+use App\Http\Controllers\Rapor\ProgressRaporController;
 use App\Http\Controllers\Rapor\RemedialController;
 use App\Http\Controllers\Rapor\SikapPerilakuController;
 use App\Http\Controllers\Tahfidz\TahfidzAbsensiController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\Tahfidz\TahfidzCetakController;
 use App\Http\Controllers\Tahfidz\TahfidzHalaqahController;
 use App\Http\Controllers\Tahfidz\TahfidzPengaturanController;
 use App\Http\Controllers\Tahfidz\TahfidzPenilaianController;
+use App\Http\Controllers\Tahfidz\TahfidzProgressController;
 use App\Http\Controllers\Tahfidz\TahfidzSertifikasiController;
 use App\Http\Controllers\Tahfidz\TahfidzSetoranController;
 use Illuminate\Foundation\Application;
@@ -151,6 +153,10 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
     });
 
     // Tahap 5 — Modul Penilaian & E-Rapor
+    Route::get('/rapor/progress', [ProgressRaporController::class, 'index'])
+        ->middleware('permission:rapor.progress')
+        ->name('rapor.progress.index');
+
     Route::middleware('permission:rapor.nilai')->group(function () {
         Route::get('/rapor/nilai', [LegerNilaiController::class, 'index'])->name('rapor.nilai.index');
         Route::put('/rapor/nilai/{kelasMataPelajaran}', [LegerNilaiController::class, 'bulkSave'])->name('rapor.nilai.save');
@@ -373,6 +379,11 @@ Route::middleware(['auth:web', 'throttle:web'])->group(function () {
             Route::delete('/tahfidz/sertifikasi/{sertifikat}', [TahfidzSertifikasiController::class, 'destroy'])->name('tahfidz.sertifikasi.destroy');
         });
     });
+
+    // Modul Tahfidz & Tahsin — Progress & Cetak E-Rapor Tahfidz A4
+    Route::get('/tahfidz/progress', [TahfidzProgressController::class, 'index'])
+        ->middleware('permission:tahfidz.progress')
+        ->name('tahfidz.progress.index');
 
     // Modul Tahfidz & Tahsin — Fase 5 (Cetak E-Rapor Tahfidz A4 & Sertifikat Juz)
     Route::middleware('permission:tahfidz.cetak')->group(function () {

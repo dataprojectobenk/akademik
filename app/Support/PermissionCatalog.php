@@ -71,6 +71,11 @@ class PermissionCatalog
                 'group' => 'Akademik & E-Rapor',
                 'items' => [
                     [
+                        'key' => 'rapor.progress',
+                        'label' => 'Progress E-Rapor',
+                        'description' => 'Memantau kelengkapan entry nilai, komponen non-akademik, dan status finalisasi E-Rapor.',
+                    ],
+                    [
                         'key' => 'rapor.nilai',
                         'label' => 'Leger Nilai Akademik',
                         'description' => 'Mengisi dan mengelola nilai UH, PTS, PAS, dan remedial.',
@@ -166,6 +171,11 @@ class PermissionCatalog
                 'group' => "Tahfidz, Tahsin & E-Rapor Qur'an",
                 'items' => [
                     [
+                        'key' => 'tahfidz.progress',
+                        'label' => 'Progress Rapot Tahfidz',
+                        'description' => 'Memantau ketuntasan setoran, penilaian mustawa, kehadiran, dan status raport tahfidz per halaqah.',
+                    ],
+                    [
                         'key' => 'tahfidz.halaqah.manage',
                         'label' => 'Kelola Master Mustawa & Halaqah',
                         'description' => 'Mengatur Mustawa, Halaqah Banin/Banat, Muhaffizh/Musyrifah, dan migrasi Excel.',
@@ -244,12 +254,14 @@ class PermissionCatalog
                 'permissions' => [
                     'dashboard.view',
                     'santri.view',
+                    'rapor.progress',
                     'rapor.cetak',
                     'kbm.rekap.admin',
                     'kesehatan.view',
                     'pesantren.absensi',
                     'pesantren.pelanggaran',
                     'pesantren.sarpras',
+                    'tahfidz.progress',
                     'tahfidz.cetak',
                 ],
                 'is_system' => true,
@@ -262,6 +274,7 @@ class PermissionCatalog
                 'permissions' => [
                     'dashboard.view',
                     'santri.view',
+                    'rapor.progress',
                     'rapor.nilai',
                     'rapor.minat',
                     'rapor.sikap',
@@ -327,6 +340,7 @@ class PermissionCatalog
                 'permissions' => [
                     'dashboard.view',
                     'santri.view',
+                    'tahfidz.progress',
                     'tahfidz.halaqah.manage',
                     'tahfidz.setoran',
                     'tahfidz.nilai',

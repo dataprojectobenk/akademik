@@ -8,19 +8,24 @@ use App\Models\Raport;
 use App\Models\Santri;
 use App\Models\Semester;
 use App\Models\User;
+use App\Services\Dashboard\RoleDashboardService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly RoleDashboardService $roleDashboard,
+    ) {}
+
     public function index(Request $request): Response
     {
         $user = $request->user();
         $semesterAktif = Semester::query()->with('tahunAjaran')->where('is_active', true)->first();
 
         $hasAcademicAccess = $user->isSuperAdmin()
-            || $user->hasAnyPermission(['rapor.nilai', 'rapor.minat', 'rapor.sikap', 'rapor.absensi', 'rapor.catatan', 'rapor.cetak']);
+            || $user->hasAnyPermission(['rapor.progress', 'rapor.nilai', 'rapor.minat', 'rapor.sikap', 'rapor.absensi', 'rapor.catatan', 'rapor.cetak']);
 
         $isGlobalViewer = $user->hasAnyRole(['super_admin', 'mudir']);
         $kelasList = collect();
@@ -130,11 +135,20 @@ class DashboardController extends Controller
                 ->count()
             : 0;
 
+        $roleDashboard = $this->roleDashboard->build(
+            $user,
+            $semesterAktif,
+            $kelasList,
+            $mapelProgress,
+            $totalSantriAktif,
+        );
+
         return Inertia::render('Dashboard', [
             'periodeAktif' => $semesterAktif ? [
                 'tahun_ajaran' => $semesterAktif->tahunAjaran?->nama ?? '-',
                 'semester' => $semesterAktif->nama,
                 'titimangsa' => $semesterAktif->titimangsa_raport?->translatedFormat('d F Y'),
+                'is_locked' => (bool) $semesterAktif->is_locked,
             ] : null,
             'stats' => [
                 'total_santri_aktif' => $totalSantriAktif,
@@ -169,6 +183,7 @@ class DashboardController extends Controller
                 ];
             }),
             'mapelProgress' => $mapelProgress,
+            'roleDashboard' => $roleDashboard,
         ]);
     }
 }

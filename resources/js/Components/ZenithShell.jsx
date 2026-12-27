@@ -37,6 +37,7 @@ export const NAV_GROUPS = [
         label: 'Penilaian & E-Rapor',
         roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'],
         items: [
+            { id: 'rapor-progress', label: 'Progress E-Rapor', href: '/rapor/progress', icon: 'progress', permissions: ['rapor.progress'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
             { id: 'leger-nilai', label: 'Leger Nilai Akademik', href: '/rapor/nilai', icon: 'table', permissions: ['rapor.nilai'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'leger-minat', label: 'Minat & Ekskul', href: '/rapor/minat', icon: 'award', permissions: ['rapor.minat'], roles: ['super_admin', 'mudir', 'wali_kelas', 'ustadz'] },
             { id: 'leger-sp', label: 'Sikap & Perilaku', href: '/rapor/sikap', icon: 'shield', permissions: ['rapor.sikap'], roles: ['super_admin', 'mudir', 'wali_kelas'] },
@@ -52,6 +53,7 @@ export const NAV_GROUPS = [
         badge: 'Baru',
         roles: ['super_admin', 'mudir', 'pengampu_tahfidz', 'pj_tahfidz'],
         items: [
+            { id: 'tahfidz-progress', label: 'Progress Rapot Tahfidz', href: '/tahfidz/progress', icon: 'progress', permissions: ['tahfidz.progress'], roles: ['super_admin', 'mudir', 'pj_tahfidz'] },
             { id: 'tahfidz-halaqah', label: 'Mustawa & Halaqah', href: '/tahfidz/halaqah', icon: 'layers', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
             { id: 'tahfidz-pengaturan', label: 'Pengaturan Tahfidz', href: '/tahfidz/pengaturan', icon: 'book', permissions: ['tahfidz.halaqah.manage'], roles: ['super_admin', 'pj_tahfidz'] },
             { id: 'tahfidz-setoran', label: 'Setoran & Kehadiran', href: '/tahfidz/setoran', icon: 'clock', permissions: ['tahfidz.setoran'], roles: ['super_admin', 'pj_tahfidz', 'pengampu_tahfidz'] },
@@ -219,6 +221,12 @@ function NavIcon({ name }) {
             return (
                 <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                </svg>
+            );
+        case 'progress':
+            return (
+                <svg className={common} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
             );
         case 'printer':
