@@ -2,7 +2,7 @@
 
 Panduan ini disusun sebagai urutan kerja praktis agar setiap pengguna (**Tata Usaha / Admin**, **Ustadz Pengampu**, **Wali Kelas**, **Mudir**, **Tahfidz**, **Musyrif**, **Kesehatan**, dan **Sarpras**) tahu **harus mulai dari mana**, langkah apa yang dikerjakan lebih dulu, hingga operasional harian & raport siap dicetak.
 
-Untuk pembagian akses terbaru dan tangkapan layar per peran, buka [Panduan Penggunaan Akademik Mafatih](PANDUAN_PENGGUNAAN_APLIKASI.md#pembagian-tugas-menurut-peran).
+Untuk tangkapan layar Beranda setiap peran dan cara memilih fokus amanah, buka [Panduan Penggunaan Akademik Mafatih](PANDUAN_PENGGUNAAN_APLIKASI.md#pembagian-tugas-menurut-peran). Bagian [Progress E-Rapor](PANDUAN_PENGGUNAAN_APLIKASI.md#memantau-progress-e-rapor) dan [Progress Rapot Tahfidz](PANDUAN_PENGGUNAAN_APLIKASI.md#memantau-progress-rapot-tahfidz) menjelaskan cara meninjau kesiapan sebelum finalisasi.
 
 ---
 

@@ -3,7 +3,7 @@
 Panduan ini mencakup administrasi, pembelajaran, penilaian, tahfidz, dan operasional pesantren. Pembagian tugas mengikuti peran aktif dan penugasan yang diperiksa pada database proyek. Tangkapan layar diambil dari salinan aplikasi dengan data contoh. Sebagian tampilan menggunakan akun administrator sehingga pilihan yang muncul dapat berbeda menurut hak akses Anda.
 
 - [Masuk dan menggunakan Beranda](#masuk-dan-menggunakan-beranda)
-- [Pembagian tugas menurut peran](#pembagian-tugas-menurut-peran)
+- [Pembagian tugas dan Beranda menurut peran](#pembagian-tugas-menurut-peran)
 - [Master dan kurikulum](#master-dan-kurikulum)
 - [Jurnal dan absensi KBM](#jurnal-dan-absensi-kbm)
 - [Penilaian dan E-Rapor](#penilaian-dan-e-rapor)
@@ -15,40 +15,89 @@ Panduan ini mencakup administrasi, pembelajaran, penilaian, tahfidz, dan operasi
 
 1. Buka alamat aplikasi yang diberikan oleh Tata Usaha (TU).
 2. Masukkan **Username** dan **Kata Sandi**, lalu pilih **Masuk ke Sistem**.
-3. Di **Beranda**, periksa periode aktif, ringkasan data, dan pintasan kerja yang tampil untuk akun Anda. Buka modul dari menu sebelah kiri.
-4. Saat memakai perangkat bersama, keluar melalui menu akun setelah selesai bekerja.
+3. Di **Beranda**, periksa semester aktif dan label peran di atas nama Anda. Tombol di kanan atas membuka pekerjaan utama sesuai amanah yang sedang ditampilkan.
+4. Jika muncul **Perlu Tindak Lanjut Segera**, pilih salah satu item untuk membuka modul yang terkait. Gunakan menu di sebelah kiri untuk pekerjaan lainnya.
+5. Saat memakai perangkat bersama, keluar melalui menu akun setelah selesai bekerja.
 
 Halaman operasional mengikuti **semester aktif** yang ditetapkan Super Admin melalui **Kurikulum & KKM → Periode & Lembaga**. Periksa label semester sebelum menyimpan jurnal, absensi, nilai, atau status rapor.
 
 ![Halaman masuk dengan kolom Username dan Kata Sandi](gambar/panduan-aplikasi/masuk.png)
 
-![Beranda dengan menu modul di sebelah kiri](gambar/panduan-aplikasi/beranda.png)
-
 ## Pembagian tugas menurut peran
 
 Gunakan alur berikut sesuai amanah utama dan amanah rangkap pada akun Anda. Menu muncul sesuai hak akses akun. Untuk menjalankan tindakan seperti mengubah biodata, mengisi nilai, atau menerbitkan rapor, aplikasi juga memeriksa penugasan, cakupan data, dan status periode.
 
-| Peran | Alur kerja sehari-hari |
-| --- | --- |
-| **Super Admin / TU** | Siapkan [data induk dan periode](#master-dan-kurikulum), buat akun, atur izin, dan tempatkan santri. Pantau progres KBM dan nilai, bantu input bila diperlukan, lalu [finalisasi, publikasi, atau buka kembali rapor](#verifikasi-finalisasi-publikasi-dan-cetak). Super Admin juga mengelola pencadangan database. |
-| **Mudir Ma'had** | Pantau lintas kelas melalui **Beranda**, **Riwayat Jurnal**, dan **Rekap Absensi Semua**. Baca **Data Santri & Biodata**, **Unit Kesehatan (UKS)**, **Absensi Santri Harian**, **Pelanggaran & Perizinan**, dan **Koordinasi Sarpras**. Tinjau dan cetak rapor akademik serta Tahfidz. Jika ditugaskan mengampu mapel, gunakan alur pengajar untuk mapel tersebut. |
-| **Wali Kelas** | Periksa biodata kelas binaan, tinjau [rekap KBM wali](#jurnal-dan-absensi-kbm), dan lengkapi [ekskul, sikap, absensi, prestasi, serta catatan](#data-pendukung-rapor). Finalisasi rapor kelas dan koordinasikan publikasi dengan TU. Catat absensi harian serta pelanggaran/perizinan rombel sendiri dan laporkan kebutuhan sarpras. |
-| **Ustadz Pengajar** | Pilih kelas dan mapel yang diampu di **Isi Jurnal & Absensi**, **Leger Nilai Akademik**, dan **Minat & Ekskul**. Catat pertemuan, isi nilai dan minat, tangani remedial, lalu tandai nilai selesai. Periksa **Rekap Absensi Pengampu**. Pada **Koordinasi Sarpras**, ajukan kebutuhan atau laporkan kerusakan. |
-| **Musyrif Asrama** | Buka **Data Santri & Biodata** untuk mencari santri lintas kelas dalam mode lihat. Kelola sesi serta catat presensi di **Absensi Santri Harian**. Gunakan **Pelanggaran & Perizinan** untuk mencatat kasus, mengelola tata tertib, memverifikasi izin, dan mencatat kepulangan. Laporkan kerusakan atau ajukan kebutuhan sarpras. |
-| **Musyrif Tahfidz / Pengampu Tahfidz** | Lihat biodata santri binaan, pilih halaqah, isi **Setoran & Kehadiran** dan **Absensi Halaqah**, lalu masukkan hasil **Penilaian Mustawa** serta **PTM, PAM & Sertifikat**. Di **Cetak Raport Tahfidz**, periksa, finalisasi, atau cetak rapor halaqah binaan sesuai penugasan. |
-| **PJ Tahfidz** | Atur [mustawa, halaqah, parameter nilai, dan penandatangan](#tahfidz-dan-tahsin). Tempatkan santri dan tetapkan pembimbing, pantau setoran serta kehadiran, verifikasi penilaian, dan kelola penerbitan rapor Tahfidz sesuai izin. |
-| **Divisi Kesehatan / UKS** | Cari identitas santri melalui **Data Santri & Biodata** atau pencarian UKS. Di [Unit Kesehatan](#unit-kesehatan-uks), catat pemeriksaan atau perawatan, tindak lanjuti laporan sakit dari KBM, dan tandai santri pulih. |
-| **Divisi / Koordinator Sarpras** | Mulai dari **Beranda** atau [Koordinasi Sarpras](#koordinasi-sarpras). Siapkan lokasi dan aset, tangani tiket kerusakan, putuskan permohonan peminjaman, catat pengembalian, dan ekspor rekap bila perlu. |
+### Super Admin / TU
 
-![Beranda akun Mudir dengan menu pemantauan](gambar/panduan-aplikasi/beranda-mudir.png)
+Di **Beranda**, periksa jumlah santri aktif, asatidz dan staf, rombel, serta halaqah. Buka **Progress E-Rapor** atau **Progress Tahfidz** dari ringkasan rapor untuk mencari kelas atau halaqah yang perlu ditindaklanjuti. Kartu antrean mengarah ke laporan UKS, tiket atau peminjaman Sarpras, dan kasus pembinaan.
+
+Untuk memulai semester, gunakan [Master dan kurikulum](#master-dan-kurikulum) untuk mengatur akun, penempatan, dan pengampu. Setelah pengisian selesai, lanjutkan ke [verifikasi, finalisasi, publikasi, dan cetak](#verifikasi-finalisasi-publikasi-dan-cetak).
+
+![Beranda Super Admin dengan ringkasan rapor akademik dan Tahfidz serta antrean operasional](gambar/panduan-aplikasi/beranda.png)
+
+### Mudir Ma’had
+
+Gunakan **Beranda** untuk meninjau kesiapan rapor akademik dan Tahfidz, santri dalam perawatan, izin keluar atau terlambat, pembinaan, dan tiket Sarpras kritis. Buka halaman **Progress** untuk melihat rincian lintas rombel atau halaqah. Gunakan **Rekap Absensi Semua** untuk meninjau KBM lintas kelas.
+
+Jika Anda juga mengampu mapel, gunakan **Fokus: Pengampu Mapel** untuk menuju jurnal dan penilaian mapel yang ditugaskan.
+
+![Beranda Mudir dengan kesiapan rapor dan pemantauan kondisi pondok](gambar/panduan-aplikasi/beranda-mudir.png)
+
+### Wali Kelas
+
+Pada kartu rombel binaan di Beranda, tinjau **Kesiapan Rapor**, nilai mapel, sikap, ekskul, dan catatan. Gunakan tautan pada kartu untuk mengisi bagian yang diperlukan atau membuka **Absensi & Prestasi** dan **Rekap Absensi KBM**. Jika muncul **Mapel Kelas Binaan Belum Selesai**, cek mata pelajaran dan pengampu yang perlu ditindaklanjuti.
+
+Buka [**Progress E-Rapor**](#memantau-progress-e-rapor) untuk memeriksa rombel binaan sebelum finalisasi di **Cetak E-Rapor**. Publikasi dikoordinasikan dengan TU. Untuk kepengasuhan, catat absensi harian serta pelanggaran dan perizinan sesuai cakupan rombel.
+
+![Beranda Wali Kelas dengan kartu rombel binaan dan pintasan kelengkapan rapor](gambar/panduan-aplikasi/beranda-wali-kelas.png)
+
+### Ustadz Pengajar
+
+Gunakan **Isi Jurnal & Absensi KBM** untuk mencatat pertemuan. Di **Daftar Mata Pelajaran yang Saya Ampu**, periksa kelas, KKM, dan status nilai, lalu klik **Isi Nilai** pada mapel yang akan dikerjakan. Pantau **Remedial Tertunda** dan buka **Rekap Absensi Pengampu** untuk meninjau kehadiran pada mapel yang Anda ampu.
+
+![Beranda Ustadz Pengajar dengan daftar mapel yang diampu dan status nilai](gambar/panduan-aplikasi/beranda-pengampu-mapel.png)
+
+### Musyrif Asrama
+
+Periksa **Izin Terlambat**, **Sedang Izin Keluar**, **Pelanggaran Pembinaan**, dan **Absensi Harian Hari Ini**. Pilih **Catat Pelanggaran & Izin** untuk menindaklanjuti kasus atau mencatat kepulangan. Gunakan **Absensi Santri Harian** untuk mencatat sesi kegiatan dan **Lapor Kerusakan Sarpras** untuk melaporkan fasilitas.
+
+![Beranda Musyrif Asrama dengan ringkasan izin, pembinaan, dan presensi harian](gambar/panduan-aplikasi/beranda-musyrif-asrama.png)
+
+### Musyrif Tahfidz / Pengampu Tahfidz
+
+Periksa **Setoran Hari Ini** dan **Nilai Akhir Terisi**, lalu pilih kartu halaqah binaan. Tombol **Setoran**, **Absensi**, **Penilaian**, dan **Cetak Raport** membuka pekerjaan untuk halaqah tersebut. Gunakan kartu halaqah yang sesuai ketika Anda membina lebih dari satu kelompok.
+
+![Beranda Pengampu Tahfidz dengan kartu halaqah binaan dan pintasan pengisian](gambar/panduan-aplikasi/beranda-pengampu-tahfidz.png)
+
+### PJ Tahfidz
+
+Gunakan **Aktivitas Setoran Halaqah Hari Ini** dan **Capaian Penilaian per Mustawa** untuk mengarahkan tindak lanjut. Buka [**Progress Rapot Tahfidz**](#memantau-progress-rapot-tahfidz) untuk meninjau kesiapan tiap halaqah. Gunakan **Mustawa & Halaqah** untuk penempatan santri, dan **Cetak Raport Tahfidz** untuk finalisasi serta penerbitan sesuai izin.
+
+![Beranda PJ Tahfidz dengan aktivitas setoran dan capaian penilaian per mustawa](gambar/panduan-aplikasi/beranda-pj-tahfidz.png)
+
+### Divisi Kesehatan / UKS
+
+Periksa **Antrean Pemeriksaan dari Kelas** untuk laporan baru dan pilih **Verifikasi di UKS**. Buka **Kelola Rawat** di panel santri yang sedang dirawat untuk memperbarui penanganan atau menandai santri pulih. Lihat [alur Unit Kesehatan](#unit-kesehatan-uks) untuk pencatatan kasus langsung.
+
+![Beranda UKS dengan antrean pemeriksaan dari kelas dan santri dalam perawatan](gambar/panduan-aplikasi/beranda-uks.png)
+
+### Divisi / Koordinator Sarpras
+
+Tinjau **Antrean Tiket Kerusakan Prioritas**, **Peminjaman & Kebutuhan Alat**, dan ringkasan kondisi inventaris per lokasi. Pilih **Buka Tiket** atau **Kelola Pinjaman** untuk melakukan tindak lanjut di [Koordinasi Sarpras](#koordinasi-sarpras). Gunakan tab inventaris untuk memeriksa atau memperbarui kondisi aset.
+
+![Beranda Koordinator Sarpras dengan antrean tiket, peminjaman, dan inventaris](gambar/panduan-aplikasi/beranda-sarpras.png)
 
 ### Amanah rangkap dan penugasan
 
-- **Pengampu Tahfidz + Wali Kelas** memakai menu **Tahfidz & Tahsin** untuk halaqahnya, lalu beralih ke **Rekap Absensi Wali** dan **Penilaian & E-Rapor** untuk rombel binaannya dari akun yang sama.
-- **Mudir atau Pengampu Tahfidz yang ditugaskan mengajar mapel** juga dapat memperoleh akses jurnal KBM, rekap pengampu, leger, dan minat sesuai mapel yang diampu. Periksa nama pengampu di **Kurikulum & KKM → Plotting Mapel** jika kelas atau mapel belum muncul.
-- **Pembina ekstrakurikuler** memperoleh akses **Minat & Ekskul** sesuai kegiatan aktif yang dibina. Penetapan sebagai **Wali Kelas** membuka alur rapor dan rekap KBM untuk kelas binaan.
+1. Pada **Mode Tampilan Rangkap Peran**, pilih **Semua Amanah** untuk menampilkan semua bagian Beranda yang berlaku bagi akun Anda.
+2. Pilih tab **Fokus** untuk menampilkan satu bagian, tugas mendesak yang terkait, dan tombol utama yang sesuai. Contohnya, pilih **Fokus: Wali Kelas** ketika memeriksa rapor rombel, lalu **Fokus: Pengampu Tahfidz** ketika mencatat setoran.
+3. Pilihan fokus tersimpan di browser untuk akun tersebut. Hak akses dan cakupan penugasan tetap berlaku saat Anda berpindah fokus.
 
-![Beranda akun dengan amanah Pengampu Tahfidz dan Wali Kelas](gambar/panduan-aplikasi/beranda-multi-peran.png)
+Pengampu mapel bisa memperoleh bagian **Pengampu Mapel** karena penugasan pada semester aktif. Jika bagian pengajaran belum muncul, minta TU memeriksa **Kurikulum & KKM → Plotting Mapel**. Pembina ekstrakurikuler memperoleh akses **Minat & Ekskul** untuk kegiatan aktif yang dibina.
+
+![Beranda rangkap peran pada tab Semua Amanah](gambar/panduan-aplikasi/beranda-multi-peran.png)
+
+![Beranda yang difokuskan pada Pengampu Tahfidz](gambar/panduan-aplikasi/beranda-fokus-tahfidz.png)
 
 Orang tua/wali mengakses rapor yang sudah diterbitkan melalui aplikasi **Portal Wali** apabila integrasi aktif. Penerbitan dan penarikan rapor dari portal dikelola melalui status rapor pada aplikasi Akademik.
 
@@ -157,6 +206,17 @@ Sebelum mengisi masing-masing halaman, periksa semester aktif dan pilih rombel y
 
 ![Form catatan wali kelas per santri](gambar/panduan-aplikasi/catatan-asatidz.png)
 
+### Memantau Progress E-Rapor
+
+1. Buka **Penilaian & E-Rapor → Progress E-Rapor**. Super Admin dan Mudir melihat seluruh rombel pada semester aktif. Wali Kelas melihat rombel binaannya.
+2. Di **Kesiapan Kelengkapan E-Rapor per Rombel**, bandingkan nilai mapel yang selesai, sikap, ekskul, catatan, dan jumlah rapor final atau terbit. Klik **Filter** pada rombel untuk memusatkan daftar mapel di bagian bawah.
+3. Di **Progres Input Nilai per Mata Pelajaran**, cari nama mapel atau pengampu. Gunakan filter **Belum**, **Proses**, atau **Selesai** untuk menentukan tindak lanjut. Filter **Selesai** juga menampilkan mapel berstatus **Terkunci**.
+4. Jika tautannya tersedia, buka **Leger** untuk melengkapi nilai atau **Cetak E-Rapor** untuk verifikasi dan finalisasi. Persentase kesiapan membantu menentukan tindak lanjut. Status **Final** atau **Terbit** menunjukkan tahap rapor masing-masing santri.
+
+![Progress E-Rapor lintas rombel dari akun Super Admin](gambar/panduan-aplikasi/progress-erapor.png)
+
+![Progress E-Rapor dengan cakupan rombel binaan Wali Kelas](gambar/panduan-aplikasi/progress-erapor-wali.png)
+
 ### Verifikasi, finalisasi, publikasi, dan cetak
 
 1. Buka **Cetak E-Rapor**. Periksa periode aktif dan pilih kelas, lalu cek indikator kelengkapan, progres per mapel, remedial, dan rekap peringkat. Jalankan **Hitung Peringkat** bila diperlukan.
@@ -193,6 +253,15 @@ Sebelum mengisi masing-masing halaman, periksa semester aktif dan pilih rombel y
 ![Halaman Setoran & Kehadiran Tahfidz](gambar/panduan-aplikasi/tahfidz-setoran.png)
 
 ![Layar Absensi Halaqah dari akun pengampu Tahfidz](gambar/panduan-aplikasi/tahfidz-absensi.png)
+
+### Memantau Progress Rapot Tahfidz
+
+1. Sebagai **Super Admin**, **Mudir**, atau **PJ Tahfidz**, buka **Tahfidz & Tahsin → Progress Rapot Tahfidz** untuk melihat seluruh halaqah aktif pada semester berjalan.
+2. Klik kartu **Mustawa** untuk memusatkan daftar halaqah. Gunakan pencarian nama halaqah atau muhaffizh, filter Banin/Banat, dan filter **Belum Mulai**, **Berjalan**, **Siap Final**, atau **Final / Terbit**.
+3. Pada daftar halaqah, bandingkan catatan setoran, nilai akhir yang terisi, rekap kehadiran, dan status rapor. Gunakan **Nilai** atau **Cetak** dari baris halaqah jika tersedia untuk akun Anda.
+4. Pengampu Tahfidz mengecek kelompoknya dari kartu **Halaqah Binaan Saya** di Beranda, lalu membuka modul pengisian atau cetak untuk halaqah tersebut.
+
+![Progress Rapot Tahfidz dengan ringkasan Mustawa dan tabel kesiapan per halaqah](gambar/panduan-aplikasi/progress-tahfidz.png)
 
 ### Penilaian, PTM/PAM, sertifikat, dan rapor
 
@@ -240,8 +309,6 @@ Sebelum mengisi masing-masing halaman, periksa semester aktif dan pilih rombel y
 
 Pengajar, wali kelas, dan musyrif menggunakan izin **Koordinasi Sarpras (Pelapor & Monitoring)** untuk laporan dan pengajuan. Mudir memakai modul ini untuk pemantauan. Koordinator Sarpras memiliki izin tambahan **Kelola Divisi Sarpras** untuk lokasi, aset, dan tindak lanjut.
 
-![Beranda akun Koordinator Sarpras](gambar/panduan-aplikasi/beranda-sarpras.png)
-
 1. Untuk melaporkan kerusakan, buka **Koordinasi Sarpras → Tiket Kerusakan**. Buat laporan, pilih lokasi dan aset jika terdaftar, isi judul, uraian, dan tingkat urgensi. Pantau balasan dan status tiket pada daftar.
 2. Untuk mengajukan permohonan, buka **Peminjaman & Kebutuhan**. Pilih jenis permohonan, aset atau barang, jumlah, jadwal, dan keperluan, lalu kirim. Pantau status persetujuan dan pengembalian.
 3. Sebagai petugas Sarpras, siapkan **Lokasi & Ruangan**, lalu daftarkan aset di **Inventaris Aset** dengan jumlah dan kondisi. Tindak lanjuti tiket serta permohonan, dan perbarui kondisi atau status sesuai hasil penanganan.
@@ -260,6 +327,7 @@ Pada tampilan Sarpras yang didokumentasikan, bilah samping menampilkan label baw
 | --- | --- |
 | Tidak bisa masuk | Periksa username, kata sandi, dan status akun aktif. Hubungi TU jika perlu pemulihan akses. |
 | Menu atau tombol tidak muncul | Periksa peran dan izin akun. Untuk menu yang bergantung pada penugasan, minta TU/PJ memeriksa pengampu, wali kelas, atau pembimbing halaqah. |
+| Salah satu bagian Beranda tidak terlihat | Jika **Mode Tampilan Rangkap Peran** muncul, pilih **Semua Amanah**. Jika bagian yang dicari belum tersedia, periksa amanah dan penugasan untuk semester aktif. |
 | Filter kelas, mapel, atau halaqah kosong | Periksa semester aktif pada header. Jika periodenya sudah sesuai, verifikasi rombel dan daftar santri, plotting pengampu, atau penempatan halaqah. |
 | Nilai atau rapor tidak dapat diedit | Periksa apakah mapel atau semester dikunci, atau rapor sudah Final/Terbit. Minta pengguna berwenang membuka kembali bagian yang perlu diperbaiki. |
 | Rapor belum terlihat di Portal Wali | Periksa status penerbitan santri pada semester yang dimaksud, lalu periksa integrasi Portal Wali jika status sudah terbit. |
