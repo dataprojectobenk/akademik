@@ -27,27 +27,12 @@ class PelanggaranPerizinanService
      */
     public function resolveDeadline(PesantrenPerizinan $izin): Carbon
     {
-        $dateStr = $izin->estimasi_kembali instanceof CarbonInterface
-            ? $izin->estimasi_kembali->format('Y-m-d')
-            : (string) $izin->estimasi_kembali;
-
-        $timeStr = trim((string) ($izin->jam_estimasi_kembali ?? ''));
-        if ($timeStr !== '' && preg_match('/^\d{1,2}:\d{2}$/', $timeStr) === 1) {
-            return Carbon::parse("{$dateStr} {$timeStr}:00");
-        }
-
-        return Carbon::parse("{$dateStr} 23:59:59");
+        return $izin->resolveDeadline();
     }
 
     public function isCurrentlyOverdue(PesantrenPerizinan $izin, ?CarbonInterface $now = null): bool
     {
-        if ($izin->status !== StatusPerizinan::Keluar) {
-            return false;
-        }
-
-        $ref = $now ?? now();
-
-        return $ref->greaterThan($this->resolveDeadline($izin));
+        return $izin->isOverduePadaReferensi($now);
     }
 
     /**

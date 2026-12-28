@@ -6,6 +6,8 @@ use App\Enums\Kbm\StatusAbsensiKbm;
 use App\Enums\Kbm\StatusPertemuanKbm;
 use App\Enums\Kesehatan\StatusPerawatanKesehatan;
 use App\Enums\Kesehatan\StatusVerifikasiKesehatan;
+use App\Enums\Pesantren\JenisPerizinan;
+use App\Enums\Pesantren\StatusPerizinan;
 use App\Models\KbmAbsensiKetidakhadiran;
 use App\Models\KbmJurnalPertemuan;
 use App\Models\Kelas;
@@ -13,6 +15,7 @@ use App\Models\KelasMataPelajaran;
 use App\Models\KelasSantri;
 use App\Models\KesehatanPerawatan;
 use App\Models\PengaturanLembaga;
+use App\Models\PesantrenPerizinan;
 use App\Models\Raport;
 use App\Models\Santri;
 use App\Models\Semester;
@@ -129,6 +132,74 @@ class KbmAbsensiService
             'approved_by_santri' => $approvedMap,
             'pending_by_santri' => $pendingMap,
         ];
+    }
+
+    /**
+     * Ambil daftar santri di kelas yang sedang izin keluar/pulang dan belum kembali pada tanggal tertentu.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function resolveIzinStatusesForKelas(Kelas $kelas, string $tanggal): array
+    {
+        $santriIds = KelasSantri::query()
+            ->where('kelas_id', $kelas->id)
+            ->where('status', 'aktif')
+            ->pluck('santri_id')
+            ->all();
+
+        if ($santriIds === []) {
+            return [];
+        }
+
+        $records = PesantrenPerizinan::query()
+            ->with('santri:id,nis,nama_lengkap')
+            ->whereIn('santri_id', $santriIds)
+            ->belumKembaliPadaTanggal($tanggal)
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [StatusPerizinan::Keluar->value])
+            ->orderByDesc('id')
+            ->get();
+
+        $bySantri = [];
+        foreach ($records as $izin) {
+            if (isset($bySantri[$izin->santri_id])) {
+                continue;
+            }
+
+            $jenisEnum = $izin->jenis_izin instanceof JenisPerizinan
+                ? $izin->jenis_izin
+                : JenisPerizinan::tryFrom((string) $izin->jenis_izin);
+
+            $statusEnum = $izin->status instanceof StatusPerizinan
+                ? $izin->status
+                : StatusPerizinan::tryFrom((string) $izin->status);
+
+            $isOverdue = $izin->isOverduePadaTanggal($tanggal);
+            $estimasiStr = $izin->estimasi_kembali?->format('d/m/Y') ?? '-';
+            if ($izin->jam_estimasi_kembali) {
+                $estimasiStr .= ' '.$izin->jam_estimasi_kembali;
+            }
+
+            $bySantri[$izin->santri_id] = [
+                'perizinan_id' => $izin->id,
+                'santri_id' => $izin->santri_id,
+                'nama_lengkap' => $izin->santri?->nama_lengkap ?? '-',
+                'nis' => $izin->santri?->nis ?? '-',
+                'jenis_izin' => $jenisEnum?->value ?? (string) $izin->jenis_izin,
+                'jenis_label' => $jenisEnum?->label() ?? 'Izin Pondok',
+                'status' => $statusEnum?->value ?? (string) $izin->status,
+                'status_label' => $isOverdue
+                    ? 'Belum Kembali (Lewat Estimasi)'
+                    : ($statusEnum?->label() ?? 'Sedang Keluar / Pulang'),
+                'is_overdue' => $isOverdue,
+                'keperluan' => trim((string) $izin->keperluan),
+                'tanggal_keluar' => $izin->tanggal_keluar?->format('Y-m-d'),
+                'estimasi_kembali' => $izin->estimasi_kembali?->format('Y-m-d'),
+                'estimasi_label' => $estimasiStr,
+                'jam_estimasi_kembali' => $izin->jam_estimasi_kembali,
+            ];
+        }
+
+        return $bySantri;
     }
 
     /**

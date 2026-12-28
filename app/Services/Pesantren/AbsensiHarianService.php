@@ -72,12 +72,8 @@ class AbsensiHarianService
 
         $izinRecords = PesantrenPerizinan::query()
             ->whereIn('santri_id', $santriIds)
-            ->whereIn('status', [
-                StatusPerizinan::Keluar->value,
-                StatusPerizinan::Disetujui->value,
-            ])
-            ->whereDate('tanggal_keluar', '<=', $tanggal)
-            ->whereDate('estimasi_kembali', '>=', $tanggal)
+            ->belumKembaliPadaTanggal($tanggal)
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [StatusPerizinan::Keluar->value])
             ->orderByDesc('id')
             ->get();
 
@@ -90,7 +86,11 @@ class AbsensiHarianService
                 ? $izin->jenis_izin
                 : JenisPerizinan::tryFrom((string) $izin->jenis_izin);
 
-            $label = $jenisEnum?->label() ?? 'Sedang Izin';
+            $isOverdue = $izin->isOverduePadaTanggal($tanggal);
+            $label = $isOverdue
+                ? 'Belum Kembali (Lewat Estimasi)'
+                : ($jenisEnum?->label() ?? 'Sedang Izin');
+
             $izinBySantri[$izin->santri_id] = [
                 'sumber' => 'perizinan',
                 'default_status' => StatusAbsensiHarian::Izin->value,

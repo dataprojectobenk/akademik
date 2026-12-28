@@ -495,15 +495,19 @@ class RoleDashboardService
 
         $izinKeluar = PesantrenPerizinan::query()
             ->with(['santri:id,nama_lengkap,nis'])
-            ->whereIn('status', [StatusPerizinan::Keluar->value, StatusPerizinan::Terlambat->value])
+            ->belumKembaliPadaTanggal($today)
             ->whereHas('santri.kelasSantris', fn ($q) => $q->whereIn('kelas_id', $kelasIds)->where('status', 'aktif'))
             ->when($semester, fn ($q) => $q->where('semester_id', $semester->id), fn ($q) => $q->whereRaw('1 = 0'))
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [StatusPerizinan::Keluar->value])
+            ->orderByDesc('id')
             ->limit(6)
             ->get()
             ->map(fn (PesantrenPerizinan $iz) => [
                 'id' => $iz->id,
                 'santri_nama' => $iz->santri?->nama_lengkap ?? '-',
-                'status' => $iz->status?->label() ?? '-',
+                'status' => $iz->isOverduePadaTanggal($today)
+                    ? 'Belum Kembali (Lewat Estimasi)'
+                    : ($iz->status?->label() ?? 'Sedang Keluar / Pulang'),
             ])->values();
 
         $pelanggaranAktif = PesantrenPelanggaran::query()
@@ -597,19 +601,32 @@ class RoleDashboardService
             $izinRows = PesantrenPerizinan::query()
                 ->with(['santri:id,nama_lengkap', 'santri.kelasSantris' => fn ($q) => $q->where('status', 'aktif')->with('kelas:id,nama_kelas')])
                 ->where('semester_id', $semester->id)
-                ->whereIn('status', [StatusPerizinan::Keluar->value, StatusPerizinan::Terlambat->value])
+                ->belumKembaliPadaTanggal($today)
                 ->whereHas('santri.kelasSantris', fn ($q) => $q->whereIn('kelas_id', $taughtKelasIds)->where('status', 'aktif'))
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [StatusPerizinan::Keluar->value])
+                ->orderByDesc('id')
                 ->limit(6)
                 ->get();
 
             foreach ($izinRows as $iz) {
-                $kelasNama = $iz->santri?->kelasSantris->first()?->kelas?->nama_kelas ?? '-';
+                $matchedKs = $iz->santri?->kelasSantris
+                    ->first(fn ($ks) => in_array((int) $ks->kelas_id, $taughtKelasIds, true))
+                    ?? $iz->santri?->kelasSantris->first();
+                $kelasNama = $matchedKs?->kelas?->nama_kelas ?? '-';
+                $isOverdue = $iz->isOverduePadaTanggal($today);
+                $estimasi = $iz->estimasi_kembali?->format('d M') ?? '-';
+                if ($iz->jam_estimasi_kembali) {
+                    $estimasi .= ' '.$iz->jam_estimasi_kembali;
+                }
+                $keperluan = trim((string) $iz->keperluan) ?: ($iz->jenis_izin?->label() ?? 'Izin Pondok');
+
                 $santriBerhalangan[] = [
                     'id' => "izin-{$iz->id}",
                     'santri_nama' => $iz->santri?->nama_lengkap ?? '-',
                     'kelas' => $kelasNama,
-                    'jenis' => 'Izin Pondok',
-                    'keterangan' => $iz->status?->label() ?? 'Keluar',
+                    'jenis' => $isOverdue ? 'Izin Belum Kembali' : 'Izin Keluar',
+                    'is_overdue' => $isOverdue,
+                    'keterangan' => "{$keperluan} · Est. {$estimasi}",
                 ];
             }
         }
@@ -637,7 +654,7 @@ class RoleDashboardService
                 'remedial_pending' => $remedialCount,
             ],
             'mapels' => $taughtMapels->all(),
-            'santri_berhalangan' => array_slice($santriBerhalangan, 0, 8),
+            'santri_berhalangan' => array_slice($santriBerhalangan, 0, 12),
             'tanggal' => Carbon::parse($today)->translatedFormat('d F Y'),
         ];
     }

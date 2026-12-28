@@ -40,6 +40,7 @@ export default function KbmJurnalIndex({
     aturanJp = { jp_per_hari: 6, ambang_jp_tidak_masuk: 4, terlambat_dihitung_hadir: true },
     occupiedSlots = [],
     healthBannerAlerts = [],
+    izinBannerAlerts = [],
     roster = [],
     recentJurnals = [],
     editingJurnal = null,
@@ -51,6 +52,7 @@ export default function KbmJurnalIndex({
     const [activeTab, setActiveTab] = useState('jurnal'); // 'jurnal' | 'absensi' | 'riwayat' (riwayat tab for < lg)
     const [jurnalWarning, setJurnalWarning] = useState('');
     const [healthExpanded, setHealthExpanded] = useState(false);
+    const [izinExpanded, setIzinExpanded] = useState(false);
 
     const [formTanggal, setFormTanggal] = useState(editingJurnal?.tanggal ?? tanggal);
     const [pertemuanKe, setPertemuanKe] = useState(editingJurnal?.pertemuan_ke ?? nextPertemuanKe);
@@ -400,7 +402,7 @@ export default function KbmJurnalIndex({
                             </div>
                         </div>
 
-                        {(occupiedSlots.length > 0 || healthBannerAlerts.length > 0) && (
+                        {(occupiedSlots.length > 0 || healthBannerAlerts.length > 0 || izinBannerAlerts.length > 0) && (
                             <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 text-[11px] dark:border-gray-800">
                                 {occupiedSlots.length > 0 ? (
                                     <div className="flex flex-wrap items-center gap-1 text-slate-600 dark:text-gray-400">
@@ -418,16 +420,28 @@ export default function KbmJurnalIndex({
                                     <span />
                                 )}
 
-                                {healthBannerAlerts.length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setHealthExpanded((v) => !v)}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-                                    >
-                                        <span>Info UKS: {healthBannerAlerts.length} santri sakit/dirawat</span>
-                                        <span>{healthExpanded ? '▲' : '▼'}</span>
-                                    </button>
-                                )}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {healthBannerAlerts.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setHealthExpanded((v) => !v)}
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                                        >
+                                            <span>Info UKS: {healthBannerAlerts.length} santri sakit/dirawat</span>
+                                            <span>{healthExpanded ? '▲' : '▼'}</span>
+                                        </button>
+                                    )}
+                                    {izinBannerAlerts.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setIzinExpanded((v) => !v)}
+                                            className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-900 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200"
+                                        >
+                                            <span>Info Izin: {izinBannerAlerts.length} santri belum kembali</span>
+                                            <span>{izinExpanded ? '▲' : '▼'}</span>
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         )}
 
@@ -438,6 +452,20 @@ export default function KbmJurnalIndex({
                                         <li key={alert.perawatan_id}>
                                             <strong>{alert.nama_lengkap}</strong> ({alert.nis}) — {alert.status_label}
                                             {alert.keluhan_awal ? `: ${alert.keluhan_awal}` : ''}. Otomatis ditandai Sakit di absensi.
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
+                        {izinBannerAlerts.length > 0 && izinExpanded && (
+                            <div className="mt-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] text-sky-950 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-200">
+                                <ul className="list-disc space-y-0.5 pl-4">
+                                    {izinBannerAlerts.map((alert) => (
+                                        <li key={alert.perizinan_id}>
+                                            <strong>{alert.nama_lengkap}</strong> ({alert.nis}) — {alert.jenis_label} ({alert.status_label}
+                                            {alert.estimasi_label ? `, est. kembali ${alert.estimasi_label}` : ''})
+                                            {alert.keperluan ? `: ${alert.keperluan}` : ''}. Otomatis ditandai Izin di absensi.
                                         </li>
                                     ))}
                                 </ul>
@@ -711,6 +739,16 @@ export default function KbmJurnalIndex({
                                         </div>
                                     )}
 
+                                    {izinBannerAlerts.length > 0 && (
+                                        <div className="rounded-lg border border-sky-300 bg-sky-50/90 px-3 py-2 text-[11px] text-sky-950 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-200">
+                                            <strong>Info Izin Pondok:</strong>{' '}
+                                            {izinBannerAlerts
+                                                .map((a) => `${a.nama_lengkap} (${a.status_label}${a.keperluan ? ` · ${a.keperluan}` : ''})`)
+                                                .join(', ')}{' '}
+                                            otomatis ditandai Izin.
+                                        </div>
+                                    )}
+
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] font-semibold">
                                             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -784,6 +822,17 @@ export default function KbmJurnalIndex({
                                                                 {healthBadge && !row.approved_health && !row.pending_health && (
                                                                     <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${healthBadge.cls}`}>
                                                                         {healthBadge.label}
+                                                                    </span>
+                                                                )}
+                                                                {row.active_izin && (
+                                                                    <span
+                                                                        className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
+                                                                            row.active_izin.is_overdue
+                                                                                ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                                                                                : 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300'
+                                                                        }`}
+                                                                    >
+                                                                        {row.active_izin.is_overdue ? 'Izin · Lewat Estimasi' : 'Sedang Izin'}
                                                                     </span>
                                                                 )}
                                                             </div>

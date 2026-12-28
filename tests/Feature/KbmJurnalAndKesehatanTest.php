@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Pesantren\JenisPerizinan;
+use App\Enums\Pesantren\StatusPerizinan;
 use App\Models\KbmAbsensiKetidakhadiran;
 use App\Models\KbmJurnalPertemuan;
 use App\Models\Kelas;
 use App\Models\KelasMataPelajaran;
 use App\Models\KelasSantri;
 use App\Models\KesehatanPerawatan;
+use App\Models\PesantrenPerizinan;
 use App\Models\Raport;
 use App\Models\Santri;
 use App\Models\Semester;
@@ -515,5 +518,135 @@ class KbmJurnalAndKesehatanTest extends TestCase
             ->viewData('page');
         $this->assertContains($km2->id, collect($riwayatAdmin['props']['jurnals']['data'])->pluck('kelas_mata_pelajaran_id')->all());
         $this->actingAs($kesehatanUser, 'web')->get('/kbm/riwayat-jurnal')->assertForbidden();
+    }
+
+    public function test_kbm_jurnal_and_dashboard_automatically_notify_unreturned_izin_and_hide_after_return(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $ustadz = User::factory()->create([
+            'username' => 'ustadz_izin_notif',
+            'password' => Hash::make('secret123'),
+            'role' => 'ustadz',
+            'is_pengajar' => true,
+            'is_active' => true,
+        ]);
+        $semester = Semester::where('is_active', true)->firstOrFail();
+        $kelas = Kelas::where('nama_kelas', '12 Ulya')->firstOrFail();
+        $km = KelasMataPelajaran::where('kelas_id', $kelas->id)
+            ->where('semester_id', $semester->id)
+            ->firstOrFail();
+        $km->update(['guru_pengampu_id' => $ustadz->id]);
+
+        $santriIzinAktif = Santri::create(['nis' => '269901', 'nama_lengkap' => 'Santri Izin Aktif', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'ulya', 'tingkat_kelas_aktif' => 12, 'status_santri' => 'aktif']);
+        $santriIzinOverdue = Santri::create(['nis' => '269902', 'nama_lengkap' => 'Santri Izin Overdue', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'ulya', 'tingkat_kelas_aktif' => 12, 'status_santri' => 'aktif']);
+        $santriSudahKembali = Santri::create(['nis' => '269903', 'nama_lengkap' => 'Santri Sudah Kembali', 'jenis_kelamin' => 'L', 'jenjang_aktif' => 'ulya', 'tingkat_kelas_aktif' => 12, 'status_santri' => 'aktif']);
+
+        foreach ([$santriIzinAktif, $santriIzinOverdue, $santriSudahKembali] as $idx => $s) {
+            KelasSantri::create([
+                'kelas_id' => $kelas->id,
+                'santri_id' => $s->id,
+                'no_urut' => 100 + $idx,
+                'status' => 'aktif',
+            ]);
+        }
+
+        $today = now()->toDateString();
+        $yesterday = now()->subDay()->toDateString();
+        $twoDaysAgo = now()->subDays(2)->toDateString();
+        $tomorrow = now()->addDay()->toDateString();
+
+        // 1. Santri A sedang izin keluar (masih dalam estimasi kembali)
+        $izinAktif = PesantrenPerizinan::create([
+            'semester_id' => $semester->id,
+            'santri_id' => $santriIzinAktif->id,
+            'jenis_izin' => JenisPerizinan::KeluarPondok->value,
+            'keperluan' => 'Kontrol kesehatan gigi',
+            'tanggal_keluar' => $today,
+            'estimasi_kembali' => $tomorrow,
+            'status' => StatusPerizinan::Keluar->value,
+            'diajukan_oleh' => $admin->id,
+            'disetujui_oleh' => $admin->id,
+        ]);
+
+        // 2. Santri B sedang izin keluar dan sudah melewati estimasi kembali (overdue, belum kembali)
+        PesantrenPerizinan::create([
+            'semester_id' => $semester->id,
+            'santri_id' => $santriIzinOverdue->id,
+            'jenis_izin' => JenisPerizinan::Pulang->value,
+            'keperluan' => 'Acara keluarga',
+            'tanggal_keluar' => $twoDaysAgo,
+            'estimasi_kembali' => $yesterday,
+            'status' => StatusPerizinan::Keluar->value,
+            'diajukan_oleh' => $admin->id,
+            'disetujui_oleh' => $admin->id,
+        ]);
+
+        // 3. Santri C pernah izin & kembali terlambat (status Terlambat, sudah ada tanggal_kembali_aktual)
+        PesantrenPerizinan::create([
+            'semester_id' => $semester->id,
+            'santri_id' => $santriSudahKembali->id,
+            'jenis_izin' => JenisPerizinan::KeluarPondok->value,
+            'keperluan' => 'Ambil berkas KTP',
+            'tanggal_keluar' => $twoDaysAgo,
+            'estimasi_kembali' => $yesterday,
+            'status' => StatusPerizinan::Terlambat->value,
+            'tanggal_kembali_aktual' => now()->subHours(2),
+            'diajukan_oleh' => $admin->id,
+            'disetujui_oleh' => $admin->id,
+            'dicatat_kembali_oleh' => $admin->id,
+        ]);
+
+        // Guru pengampu membuka /kbm/jurnal pada tanggal hari ini
+        $jurnalPage = $this->actingAs($ustadz, 'web')
+            ->get("/kbm/jurnal?semester_id={$semester->id}&kelas_id={$kelas->id}&kelas_mata_pelajaran_id={$km->id}&tanggal={$today}")
+            ->assertOk()
+            ->viewData('page');
+
+        $alerts = collect($jurnalPage['props']['izinBannerAlerts'])->keyBy('santri_id');
+        $this->assertTrue($alerts->has($santriIzinAktif->id));
+        $this->assertFalse($alerts->get($santriIzinAktif->id)['is_overdue']);
+        $this->assertTrue($alerts->has($santriIzinOverdue->id));
+        $this->assertTrue($alerts->get($santriIzinOverdue->id)['is_overdue']);
+        $this->assertFalse($alerts->has($santriSudahKembali->id));
+
+        $rosterBySantri = collect($jurnalPage['props']['roster'])->keyBy('santri_id');
+        $this->assertSame('izin', $rosterBySantri->get($santriIzinAktif->id)['status']);
+        $this->assertSame('Kontrol kesehatan gigi', $rosterBySantri->get($santriIzinAktif->id)['keterangan']);
+        $this->assertNotNull($rosterBySantri->get($santriIzinAktif->id)['active_izin']);
+
+        $this->assertSame('izin', $rosterBySantri->get($santriIzinOverdue->id)['status']);
+        $this->assertTrue($rosterBySantri->get($santriIzinOverdue->id)['active_izin']['is_overdue']);
+        $this->assertStringContainsString('belum kembali', $rosterBySantri->get($santriIzinOverdue->id)['keterangan']);
+
+        $this->assertSame('hadir', $rosterBySantri->get($santriSudahKembali->id)['status']);
+        $this->assertNull($rosterBySantri->get($santriSudahKembali->id)['active_izin']);
+
+        // Dashboard guru pengampu menampilkan Santri A & B (tidak menampilkan Santri C yang sudah kembali)
+        $dashPage = $this->actingAs($ustadz, 'web')->get('/dashboard')->assertOk()->viewData('page');
+        $berhalangan = collect($dashPage['props']['roleDashboard']['sections']['ustadz']['santri_berhalangan']);
+        $this->assertTrue($berhalangan->contains('id', "izin-{$izinAktif->id}"));
+        $this->assertTrue($berhalangan->contains('jenis', 'Izin Belum Kembali'));
+        $this->assertFalse($berhalangan->contains('santri_nama', $santriSudahKembali->nama_lengkap));
+
+        // Setelah Santri A dicatat kembali, otomatis hilang dari info KBM & dashboard pengampu
+        $this->actingAs($admin, 'web')
+            ->patch("/pelanggaran/izin/{$izinAktif->id}/kembali", [
+                'waktu_kembali_aktual' => now()->format('Y-m-d\TH:i'),
+                'catatan' => 'Kembali tepat waktu',
+            ])
+            ->assertRedirect();
+
+        $jurnalAfterReturn = $this->actingAs($ustadz, 'web')
+            ->get("/kbm/jurnal?semester_id={$semester->id}&kelas_id={$kelas->id}&kelas_mata_pelajaran_id={$km->id}&tanggal={$today}")
+            ->assertOk()
+            ->viewData('page');
+        $alertsAfter = collect($jurnalAfterReturn['props']['izinBannerAlerts'])->keyBy('santri_id');
+        $this->assertFalse($alertsAfter->has($santriIzinAktif->id));
+
+        $rosterAfter = collect($jurnalAfterReturn['props']['roster'])->keyBy('santri_id');
+        $this->assertSame('hadir', $rosterAfter->get($santriIzinAktif->id)['status']);
+        $this->assertNull($rosterAfter->get($santriIzinAktif->id)['active_izin']);
     }
 }

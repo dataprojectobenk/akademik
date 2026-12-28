@@ -92,6 +92,10 @@ class KbmJurnalController extends Controller
             ? $this->kbmService->resolveHealthStatusesForKelas($activeKelas, $tanggal)
             : ['approved_by_santri' => [], 'pending_by_santri' => []];
 
+        $izinAlerts = $activeKelas
+            ? $this->kbmService->resolveIzinStatusesForKelas($activeKelas, $tanggal)
+            : [];
+
         $roster = collect();
         $recentJurnals = collect();
         $occupiedSlots = collect();
@@ -111,11 +115,12 @@ class KbmJurnalController extends Controller
                 ? $editingJurnal->ketidakhadirans->keyBy('santri_id')
                 : collect();
 
-            $roster = $members->map(function (KelasSantri $ks, int $idx) use ($existingExceptions, $healthAlerts, $editingJurnal) {
+            $roster = $members->map(function (KelasSantri $ks, int $idx) use ($existingExceptions, $healthAlerts, $izinAlerts, $editingJurnal) {
                 $santri = $ks->santri;
                 $exc = $existingExceptions->get($santri->id);
                 $approvedHealth = $healthAlerts['approved_by_santri'][$santri->id] ?? null;
                 $pendingHealth = $healthAlerts['pending_by_santri'][$santri->id] ?? null;
+                $activeIzin = $izinAlerts[$santri->id] ?? null;
 
                 $defaultStatus = 'hadir';
                 $defaultKet = '';
@@ -132,6 +137,15 @@ class KbmJurnalController extends Controller
                     $defaultStatus = 'sakit';
                     $defaultKet = $approvedHealth['keluhan_awal'] ?? $approvedHealth['status_label'];
                     $healthStatus = 'approved';
+                } elseif (! $editingJurnal && $activeIzin !== null) {
+                    // Otomatis pre-select Izin bila santri tercatat sedang izin keluar & belum kembali
+                    $defaultStatus = 'izin';
+                    $keperluan = $activeIzin['keperluan'] !== ''
+                        ? $activeIzin['keperluan']
+                        : $activeIzin['jenis_label'];
+                    $defaultKet = $activeIzin['is_overdue']
+                        ? "{$keperluan} (belum kembali, est. {$activeIzin['estimasi_label']})"
+                        : $keperluan;
                 }
 
                 return [
@@ -144,6 +158,7 @@ class KbmJurnalController extends Controller
                     'status_verifikasi_kesehatan' => $healthStatus,
                     'approved_health' => $approvedHealth,
                     'pending_health' => $pendingHealth,
+                    'active_izin' => $activeIzin,
                 ];
             })->values();
 
@@ -239,6 +254,7 @@ class KbmJurnalController extends Controller
             'aturanJp' => $settings,
             'occupiedSlots' => $occupiedSlots,
             'healthBannerAlerts' => array_values($healthAlerts['approved_by_santri']),
+            'izinBannerAlerts' => array_values($izinAlerts),
             'roster' => $roster,
             'recentJurnals' => $recentJurnals,
             'editingJurnal' => $editingJurnal ? [

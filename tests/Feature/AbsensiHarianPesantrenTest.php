@@ -219,5 +219,16 @@ class AbsensiHarianPesantrenTest extends TestCase
         $reader->close();
 
         $this->assertSame(['Rekap Absensi Harian', 'Riwayat Sesi Kegiatan', 'Info'], $sheetNames);
+
+        // 4. Pada tanggal setelah estimasi_kembali (2026-09-24), santri yang statusnya masih keluar & belum kembali tetap terdeteksi
+        $overduePage = $this->actingAs($musyrif, 'web')
+            ->get("/absensi-harian?semester_id={$semester->id}&kelas_id={$kelas->id}&kegiatan_id={$subuh->id}&tanggal=2026-09-24")
+            ->assertOk()
+            ->viewData('page');
+
+        $overdueRoster = collect($overduePage['props']['rosterInput'])->keyBy('santri_id');
+        $this->assertSame('izin', $overdueRoster->get($sIzin->id)['status']);
+        $this->assertSame('perizinan', $overdueRoster->get($sIzin->id)['sumber_otomatis']);
+        $this->assertSame('Belum Kembali (Lewat Estimasi)', $overdueRoster->get($sIzin->id)['izin_flag']['label']);
     }
 }

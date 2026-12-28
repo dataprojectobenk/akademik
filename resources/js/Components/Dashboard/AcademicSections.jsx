@@ -291,23 +291,34 @@ export function PengampuMapelSection({ data, showRoleHeader = false }) {
             {berhalangan.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
                     <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                        Info Santri Sakit UKS / Izin di Kelas yang Anda Ajar:
+                        Info Santri Sakit UKS &amp; Izin Belum Kembali di Kelas yang Anda Ajar:
                     </p>
                     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {berhalangan.map((item) => (
-                            <div
-                                key={item.id}
-                                className="flex items-center justify-between rounded-lg border border-amber-200/70 bg-white px-3 py-2 text-xs dark:border-amber-900/40 dark:bg-[#111827]"
-                            >
-                                <div className="min-w-0 pr-2">
-                                    <p className="truncate font-semibold text-slate-900 dark:text-white">{item.santri_nama}</p>
-                                    <p className="text-[11px] text-slate-500 dark:text-gray-400">Kelas {item.kelas} · {item.keterangan}</p>
+                        {berhalangan.map((item) => {
+                            const badgeCls =
+                                item.jenis === 'Sakit UKS'
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
+                                    : item.is_overdue
+                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200'
+                                      : 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200';
+
+                            return (
+                                <div
+                                    key={item.id}
+                                    className="flex items-center justify-between rounded-lg border border-amber-200/70 bg-white px-3 py-2 text-xs dark:border-amber-900/40 dark:bg-[#111827]"
+                                >
+                                    <div className="min-w-0 pr-2">
+                                        <p className="truncate font-semibold text-slate-900 dark:text-white">{item.santri_nama}</p>
+                                        <p className="truncate text-[11px] text-slate-500 dark:text-gray-400">
+                                            Kelas {item.kelas} · {item.keterangan}
+                                        </p>
+                                    </div>
+                                    <span className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ${badgeCls}`}>
+                                        {item.jenis}
+                                    </span>
                                 </div>
-                                <span className="shrink-0 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                                    {item.jenis}
-                                </span>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             )}
